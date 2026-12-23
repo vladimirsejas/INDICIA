@@ -12,14 +12,15 @@ from indicia.sources import DataStore
 MONTHS = [f"{y}-{m:02d}" for y in range(2013, 2025) for m in range(1, 13)]
 
 
-def synth(seed=0, beta=-0.5):
+def synth(seed=0, beta=-0.5, noise_seed=None):
     rng = np.random.default_rng(seed)
     n = len(MONTHS)
     selic = pd.Series(10 + np.cumsum(rng.normal(0, 0.3, n)), index=MONTHS)
     ipca = pd.Series(100 * 1.004 ** np.arange(n), index=MONTHS)
     credit = pd.Series(1000 * np.exp(np.cumsum(rng.normal(0.01, 0.01, n))), index=MONTHS)
     dsel = selic.diff().shift(1).fillna(0)
-    growth = 0.5 + beta * dsel + rng.normal(0, 0.3, n)           # % ao mês, real
+    noise = (np.random.default_rng(noise_seed) if noise_seed is not None else rng).normal(0, 0.3, n)
+    growth = 0.5 + beta * dsel + noise                           # % ao mês, real
     real = 100 * np.exp(np.cumsum(growth / 100))
     price_nominal = pd.Series(real * ipca.to_numpy() / ipca.iloc[-1], index=MONTHS)
     return price_nominal, ipca, selic, credit
