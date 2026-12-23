@@ -82,15 +82,14 @@ Earlier fingerprint serialization used `default=str`, which silently converted u
 ### 4.6 Averages across methodological scenarios
 Earlier comparison code returned a mean and population standard deviation across scenarios. Methodological alternatives are not necessarily a random sample or exchangeable observations, so these summaries could invite invalid interpretation. They were removed. The comparison now reports per-unit values, min/max/range, and optional changes from an explicitly selected baseline.
 
-## 5. CI evidence and exact limitation
+## 5. CI evidence
 
-GitHub Actions previously completed successfully on the pre-final comparison/provenance revision:
-- Run #5 (push) and run #6 (pull request) passed.
-- All four Python jobs passed.
-- The Python 3.10 job log explicitly reported **36 passed**.
-- Those runs validated commit `b9fcefec23aefdfbfae835a79900a59ffd4aa9de`, not the current audited commit `67f84d1d1fe80920a92ffbc839abf338158650d2`.
+GitHub Actions passed on the implementation commit `67f84d1d1fe80920a92ffbc839abf338158650d2`:
+- Run #11 (push) and run #12 (pull request) passed.
+- All four Python jobs passed: 3.10, 3.11, 3.12, and 3.13.
+- The Python 3.10 log explicitly reported **43 passed**.
 
-The current commit adds further comparison and strict JSON-key tests. Therefore, do not claim that the current HEAD is CI-green until the Actions run for the current SHA has completed successfully. Check the workflow run and all matrix jobs.
+The audit handoff documentation was then added in commit `ecc037ceaaddfa377e45de4a4a96e99546db9b64`. Run #13 for that branch head also completed successfully on all four Python jobs; the Python 3.10 log again reported **43 passed**. The documentation-only change did not alter source or tests.
 
 No local test execution is claimed in this audit.
 
