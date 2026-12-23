@@ -33,7 +33,7 @@ def growth_sensitivity(frame: pd.DataFrame, *, k: int = 10, grid=((10, 12), (30,
     return {"k": k, "specifications": list(estimates), "common_municipalities": len(common),
             "selected_in_all": sorted(set.intersection(*selections)),
             "selection_frequencies": {u: f for u, f in stability["selection_frequencies"].items() if f > 0},
-            "min_pairwise_jaccard": min(p["jaccard"] for p in stability["pairwise"]),
+            "min_pairwise_jaccard": (min(finite) if (finite := [p["jaccard"] for p in stability["pairwise"] if p["jaccard"] == p["jaccard"]]) else None),
             "audit": audit_results([r for _, r in all_results]),
             "skipped_grid_points": skipped,
             "interpretation": "Frequência descreve só estas especificações; não é probabilidade de ser o melhor mercado."}
