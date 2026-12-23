@@ -4,6 +4,5 @@ title: "INDICIA: Independent Scientific Data & Evidence Platform"
 authors:
   - name: "INDICIA contributors"
 version: "0.2.0"
-date-released: 2026-12-23 # TODO: confirm that the latest commit date is also the software release date.
 license: MIT
 repository-code: "https://github.com/vladimirsejas/INDICIA"
