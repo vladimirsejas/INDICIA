@@ -16,6 +16,8 @@ from .scenarios import run_scenario, run_scenarios
 from .validation import audit_results
 from .sources import DataStore, SidraQuery, fetch_sidra, read_local_source
 from .discovery import residual_scenarios, robust_outliers
+from .package import build_reproducibility_package
+from .study import run_study
 from .manuscript import render_manuscript_support, readiness_checks
 
 __all__ = [
@@ -27,5 +29,5 @@ __all__ = [
     "normalize_municipality_codes", "merge_explicit", "run_ols_scenarios",
     "build_research_report", "save_report", "DataStore", "SidraQuery", "fetch_sidra",
     "read_local_source", "residual_scenarios", "robust_outliers",
-    "render_manuscript_support", "readiness_checks",
+    "render_manuscript_support", "readiness_checks", "build_reproducibility_package", "run_study",
 ]

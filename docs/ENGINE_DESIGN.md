@@ -19,6 +19,7 @@ reprodução. Nada é baixado em silêncio, nada é decidido pelo motor: o autor
   dizer quais unidades ficam fora da curva em *todas*. Primeira ponte entre as camadas 0.1 e 0.2.
 - **Texto de apoio** (`manuscript.py`): métodos, resultados, limitações e disponibilidade de dados
   gerados só do relatório, com conferência objetiva do que falta (`readiness_checks`).
+- **Estudo de ponta a ponta** (`study.py`, `package.py`): `run_study` recebe os dados integrados e entrega regressão, descoberta robusta, relatório, texto de apoio e um `.zip` de reprodução (relatório, conferência, SHA256SUMS, LEIAME, dados), pronto para depositar no Zenodo.
 - **Correções da auditoria**: cardinalidade da junção, infinito/booleano no esquema, código IBGE com
   prefixo de UF, exclusões contadas, hashes sem colisão, impressão digital independente da versão do
   Python, e a elasticidade do PIB total, que separa o efeito mecânico do PIB per capita.
@@ -38,7 +39,7 @@ reprodução. Nada é baixado em silêncio, nada é decidido pelo motor: o autor
 ## Próximos passos (não existem ainda)
 1. Adaptador DATASUS/PySUS com cache e hash.
 2. Outras especificações no `discovery`: modelos com covariáveis declaradas e bootstrap por unidade.
-3. Pacote de reprodução (relatório, manifesto, dados, README) pronto para o Zenodo.
+3. Conferência por tipo de estudo (STROBE, RECORD) dentro do pacote.
 4. Lista de conferência por tipo de estudo (STROBE, RECORD) preenchida a partir do relatório.
 5. Teste de compatibilidade nas versões 3.10 a 3.13 e dependências fixadas no CI.
 
