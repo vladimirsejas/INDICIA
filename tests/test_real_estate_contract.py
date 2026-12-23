@@ -46,11 +46,13 @@ def test_h5_reports_all_lags_and_requires_common_months():
 
 def test_h2_detects_planted_city_heterogeneity():
     nom, ipca, selic, credit = synth(beta=-0.5)
-    nom2, _, _, _ = synth(seed=0, beta=+0.5)
-    # mesmas séries de juros e IPCA; a cidade B reage com sinal oposto
+    # mesmas séries de juros e IPCA; a cidade B reage com sinal oposto e tem ruído próprio.
+    # (ruído idêntico entre as cidades deixaria a variância da diferença das inclinações igual a zero)
+    nom2, _, _, _ = synth(seed=0, beta=+0.5, noise_seed=11)
     out = run_h2_city_heterogeneity({"A": nom, "B": nom2}, ipca, selic, lag=1)
     assert out["wald_equal_slopes_p_value"] < 0.01
-    same = run_h2_city_heterogeneity({"A": nom, "B": nom * 1.2}, ipca, selic, lag=1)
+    nom3, _, _, _ = synth(seed=0, beta=-0.5, noise_seed=12)
+    same = run_h2_city_heterogeneity({"A": nom, "B": nom3}, ipca, selic, lag=1)
     assert same["wald_equal_slopes_p_value"] > 0.05
     with pytest.raises(ValueError):
         run_h2_city_heterogeneity({"A": nom}, ipca, selic)
