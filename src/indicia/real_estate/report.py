@@ -1,4 +1,6 @@
-"""Relatório do estudo imobiliário, com limitações próprias de dados de anúncios."""
+"""Experimental: the individual-listing path has not yet been run with real public data.
+
+Relatório do estudo imobiliário, com limitações próprias de dados de anúncios."""
 from __future__ import annotations
 
 from typing import Any

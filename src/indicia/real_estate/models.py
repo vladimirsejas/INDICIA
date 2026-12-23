@@ -1,4 +1,6 @@
-"""Modelos exploratórios: tendência por município e preço hedônico simples."""
+"""Experimental: the individual-listing models have not yet been run with real public data.
+
+Modelos exploratórios: tendência por município e preço hedônico simples."""
 from __future__ import annotations
 
 import numpy as np

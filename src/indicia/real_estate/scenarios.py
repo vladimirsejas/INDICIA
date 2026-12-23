@@ -1,4 +1,6 @@
-"""Cenários de crescimento de preço por município, no formato da camada 0.1."""
+"""Experimental: individual-listing scenarios have not yet been run with real public data.
+
+Cenários de crescimento de preço por município, no formato da camada 0.1."""
 from __future__ import annotations
 
 import pandas as pd
