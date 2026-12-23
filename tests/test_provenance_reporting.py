@@ -16,6 +16,10 @@ def test_canonical_json_rejects_non_json_values(value):
     with pytest.raises((ValueError, TypeError)):
         canonical_json({"value": value})
 
+def test_canonical_json_rejects_non_string_keys():
+    with pytest.raises(TypeError, match="key"):
+        canonical_json({1: "value"})
+
 def test_json_and_markdown_exports():
     report = {"scenario_ids": ["s1"], "audit": {"status": "ok", "warnings": []},
               "decision_stability": {"rule": {"type": "TopKRule"}, "selection_frequencies": {"A": 1.0}}}

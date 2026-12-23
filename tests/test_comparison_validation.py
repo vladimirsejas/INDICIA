@@ -30,6 +30,11 @@ def test_unknown_baseline_is_rejected():
     with pytest.raises(ValueError, match="baseline_scenario_id"):
         compare_scenarios([result("a", {"x": 1})], baseline_scenario_id="missing")
 
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), True, "7"])
+def test_comparison_rejects_invalid_estimates(bad_value):
+    with pytest.raises(ValueError, match="finite and numeric"):
+        compare_scenarios([result("bad", {"x": bad_value})])
+
 def test_audit_warns_when_metadata_missing():
     output = audit_results([result("a", {"x": 1}, None, None)])
     assert output["status"] == "warning"

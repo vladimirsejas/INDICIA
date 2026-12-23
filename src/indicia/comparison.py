@@ -1,6 +1,20 @@
 """Compare scenario estimates without treating scenarios as samples."""
+import math
 from collections.abc import Sequence
 from .models import ScenarioResult
+
+def _validate_result(result: ScenarioResult) -> None:
+    if not isinstance(result.scenario_id, str) or not result.scenario_id.strip():
+        raise ValueError("scenario_id must be a non-empty string")
+    if not isinstance(result.method, str) or not result.method.strip():
+        raise ValueError(f"{result.scenario_id}: method must be a non-empty string")
+    if not result.estimates:
+        raise ValueError(f"{result.scenario_id}: estimates must not be empty")
+    for unit, value in result.estimates.items():
+        if not isinstance(unit, str) or not unit.strip():
+            raise ValueError(f"{result.scenario_id}: unit IDs must be non-empty strings")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise ValueError(f"{result.scenario_id}: estimate for {unit!r} must be finite and numeric")
 
 def compare_scenarios(
     results: Sequence[ScenarioResult],
@@ -14,6 +28,8 @@ def compare_scenarios(
     """
     if not results:
         raise ValueError("At least one scenario result is required")
+    for result in results:
+        _validate_result(result)
     ids = [result.scenario_id for result in results]
     if len(ids) != len(set(ids)):
         raise ValueError("scenario IDs must be unique")
