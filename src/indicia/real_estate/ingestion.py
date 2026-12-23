@@ -1,4 +1,6 @@
-"""Leitura de arquivos de anúncios já existentes, com hash, sem copiar."""
+"""Experimental: individual-listing ingestion has not yet been run with real public data.
+
+Leitura de arquivos de anúncios já existentes, com hash, sem copiar."""
 from __future__ import annotations
 
 from pathlib import Path
