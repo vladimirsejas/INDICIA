@@ -43,7 +43,7 @@ def test_join_requires_explicit_keys_and_reports_unmatched():
     merged, audit = merge_explicit(left, right, on=["municipality_code"],
                                    require_all_matches=False, how="outer")
     assert len(merged) == 2
-    assert audit.details["match_counts"]["left_only"] == 1
+    assert audit.details["distinct_key_match_counts"]["left_only"] == 1
 
 
 def test_join_rejects_duplicate_keys():
