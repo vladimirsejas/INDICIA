@@ -20,7 +20,13 @@ The demonstration downloads two explicit public extracts from IBGE SIDRA:
 
 It validates the seven-digit IBGE municipality codes, checks duplicate keys, joins only on the explicitly declared municipality code and reference year, derives GDP per capita, runs two OLS log-log specifications, and writes Markdown and JSON reports with source metadata and SHA-256 fingerprints.
 
-Internet access is required for the demonstration. The catalog also records selected DATASUS and IPEA entry points, but does not automatically download those datasets.
+Internet access is required the first time; afterwards `--offline` reuses the local cache. The catalog also records selected DATASUS and IPEA entry points, but does not automatically download those datasets.
+
+## Engine features (branch engine-0.3)
+- `DataStore` / `fetch_sidra`: cached public data with SHA-256, manifest and offline mode (`python -m indicia.demo --offline`).
+- `robust_outliers`: which units stay out of line across several specifications.
+- `render_manuscript_support`: methods, limitations and data-availability drafts built from the report.
+See docs/ENGINE_DESIGN.md.
 
 ## Scientific interpretation
 The demonstration is ecological, cross-sectional, and exploratory. It evaluates the association between municipal population and municipal GDP per capita. It does not establish causality, individual-level relationships, or welfare effects. GDP at current prices is not household income. HC3 covariance does not correct spatial dependence, omitted-variable bias, or measurement error.

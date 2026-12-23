@@ -74,6 +74,6 @@ def default_catalog() -> list[DatasetRecord]:
 def write_catalog(path: str | Path, records: list[DatasetRecord] | None = None) -> Path:
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    payload = [asdict(item) for item in (records or default_catalog())]
+    payload = [asdict(item) for item in (default_catalog() if records is None else records)]
     destination.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return destination

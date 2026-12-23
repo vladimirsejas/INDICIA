@@ -1,0 +1,214 @@
+"""Cache local de fontes públicas com hash, manifesto e modo offline.
+
+Princípios: nada é baixado em silêncio; todo arquivo bruto guarda URL, parâmetros, data de
+aquisição e SHA-256; com ``offline=True`` só se usa o que já está no cache; um arquivo do
+cache alterado depois de registrado é recusado.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+from urllib.request import Request, urlopen
+
+import pandas as pd
+
+from .data import DataValidationError
+from .provenance import canonical_json
+
+
+class OfflineCacheMiss(DataValidationError):
+    """O dado não está no cache e o modo offline impede o download."""
+
+
+class CacheIntegrityError(DataValidationError):
+    """O arquivo do cache não confere com o hash registrado."""
+
+
+@dataclass(frozen=True)
+class CachedFile:
+    source_id: str
+    path: Path
+    sha256: str
+    size_bytes: int
+    url: str
+    params: dict[str, Any]
+    acquired_at_utc: str
+    from_cache: bool
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class DataStore:
+    """Pasta de cache: ``raw/<fonte>/<chave>.<ext>`` mais ``manifest.json``."""
+
+    def __init__(self, root: str | Path, *, offline: bool = False):
+        self.root = Path(root)
+        self.offline = offline
+        self._manifest_path = self.root / "manifest.json"
+
+    def _read_manifest(self) -> dict[str, Any]:
+        if not self._manifest_path.exists():
+            return {}
+        return json.loads(self._manifest_path.read_text(encoding="utf-8"))
+
+    def _write_manifest(self, manifest: dict[str, Any]) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        self._manifest_path.write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    @staticmethod
+    def cache_key(source_id: str, params: dict[str, Any]) -> str:
+        return _sha256(canonical_json({"source_id": source_id, "params": params}).encode("utf-8"))[:20]
+
+    def get(self, source_id: str, *, url: str, params: dict[str, Any],
+            fetcher: Callable[[], bytes], suffix: str = ".json") -> CachedFile:
+        key = self.cache_key(source_id, params)
+        path = self.root / "raw" / source_id / f"{key}{suffix}"
+        manifest = self._read_manifest()
+        entry = manifest.get(key)
+        if path.exists() and entry is not None:
+            data = path.read_bytes()
+            if _sha256(data) != entry["sha256"]:
+                raise CacheIntegrityError(f"Cached file changed after registration: {path}")
+            return CachedFile(source_id, path, entry["sha256"], entry["size_bytes"], entry["url"],
+                              entry["params"], entry["acquired_at_utc"], True)
+        if self.offline:
+            raise OfflineCacheMiss(f"{source_id} {params} is not cached and offline mode is on.")
+        data = fetcher()
+        if not isinstance(data, (bytes, bytearray)) or not data:
+            raise DataValidationError(f"Fetcher for {source_id} returned no bytes.")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(bytes(data))
+        entry = {"source_id": source_id, "url": url, "params": params, "sha256": _sha256(bytes(data)),
+                 "size_bytes": len(data),
+                 "acquired_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        manifest[key] = entry
+        self._write_manifest(manifest)
+        return CachedFile(source_id, path, entry["sha256"], entry["size_bytes"], url, params,
+                          entry["acquired_at_utc"], False)
+
+
+# ---------------------------------------------------------------- SIDRA (consulta genérica)
+
+SUPPRESSED_SYMBOLS = {"", "-", "...", "..", "X"}
+
+
+@dataclass(frozen=True)
+class SidraQuery:
+    table: str
+    variable: str
+    period: str
+    level: str = "n6"          # n6 = município
+    territory: str = "all"
+    classifications: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def url(self) -> str:
+        extra = "".join(f"/c{code}/{cats}" for code, cats in self.classifications)
+        return (f"https://apisidra.ibge.gov.br/values/t/{self.table}/{self.level}/{self.territory}"
+                f"/v/{self.variable}{extra}/p/{self.period}")
+
+    def params(self) -> dict[str, Any]:
+        return {"table": self.table, "variable": self.variable, "period": self.period,
+                "level": self.level, "territory": self.territory,
+                "classifications": [list(c) for c in self.classifications]}
+
+
+def parse_sidra_payload(payload: Any, query: SidraQuery, *, value_column: str) -> tuple[pd.DataFrame, dict]:
+    """Valida o cabeçalho e as linhas; conta o que foi descartado e por quê."""
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
+        raise DataValidationError("SIDRA payload has no header row and observations.")
+    header, items = payload[0], payload[1:]
+    labels = {key: str(value) for key, value in header.items()}
+    code_cols = {k: v for k, v in labels.items() if k.startswith("D") and k.endswith("C")}
+    unit_col = next((k for k, v in code_cols.items() if v.lower().startswith("munic")), None)
+    if query.level == "n6" and unit_col is None:
+        raise DataValidationError("SIDRA header has no municipality code column.")
+    var_col = next((k for k, v in code_cols.items() if v.lower().startswith("vari")), None)
+    rows, dropped, bad_variable, bad_level = [], {}, 0, 0
+    seen: set[str] = set()
+    for item in items:
+        if var_col is not None and str(item.get(var_col, "")).strip() != query.variable:
+            bad_variable += 1
+            continue
+        if query.level == "n6" and str(item.get("NC", "6")).strip() != "6":
+            bad_level += 1
+            continue
+        code = str(item.get(unit_col, "")).strip()
+        raw_value = str(item.get("V", "")).strip()
+        if raw_value in SUPPRESSED_SYMBOLS:
+            dropped[raw_value or "<vazio>"] = dropped.get(raw_value or "<vazio>", 0) + 1
+            continue
+        try:
+            value = float(raw_value.replace(",", "."))
+        except ValueError as exc:
+            raise DataValidationError(f"Unexpected SIDRA value {raw_value!r} for code {code}") from exc
+        if code in seen:
+            raise DataValidationError(f"Duplicate SIDRA unit code: {code}")
+        seen.add(code)
+        rows.append({"municipality_code": code, "municipality_name": item.get("D1N", ""),
+                     value_column: value})
+    if bad_variable or bad_level:
+        raise DataValidationError(
+            f"SIDRA returned rows for another variable ({bad_variable}) or level ({bad_level}).")
+    frame = pd.DataFrame(rows)
+    if frame.empty:
+        raise DataValidationError("SIDRA returned no usable numeric observations.")
+    summary = {"records_received": len(items), "records_used": len(frame),
+               "records_dropped_by_symbol": dropped,
+               "records_dropped_total": int(sum(dropped.values()))}
+    return frame, summary
+
+
+def _http_get(url: str, timeout: int) -> bytes:
+    request = Request(url, headers={"User-Agent": "INDICIA/0.3 (research reproducibility)"})
+    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - URL fixa e documentada
+        return response.read()
+
+
+def fetch_sidra(query: SidraQuery, store: DataStore, *, value_column: str, unit: str = "",
+                timeout: int = 90, http_get: Callable[[str, int], bytes] = _http_get
+                ) -> tuple[pd.DataFrame, dict]:
+    """Baixa (ou lê do cache) uma consulta SIDRA e devolve tabela e metadados auditáveis."""
+    cached = store.get(f"sidra_{query.table}_{query.variable}", url=query.url, params=query.params(),
+                       fetcher=lambda: http_get(query.url, timeout))
+    payload = json.loads(cached.path.read_text(encoding="utf-8"))
+    frame, summary = parse_sidra_payload(payload, query, value_column=value_column)
+    frame["reference_year"] = int(query.period) if query.period.isdigit() else query.period
+    metadata = {
+        "dataset_id": f"ibge_sidra_{query.table}_{query.variable}_{query.period}",
+        "institution": "IBGE", "source_url": query.url, "table": query.table,
+        "variable": query.variable, "reference_year": int(query.period) if query.period.isdigit() else query.period,
+        "value_column": value_column, "unit": unit,
+        "acquisition_date_utc": cached.acquired_at_utc, "served_from_cache": cached.from_cache,
+        "file_sha256": cached.sha256, "file_size_bytes": cached.size_bytes, **summary,
+    }
+    return frame, metadata
+
+
+# ---------------------------------------------------------------- Arquivos locais já existentes
+
+def read_local_source(path: str | Path, *, source_id: str, description: str,
+                      reader: Callable[[Path], pd.DataFrame] | None = None) -> tuple[pd.DataFrame, dict]:
+    """Usa um arquivo que já está no computador (sem copiar) e registra o hash dele.
+
+    Serve para saídas do EXPVIDA, do mosaico-sus ou do PySUS que o usuário já tem.
+    """
+    from .data import read_dataset
+    source = Path(path)
+    if not source.exists():
+        raise DataValidationError(f"Local source not found: {source}")
+    digest = hashlib.sha256()
+    with source.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    frame = reader(source) if reader else read_dataset(source)
+    return frame, {"dataset_id": source_id, "institution": "arquivo local", "description": description,
+                   "source_url": source.as_posix(), "file_sha256": digest.hexdigest(),
+                   "file_size_bytes": source.stat().st_size, "records_received": int(len(frame))}
