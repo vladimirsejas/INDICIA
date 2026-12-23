@@ -27,6 +27,8 @@ reprodução. Nada é baixado em silêncio, nada é decidido pelo motor: o autor
 - **Demonstração offline**: `python -m indicia.demo --offline --output <pasta>` reexecuta a análise
   só com o cache.
 
+- **Módulo imobiliário e financeiro** (`real_estate/`): validação de anúncios, deflação pelo IPCA, indicadores, painel, preço hedônico, cenários e sensibilidade, e o piloto de juros, crédito e preços com séries do IBGE e do Banco Central. Contrato em `docs/real_estate/`.
+
 ## Como os outros projetos entram (adaptadores, sem copiar código)
 - **mosaico-sus / EXPVIDA**: entram por `read_local_source` com as tabelas já produzidas. O INDICIA não
   recalcula tábua de vida; ele testa a robustez e produz a ficha de proveniência.
