@@ -9,7 +9,7 @@ tags:
 authors:
   - name: AUTHOR_TO_BE_FILLED
     orcid: AUTHOR_ORCID_TO_BE_FILLED
-    affiliation: AFFILIATION_TO_BE_FILLED
+    affiliation: 1
 affiliations:
   - name: AFFILIATION_TO_BE_FILLED
     index: 1
