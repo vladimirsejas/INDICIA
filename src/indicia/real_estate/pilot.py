@@ -79,3 +79,47 @@ def run_pilot(price_nominal: pd.Series, ipca_index: pd.Series, selic: pd.Series,
             "interpretation": ("Todas as especificações pré-declaradas estão relatadas; nenhuma foi escolhida pelo resultado. "
                                "Associação em diferenças mensais não demonstra que a Selic causou a variação dos preços; "
                                "defasagens são testadas todas, sem selecionar a mais conveniente.")}
+
+
+def run_h5_ifix(ifix_total_return: pd.Series, price_nominal: pd.Series, ipca_index: pd.Series, *,
+                lags=(0, 1, 3, 6), windows=((None, None), (None, "2019-12"), ("2020-01", None))) -> dict[str, Any]:
+    """H5: variação mensal do IFIX (retorno total) versus variação do preço real físico, todas as defasagens."""
+    merged, audit = merge_monthly({"ifix": ifix_total_return, "price": price_nominal, "ipca": ipca_index})
+    real_price = merged["price"] * merged["ipca"].iloc[-1] / merged["ipca"]
+    d = lambda s: 100 * np.log(s).diff()   # noqa: E731
+    results = []
+    for lag in lags:
+        for window in windows:
+            X = pd.DataFrame({"d_selic": d(merged["ifix"]).shift(lag)})     # nome interno reutilizado: coef do IFIX
+            r = _spec("H5_ifix_vs_real_price", d(real_price), X, window)
+            r["lag"], r["window"] = lag, [window[0], window[1]]
+            if not r["skipped"]:
+                r["coef_d_ifix"] = r.pop("coef_d_selic")
+            results.append(r)
+    used = [r for r in results if not r["skipped"]]
+    return {"audit": audit, "specifications": results, "specifications_run": len(used),
+            "share_ci_excludes_zero": float(np.mean([r["ci_95"][0] > 0 or r["ci_95"][1] < 0 for r in used])) if used else None,
+            "interpretation": "Relata todas as defasagens e janelas. Cotação de fundos não é preço de imóvel físico; associação não é causa."}
+
+
+def run_h2_city_heterogeneity(city_prices: dict[str, pd.Series], ipca_index: pd.Series, selic: pd.Series, *, lag: int = 1) -> dict[str, Any]:
+    """H2: a relação preço real × Δ Selic difere entre cidades? Wald de igualdade das inclinações."""
+    import statsmodels.formula.api as smf
+    if len(city_prices) < 2:
+        raise ValueError("At least two cities are required.")
+    frames = []
+    for city, series in city_prices.items():
+        m, _ = merge_monthly({"p": series, "ipca": ipca_index, "selic": selic})
+        real = m["p"] * m["ipca"].iloc[-1] / m["ipca"]
+        frames.append(pd.DataFrame({"y": 100 * np.log(real).diff(), "x": m["selic"].diff().shift(lag),
+                                    "city": city, "month": m.index}))
+    data = pd.concat(frames).dropna()
+    fit = smf.ols("y ~ C(city) + x:C(city) - 1", data=data).fit(cov_type="cluster",
+                                                                 cov_kwds={"groups": pd.factorize(data["month"])[0]})
+    slopes = [n for n in fit.params.index if ":" in n]
+    constraints = [f"{slopes[0]} = {s}" for s in slopes[1:]]
+    wald = fit.wald_test(", ".join(constraints), scalar=True)
+    return {"lag": lag, "n": int(fit.nobs), "cities": sorted(city_prices),
+            "slopes": {n.split("[")[1].rstrip("]").replace("T.", ""): float(fit.params[n]) for n in slopes},
+            "wald_equal_slopes_p_value": float(wald.pvalue),
+            "interpretation": "Teste de igualdade das inclinações entre cidades; erros agrupados por mês. Não é teste causal."}
