@@ -1,40 +1,41 @@
 # INDICIA
-## Scientific Robustness Engine
+## Independent Scientific Data & Evidence Platform
 
-INDICIA is an open-source Python library for examining how analytical results and decisions change across pre-specified methodological scenarios.
+INDICIA is an open-source Python platform for independent scientific investigation, public-data integration, methodological comparison, and evidence robustness.
 
-Its central question: **Do conclusions and decisions remain stable when methods, assumptions, data sources, parameters, or units of analysis change?**
-
-INDICIA does not determine which result is true. It makes scenario sensitivity, decision changes, data-quality warnings, and execution provenance explicit.
-
-## Initial capabilities
-- Execute pre-specified scenarios through a small adapter contract.
-- Compare estimates over common units.
-- Apply explicit Top-k and threshold decision rules.
-- Measure selection overlap with Jaccard similarity and rank agreement with Spearman correlation.
-- Audit missing provenance metadata and incompatible unit universes.
-- Generate JSON and Markdown reports.
-- Fingerprint JSON-serializable configuration and metadata.
-
-**Interpretation:** variation across scenarios is not automatically a probability distribution or confidence interval. Selection frequency describes supplied scenarios only; it is not the probability that a unit is truly a priority. Robustness is not proof of absence of bias or causal validity.
+It has two complementary layers:
+- Scientific robustness foundation (0.1): scenario execution, comparison, decision stability, validation warnings, and provenance.
+- Data and investigation workflow (0.2): curated source catalog, CSV/Parquet ingestion, strict schema and municipal-key validation, explicit joins, exploratory statistical scenarios, and reproducible reports.
 
 ## Install
-```bash
-python -m pip install .
-python -m pip install -e ".[test]"
-python -m pytest
-```
+    python -m pip install -e ".[test]"
+    python -m pytest
 
-## Synthetic territorial example
-```bash
-python examples/territorial/decision_stability.py
-```
-The example uses invented values only. It is not empirical evidence about real territories.
+## Run the public-data demonstration
+    python -m indicia.demo --output artifacts/indicia-demo
 
-## Scientific scope and limitations
-Version 0.1.0 focuses on scenario execution, estimate comparison, simple decision rules, descriptive stability metrics, input auditing, and provenance. Statistical uncertainty models, causal inference, and spatial interpolation are not yet implemented.
+The demonstration downloads two explicit public extracts from IBGE SIDRA:
+- Population resident in 2022 (table 4709, variable 93).
+- Municipal GDP in 2022 (table 5938, variable 37).
 
-Scenario alternatives are not independent observations. Their dispersion must not be interpreted as a confidence interval without a separately justified model.
+It validates the seven-digit IBGE municipality codes, checks duplicate keys, joins only on the explicitly declared municipality code and reference year, derives GDP per capita, runs two OLS log-log specifications, and writes Markdown and JSON reports with source metadata and SHA-256 fingerprints.
 
-## Status
-Initial functional foundation, subject to independent review and validation with real research workflows. Citation metadata, final license confirmation, and DOI will be handled before a formal release.
+Internet access is required for the demonstration. The catalog also records selected DATASUS and IPEA entry points, but does not automatically download those datasets.
+
+## Scientific interpretation
+The demonstration is ecological, cross-sectional, and exploratory. It evaluates the association between municipal population and municipal GDP per capita. It does not establish causality, individual-level relationships, or welfare effects. GDP at current prices is not household income. HC3 covariance does not correct spatial dependence, omitted-variable bias, or measurement error.
+
+The top-1% population exclusion is a sensitivity scenario, not a confidence interval or a probability model. Missing and non-numeric SIDRA values are excluded and must be considered when interpreting the effective sample.
+
+## Data integrity
+- CSV and Parquet are supported.
+- Schema validation is explicit.
+- Municipal codes must already be seven-digit IBGE codes; invalid codes are rejected, never silently padded.
+- Join keys, join type, and expected cardinality must be declared.
+- Unmatched rows cause an error by default.
+- Transformations and input file hashes are recorded.
+
+See docs/INDICIA_0.2_HANDOFF.md and docs/SCIENTIFIC_CONTRACT.md.
+
+## Scope
+This is a local research workflow, not an autonomous research agent, causal inference platform, or indiscriminate data harvester. The 0.1 scenario API remains available and is not replaced.
