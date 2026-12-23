@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "indicia"
+version = "0.1.0"
+description = "Scientific robustness engine for comparing analytical scenarios and decision stability."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "INDICIA contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/indicia"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
