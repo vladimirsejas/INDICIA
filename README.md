@@ -45,3 +45,6 @@ See docs/INDICIA_0.2_HANDOFF.md and docs/SCIENTIFIC_CONTRACT.md.
 
 ## Scope
 This is a local research workflow, not an autonomous research agent, causal inference platform, or indiscriminate data harvester. The 0.1 scenario API remains available and is not replaced.
+
+## License and independence
+INDICIA is open source under the MIT License (see `LICENSE`). It is a standalone library: it can be used together with other projects and repositories, but it does not depend on any of them.
