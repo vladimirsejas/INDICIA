@@ -78,7 +78,11 @@ def evaluate_decision_stability(
     *,
     require_same_universe: bool = True,
 ) -> dict:
-    """Apply one fixed rule across scenarios; frequencies are descriptive only."""
+    """Apply one fixed rule across scenarios; frequencies are descriptive only.
+
+    An empty selection has no information about agreement. Its pairwise Jaccard
+    similarity is therefore NaN, never 1.0, and is explicitly flagged.
+    """
     if not isinstance(estimates_by_scenario, Mapping) or not estimates_by_scenario:
         raise ValueError("At least one scenario is required")
     if not isinstance(rule, (TopKRule, ThresholdRule)):
@@ -98,10 +102,14 @@ def evaluate_decision_stability(
         for right in ids[i + 1:]:
             a, b = selections[left], selections[right]
             union = a | b
+            both_empty = not a and not b
             pairwise.append({
                 "scenario_a": left, "scenario_b": right,
                 "intersection_size": len(a & b), "union_size": len(union),
-                "jaccard": len(a & b) / len(union) if union else 1.0,
+                "jaccard": float("nan") if both_empty else len(a & b) / len(union),
+                "selection_a_empty": not a,
+                "selection_b_empty": not b,
+                "both_selections_empty": both_empty,
                 "symmetric_difference_size": len(a ^ b),
             })
     presence = {unit: sum(unit in universe for universe in universes) for unit in sorted(set.union(*universes))}
@@ -133,5 +141,5 @@ def evaluate_decision_stability(
         "rank_correlations": correlations,
         "unit_universe_comparable": all(universe == universes[0] for universe in universes),
         "units_missing_from_some_scenarios": sorted(set.union(*universes) - common),
-        "interpretation": "Selection frequencies are conditional on scenarios containing each unit; they describe supplied scenarios only and are not probabilities that a unit is truly a priority.",
+        "interpretation": "Selection frequencies are conditional on scenarios containing each unit; they describe supplied scenarios only and are not probabilities that a unit is truly a priority. Pairwise Jaccard is undefined (NaN) when both selections are empty because that comparison contains no information about agreement.",
     }
