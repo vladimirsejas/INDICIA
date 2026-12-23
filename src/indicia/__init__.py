@@ -1,5 +1,6 @@
 """INDICIA: independent scientific data, investigation, and evidence platform."""
 
+__version__ = "0.2.0"
 
 from .catalog import DatasetRecord, default_catalog, write_catalog
 from .comparison import compare_scenarios
@@ -23,4 +24,3 @@ __all__ = [
     "normalize_municipality_codes", "merge_explicit", "run_ols_scenarios",
     "build_research_report", "save_report",
 ]
-__version__ = "0.2.0"
