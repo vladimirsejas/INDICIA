@@ -86,25 +86,38 @@ def merge_explicit(left: pd.DataFrame, right: pd.DataFrame, *, on: list[str],
         absent = [key for key in on if key not in frame]
         if absent:
             raise DataValidationError(f"{side} dataset is missing join keys: {absent}")
+        if frame[on].isna().any(axis=None):
+            raise DataValidationError(f"{side} dataset contains missing join-key values: {on}")
         if frame.duplicated(on).any() and validate in {"one_to_one", "one_to_many", "many_to_one"}:
             raise DataValidationError(f"{side} dataset has duplicate join keys: {on}")
-    try:
-        merged = left.merge(right, on=on, how=how, validate=validate, indicator=True,
-                            suffixes=("_left", "_right"))
-    except (pd.errors.MergeError, ValueError) as exc:
-        raise DataValidationError(f"Join integrity check failed: {exc}") from exc
-    counts = merged["_merge"].value_counts().to_dict()
-    unmatched = int(counts.get("left_only", 0) + counts.get("right_only", 0))
+
+    # Audit distinct keys independently of the requested join type. An inner
+    # join otherwise discards unmatched keys before they can be counted.
+    key_audit = left[on].drop_duplicates().merge(
+        right[on].drop_duplicates(), on=on, how="outer", indicator=True
+    )
+    key_counts = key_audit["_merge"].value_counts().to_dict()
+    unmatched = int(key_counts.get("left_only", 0) + key_counts.get("right_only", 0))
     if require_all_matches and unmatched:
         raise DataValidationError(
-            f"Join left {unmatched} unmatched rows (left_only={counts.get('left_only', 0)}, "
-            f"right_only={counts.get('right_only', 0)}); inspect keys or explicitly relax matching."
+            f"Join has {unmatched} unmatched distinct keys "
+            f"(left_only={key_counts.get('left_only', 0)}, "
+            f"right_only={key_counts.get('right_only', 0)}); "
+            "inspect keys or explicitly relax matching."
         )
+
+    try:
+        merged = left.merge(right, on=on, how=how, validate=validate,
+                            indicator=True, suffixes=("_left", "_right"))
+    except (pd.errors.MergeError, ValueError) as exc:
+        raise DataValidationError(f"Join integrity check failed: {exc}") from exc
+    row_counts = merged["_merge"].value_counts().to_dict()
     merged = merged.drop(columns="_merge")
     return merged, Transformation(
         "explicit_merge", len(left) + len(right), len(merged),
         {"keys": on, "how": how, "validate": validate,
-         "match_counts": {str(k): int(v) for k, v in counts.items()},
+         "distinct_key_match_counts": {str(k): int(v) for k, v in key_counts.items()},
+         "joined_row_match_counts": {str(k): int(v) for k, v in row_counts.items()},
          "require_all_matches": require_all_matches},
     )
 
