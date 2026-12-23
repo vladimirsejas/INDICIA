@@ -1,9 +1,26 @@
-"""INDICIA: Scientific Robustness Engine."""
+"""INDICIA: independent scientific data, investigation, and evidence platform."""
+
+__version__ = "0.2.0"
+
+from .catalog import DatasetRecord, default_catalog, write_catalog
 from .comparison import compare_scenarios
+from .data import (
+    DataValidationError, audit_frame, merge_explicit, normalize_municipality_codes,
+    read_dataset, validate_schema,
+)
 from .decisions import ThresholdRule, TopKRule, evaluate_decision_stability
 from .models import AnalysisScenario, ScenarioResult
 from .reporting import report_to_json, report_to_markdown
+from .research import build_research_report, run_ols_scenarios, save_report
 from .scenarios import run_scenario, run_scenarios
 from .validation import audit_results
-__all__ = ["AnalysisScenario","ScenarioResult","TopKRule","ThresholdRule","run_scenario","run_scenarios","compare_scenarios","evaluate_decision_stability","audit_results","report_to_json","report_to_markdown"]
-__version__ = "0.1.0"
+
+__all__ = [
+    "AnalysisScenario", "ScenarioResult", "TopKRule", "ThresholdRule",
+    "run_scenario", "run_scenarios", "compare_scenarios",
+    "evaluate_decision_stability", "audit_results", "report_to_json",
+    "report_to_markdown", "DatasetRecord", "default_catalog", "write_catalog",
+    "DataValidationError", "read_dataset", "validate_schema", "audit_frame",
+    "normalize_municipality_codes", "merge_explicit", "run_ols_scenarios",
+    "build_research_report", "save_report",
+]
