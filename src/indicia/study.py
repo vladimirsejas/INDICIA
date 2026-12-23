@@ -8,13 +8,14 @@ import pandas as pd
 
 from .discovery import robust_outliers
 from .package import build_reproducibility_package
+from .scan import association_scan
 from .research import build_research_report, run_ols_scenarios, save_report
 
 
 def run_study(frame: pd.DataFrame, *, id_column: str, source_metadata: list[dict[str, Any]],
               transformations: list[dict[str, Any]], input_paths: list[str | Path],
               output_dir: str | Path, k: int = 20, data_doi: str | None = None,
-              code_url: str | None = None) -> dict[str, Any]:
+              code_url: str | None = None, scan: bool = False) -> dict[str, Any]:
     """Roda regressão, descoberta robusta, relatório, texto de apoio e pacote zip."""
     out = Path(output_dir)
     analysis = run_ols_scenarios(frame)
@@ -24,9 +25,13 @@ def run_study(frame: pd.DataFrame, *, id_column: str, source_metadata: list[dict
     report["robust_outliers_summary"] = {
         "k": k, "selected_in_all_scenarios": outliers["selected_in_all_scenarios"],
         "scenario_ids": outliers["scenario_ids"], "interpretation": outliers["interpretation"]}
+    scan_result = association_scan(frame, id_column=id_column) if scan else None
+    if scan_result is not None:
+        report["association_scan_summary"] = {k: scan_result[k] for k in
+                                              ("n_tests", "n_fdr_significant", "n_robust", "fdr_level", "warnings")}
     json_path, markdown_path = save_report(report, out / "reports")
-    package = build_reproducibility_package(report, out / "package", outliers=outliers,
+    package = build_reproducibility_package(report, out / "package", outliers=outliers, scan_result=scan_result,
                                             include_files=[p for p in input_paths if Path(p).stat().st_size < 50_000_000],
                                             data_doi=data_doi, code_url=code_url)
-    return {"report": report, "outliers": outliers, "json_report": json_path,
+    return {"report": report, "outliers": outliers, "scan": scan_result, "json_report": json_path,
             "markdown_report": markdown_path, "package": package}

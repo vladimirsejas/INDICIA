@@ -42,3 +42,15 @@ def test_package_zip_is_deterministic_for_same_report(tmp_path):
     a = build_reproducibility_package(report, tmp_path / "a")
     b = build_reproducibility_package(report, tmp_path / "b")
     assert a.read_bytes() == b.read_bytes()
+
+
+def test_study_with_scan_adds_summary_and_file(tmp_path):
+    data = tmp_path / "j.csv"
+    f = frame()
+    f["extra"] = f["population"] * 2 + np.random.default_rng(0).normal(0, 1, len(f))
+    f.to_csv(data, index=False)
+    out = run_study(f, id_column="municipality_code", source_metadata=[], transformations=[],
+                    input_paths=[data], output_dir=tmp_path / "o3", scan=True)
+    assert out["report"]["association_scan_summary"]["n_tests"] == 3
+    with zipfile.ZipFile(out["package"]) as z:
+        assert "report/association_scan.json" in z.namelist()

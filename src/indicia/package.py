@@ -16,7 +16,7 @@ def _sha(data: bytes) -> str:
 
 
 def build_reproducibility_package(report: dict[str, Any], output_dir: str | Path, *,
-                                  outliers: dict[str, Any] | None = None,
+                                  outliers: dict[str, Any] | None = None, scan_result: dict[str, Any] | None = None,
                                   include_files: list[str | Path] | None = None,
                                   data_doi: str | None = None, code_url: str | None = None,
                                   name: str = "indicia_package") -> Path:
@@ -32,6 +32,8 @@ def build_reproducibility_package(report: dict[str, Any], output_dir: str | Path
     }
     if outliers is not None:
         members["report/robust_outliers.json"] = (report_to_json(outliers) + "\n").encode("utf-8")
+    if scan_result is not None:
+        members["report/association_scan.json"] = (report_to_json(scan_result) + "\n").encode("utf-8")
     for path in include_files or []:
         file = Path(path)
         members[f"data/{file.name}"] = file.read_bytes()

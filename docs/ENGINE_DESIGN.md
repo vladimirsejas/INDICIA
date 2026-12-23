@@ -19,6 +19,7 @@ reprodução. Nada é baixado em silêncio, nada é decidido pelo motor: o autor
   dizer quais unidades ficam fora da curva em *todas*. Primeira ponte entre as camadas 0.1 e 0.2.
 - **Texto de apoio** (`manuscript.py`): métodos, resultados, limitações e disponibilidade de dados
   gerados só do relatório, com conferência objetiva do que falta (`readiness_checks`).
+- **Varredura de hipóteses** (`scan.py`): `association_scan` testa todos os pares numéricos, conta os testes, corrige por múltiplos testes (Benjamini-Hochberg) e só chama de robusto o que sobrevive a aparar extremos, metades aleatórias e bootstrap. Ligada ao `run_study(scan=True)`.
 - **Estudo de ponta a ponta** (`study.py`, `package.py`): `run_study` recebe os dados integrados e entrega regressão, descoberta robusta, relatório, texto de apoio e um `.zip` de reprodução (relatório, conferência, SHA256SUMS, LEIAME, dados), pronto para depositar no Zenodo.
 - **Correções da auditoria**: cardinalidade da junção, infinito/booleano no esquema, código IBGE com
   prefixo de UF, exclusões contadas, hashes sem colisão, impressão digital independente da versão do
