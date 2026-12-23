@@ -8,8 +8,8 @@ import pandas as pd
 
 from .catalog import default_catalog, write_catalog
 from .data import (
-    DataValidationError, audit_frame, merge_explicit, normalize_municipality_codes,
-    transformations_to_dict, validate_schema,
+    DataValidationError, Transformation, audit_frame, merge_explicit, normalize_municipality_codes,
+    read_dataset, transformations_to_dict, validate_schema,
 )
 from .research import build_research_report, run_ols_scenarios, save_report
 from .sidra import download_sidra
@@ -29,6 +29,8 @@ def run_demo(output_dir: str | Path = "artifacts/indicia-demo") -> dict:
     gdp_path = raw / "ibge_gdp_2022.csv"
     population.to_csv(population_path, index=False)
     gdp.to_csv(gdp_path, index=False)
+    population = read_dataset(population_path)
+    gdp = read_dataset(gdp_path)
 
     transformations = []
     population, transform = normalize_municipality_codes(population, "municipality_code")
@@ -51,6 +53,11 @@ def run_demo(output_dir: str | Path = "artifacts/indicia-demo") -> dict:
     )
     transformations.append(transform)
     joined["gdp_per_capita_brl"] = joined["gdp_thousand_brl"] * 1000.0 / joined["population"]
+    transformations.append(Transformation(
+        "derive_gdp_per_capita", len(joined), len(joined),
+        {"formula": "gdp_thousand_brl * 1000 / population", "unit": "BRL per resident",
+         "price_basis": "current prices", "reference_year": 2022},
+    ))
     joined = joined.replace([float("inf"), float("-inf")], pd.NA).dropna(
         subset=["population", "gdp_thousand_brl", "gdp_per_capita_brl"]
     )

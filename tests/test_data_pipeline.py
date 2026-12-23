@@ -51,3 +51,15 @@ def test_join_rejects_duplicate_keys():
     right = pd.DataFrame({"id": [1], "y": [3]})
     with pytest.raises(DataValidationError, match="duplicate"):
         merge_explicit(left, right, on=["id"])
+
+
+def test_read_dataset_supports_csv_and_parquet(tmp_path):
+    from indicia.data import read_dataset
+
+    frame = pd.DataFrame({"municipality_code": ["3550308"], "value": [10.5]})
+    csv_path = tmp_path / "sample.csv"
+    parquet_path = tmp_path / "sample.parquet"
+    frame.to_csv(csv_path, index=False)
+    frame.to_parquet(parquet_path, index=False)
+    assert read_dataset(csv_path).loc[0, "municipality_code"] == "3550308"
+    assert read_dataset(parquet_path).loc[0, "value"] == 10.5
