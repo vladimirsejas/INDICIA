@@ -60,7 +60,7 @@ INDICIA is used as a calculator of conclusion robustness and data provenance alo
 
 ## AI usage disclosure
 
-Generative AI was used to assist with drafting and editing this manuscript. The software description is based on the source code, project documentation, and automated tests in the cited repository branch. The author is responsible for reviewing the manuscript, verifying all statements, and confirming the final disclosure before submission.
+AI tools were used to help develop this work: ChatGPT (OpenAI) and Claude (Anthropic) assisted with writing code, tests, documentation and this manuscript [model versions to be added by the author]. The author set the goals and scope of the software, reviewed the AI-assisted output, and made the design decisions.
 
 ## Acknowledgements
 
