@@ -42,7 +42,6 @@ def create_manifest(
 ) -> dict:
     payload = {
         "indicia_version": __version__,
-        "python_version": platform.python_version(),
         "scenario_metadata": list(scenario_metadata),
         "configuration": dict(configuration or {}),
         "input_fingerprints": dict(input_fingerprints or {}),
@@ -50,6 +49,8 @@ def create_manifest(
     return {
         **payload,
         "content_fingerprint": content_fingerprint(payload),
+        "environment": {"python_version": platform.python_version(),
+                        "note": "Ambiente registrado fora da impressão digital, para que ela não mude entre versões do Python."},
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "note": "Fingerprint covers recorded JSON metadata; callers must supply hashes for input files.",
+        "note": "Fingerprint covers recorded JSON metadata (not the Python environment); callers must supply hashes for input files.",
     }

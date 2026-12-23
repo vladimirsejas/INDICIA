@@ -5,7 +5,12 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
+
+
+IBGE_UF_CODES = {11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+                 31, 32, 33, 35, 41, 42, 43, 50, 51, 52, 53}
 
 
 class DataValidationError(ValueError):
@@ -37,9 +42,14 @@ def validate_schema(frame: pd.DataFrame, *, required_columns: set[str],
         raise DataValidationError(f"Missing required columns: {missing}")
     numeric_columns = numeric_columns or set()
     invalid = [column for column in numeric_columns
-               if column in frame and not pd.api.types.is_numeric_dtype(frame[column])]
+               if column in frame and (pd.api.types.is_bool_dtype(frame[column])
+                                       or not pd.api.types.is_numeric_dtype(frame[column]))]
     if invalid:
         raise DataValidationError(f"Columns must be numeric: {sorted(invalid)}")
+    infinite = [column for column in numeric_columns
+                if column in frame and bool(np.isinf(frame[column].astype("float64")).any())]
+    if infinite:
+        raise DataValidationError(f"Columns contain infinite values: {sorted(infinite)}")
     return {"rows": int(len(frame)), "columns": list(frame.columns), "validated": True}
 
 
@@ -48,12 +58,17 @@ def normalize_municipality_codes(frame: pd.DataFrame, column: str) -> tuple[pd.D
         raise DataValidationError(f"Municipality key not found: {column}")
     result = frame.copy()
     values = result[column].astype("string").str.strip()
-    valid = values.str.fullmatch(r"\d{7}", na=False)
+    valid = values.str.fullmatch(r"[0-9]{7}", na=False)
     if not bool(valid.all()):
+        missing = int(values.isna().sum())
         examples = values[~valid].dropna().head(5).tolist()
         raise DataValidationError(
-            f"Municipality codes must contain exactly 7 digits; invalid examples: {examples}"
+            f"Municipality codes must contain exactly 7 digits (ASCII 0-9); "
+            f"invalid examples: {examples}; missing values: {missing}"
         )
+    if not bool(values.str[:2].astype(int).isin(IBGE_UF_CODES).all()):
+        bad = values[~values.str[:2].astype(int).isin(IBGE_UF_CODES)].head(5).tolist()
+        raise DataValidationError(f"Municipality codes with unknown UF prefix: {bad}")
     result[column] = values
     return result, Transformation(
         "validate_municipality_code", len(frame), len(result),
@@ -88,7 +103,12 @@ def merge_explicit(left: pd.DataFrame, right: pd.DataFrame, *, on: list[str],
             raise DataValidationError(f"{side} dataset is missing join keys: {absent}")
         if frame[on].isna().any(axis=None):
             raise DataValidationError(f"{side} dataset contains missing join-key values: {on}")
-        if frame.duplicated(on).any() and validate in {"one_to_one", "one_to_many", "many_to_one"}:
+        must_be_unique = {
+            "one_to_one": {"left", "right"}, "1:1": {"left", "right"},
+            "one_to_many": {"left"}, "1:m": {"left"},
+            "many_to_one": {"right"}, "m:1": {"right"},
+        }.get(validate, set())
+        if side in must_be_unique and frame.duplicated(on).any():
             raise DataValidationError(f"{side} dataset has duplicate join keys: {on}")
 
     # Audit distinct keys independently of the requested join type. An inner

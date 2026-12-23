@@ -14,6 +14,9 @@ from .reporting import report_to_json, report_to_markdown
 from .research import build_research_report, run_ols_scenarios, save_report
 from .scenarios import run_scenario, run_scenarios
 from .validation import audit_results
+from .sources import DataStore, SidraQuery, fetch_sidra, read_local_source
+from .discovery import residual_scenarios, robust_outliers
+from .manuscript import render_manuscript_support, readiness_checks
 
 __all__ = [
     "AnalysisScenario", "ScenarioResult", "TopKRule", "ThresholdRule",
@@ -22,5 +25,7 @@ __all__ = [
     "report_to_markdown", "DatasetRecord", "default_catalog", "write_catalog",
     "DataValidationError", "read_dataset", "validate_schema", "audit_frame",
     "normalize_municipality_codes", "merge_explicit", "run_ols_scenarios",
-    "build_research_report", "save_report",
+    "build_research_report", "save_report", "DataStore", "SidraQuery", "fetch_sidra",
+    "read_local_source", "residual_scenarios", "robust_outliers",
+    "render_manuscript_support", "readiness_checks",
 ]
