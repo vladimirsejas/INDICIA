@@ -28,6 +28,8 @@ Internet access is required the first time; afterwards `--offline` reuses the lo
 - `render_manuscript_support`: methods, limitations and data-availability drafts built from the report.
 See docs/ENGINE_DESIGN.md.
 
+The primary real-estate analysis path is the pilot based on aggregated monthly series. The individual-listing path is experimental and has not yet been run with real public data.
+
 ## Scientific interpretation
 The demonstration is ecological, cross-sectional, and exploratory. It evaluates the association between municipal population and municipal GDP per capita. It does not establish causality, individual-level relationships, or welfare effects. GDP at current prices is not household income. HC3 covariance does not correct spatial dependence, omitted-variable bias, or measurement error.
 
