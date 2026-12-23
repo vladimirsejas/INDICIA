@@ -44,3 +44,8 @@ def test_report_contains_fingerprints_and_calculated_results(tmp_path):
     loaded = json.loads(json_path.read_text(encoding="utf-8"))
     assert loaded["results"]["all_municipalities"]["n"] == 80
     assert "Limitações" in markdown_path.read_text(encoding="utf-8")
+
+
+def test_package_version_matches_02_data_workflow():
+    from indicia import __version__
+    assert __version__ == "0.2.0"
