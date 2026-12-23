@@ -20,6 +20,3 @@ jobs:
           python -m pip install -e ".[test]"
       - name: Run tests
         run: python -m pytest
-      - name: Smoke-test complete public-data workflow (Python 3.12)
-        if: matrix.python-version == '3.12'
-        run: python -m indicia.demo --output artifacts/indicia-demo

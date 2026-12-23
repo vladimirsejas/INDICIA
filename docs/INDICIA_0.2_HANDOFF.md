@@ -34,8 +34,12 @@ A demonstração consulta a API pública SIDRA do IBGE em tempo de execução. R
 ## Dependências
 pandas, pyarrow e statsmodels; pytest para testes. CSV e Parquet são aceitos pelo leitor.
 
-## Validação
-Os testes desta branch devem ser considerados pendentes até a conclusão do GitHub Actions. Nenhum resultado de teste local é alegado neste documento.
+## Validação executada
+- GitHub Actions run #23 (head 6e4a84725e110c1e075003b7d9a58a16525f4776): 53 testes aprovados em cada versão Python 3.10, 3.11, 3.12 e 3.13.
+- GitHub Actions run #25: os mesmos 53 testes passaram; adicionalmente, o fluxo completo de dados públicos foi executado com sucesso em Python 3.12.
+- A demonstração consultou as duas tabelas SIDRA e integrou 5.570 municípios. O log confirmou a geração do catálogo, dois arquivos brutos CSV, arquivo integrado CSV e relatórios JSON e Markdown.
+- O teste de demonstração foi executado em uma etapa temporária do workflow e depois removido para não tornar a suíte contínua dependente da disponibilidade do SIDRA.
+- Não foi alegada execução local; os testes e a demonstração foram executados no GitHub Actions.
 
 ## Transferência para Claude Code
 Revisar a implementação em modo técnico: contrato SIDRA e valores retornados; consistência de códigos; cardinalidade e cobertura das junções; cálculo de PIB per capita; especificação OLS e interpretação HC3; reprodutibilidade do manifesto; execução com e sem rede. Não modificar main, não fazer merge e não substituir a fundação 0.1.
