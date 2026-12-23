@@ -4,6 +4,7 @@
 A implementação foi iniciada sobre feature/scientific-engine-foundation (commit 521d1f54d2aea21f2e22f8f09e57a85611ec9544). A branch main não foi alterada. O PR #1 da fundação 0.1 foi preservado.
 
 ## Entregas desta branch
+- Versão do pacote alinhada em 0.2.0, com exportações públicas para catálogo, ingestão, validação, integração e análise.
 - Catálogo inicial com metadados explícitos para duas tabelas IBGE SIDRA, DATASUS e IPEAData.
 - Cliente de download opt-in para duas extrações municipais do IBGE SIDRA (população Censo 2022 e PIB municipal 2022).
 - Leitura CSV/Parquet via pandas.
@@ -35,7 +36,8 @@ A demonstração consulta a API pública SIDRA do IBGE em tempo de execução. R
 pandas, pyarrow e statsmodels; pytest para testes. CSV e Parquet são aceitos pelo leitor.
 
 ## Validação executada
-- GitHub Actions run #23 (head 6e4a84725e110c1e075003b7d9a58a16525f4776): 53 testes aprovados em cada versão Python 3.10, 3.11, 3.12 e 3.13.
+- GitHub Actions run #33 (head 7f33dd5fda8b03b3ba2c695a3ebb863a17bf04cc): 54 testes aprovados em cada versão Python 3.10, 3.11, 3.12 e 3.13.
+- GitHub Actions run #23 (head 6e4a84725e110c1e075003b7d9a58a16525f4776): versão anterior com 53 testes aprovados em cada versão Python 3.10, 3.11, 3.12 e 3.13.
 - GitHub Actions run #25: os mesmos 53 testes passaram; adicionalmente, o fluxo completo de dados públicos foi executado com sucesso em Python 3.12.
 - A demonstração consultou as duas tabelas SIDRA e integrou 5.570 municípios. O log confirmou a geração do catálogo, dois arquivos brutos CSV, arquivo integrado CSV e relatórios JSON e Markdown.
 - O teste de demonstração foi executado em uma etapa temporária do workflow e depois removido para não tornar a suíte contínua dependente da disponibilidade do SIDRA.
