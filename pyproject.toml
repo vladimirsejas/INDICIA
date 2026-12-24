@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "INDICIA contributors" }]
-dependencies = ["pandas>=2.0", "pyarrow>=15.0", "statsmodels>=0.14"]
+dependencies = ["pandas>=2.0", "pyarrow>=15.0", "openpyxl>=3.1", "statsmodels>=0.14"]
 
 [project.optional-dependencies]
 test = ["pytest>=8.0"]

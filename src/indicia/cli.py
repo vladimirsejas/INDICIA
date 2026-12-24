@@ -3,14 +3,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import re
 from typing import Callable
 from .acquisition import DownloadManager, DownloadRequest
 from .catalog import default_catalog
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
-from .data import audit_frame, read_dataset
+from .data import audit_frame, read_dataset_with_metadata
 from .sources import DataStore
+
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="indicia", description="Descubra, baixe e inspecione dados públicos.")
@@ -36,9 +38,13 @@ def _parser() -> argparse.ArgumentParser:
     legacy.add_argument("--timeout", type=int, default=60); legacy.add_argument("--overwrite", action="store_true")
     catalog = commands.add_parser("catalog", aliases=["catalogo"], help="Listar fontes catalogadas.")
     catalog.add_argument("action", choices=["list"], nargs="?", default="list"); catalog.add_argument("--json", action="store_true")
-    inspect = commands.add_parser("inspect", aliases=["inspecionar"], help="Inspecionar CSV ou Parquet local.")
+    inspect = commands.add_parser("inspect", aliases=["inspecionar"], help="Inspecionar CSV, Parquet, JSON, XLSX ou ZIP local.")
     inspect.add_argument("path", type=Path); inspect.add_argument("--key", "--chave", dest="key")
+    convert = commands.add_parser("converter", help="Converter entre CSV e Parquet sem sobrescrever.")
+    convert.add_argument("origem", type=Path); convert.add_argument("--para", required=True, choices=["csv", "parquet"])
+    convert.add_argument("--saida", type=Path)
     return parser
+
 
 def _save_connector_result(result, folder: Path) -> dict:
     folder = folder.expanduser(); folder.mkdir(parents=True, exist_ok=True)
@@ -61,6 +67,66 @@ def _save_connector_result(result, folder: Path) -> dict:
         temporary_csv.unlink(missing_ok=True); temporary_json.unlink(missing_ok=True)
     return {"csv": str(csv_path.resolve()), "provenance": str(metadata_path.resolve()),
             "csv_sha256": csv_digest, "rows": int(len(result.frame))}
+
+
+def _inspect(path: Path, key: str | None) -> dict:
+    frame, file_info = read_dataset_with_metadata(path)
+    columns = [{"name": str(name), "dtype": str(dtype), "missing": int(frame[name].isna().sum())}
+               for name, dtype in frame.dtypes.items()]
+    duplicate_rows = int(frame.duplicated(keep=False).sum())
+    result = {"path": str(path.resolve()), "format": file_info["format"], "encoding": file_info["encoding"],
+              "rows": int(len(frame)), "columns": columns, "duplicate_rows": duplicate_rows,
+              "missing_values": int(frame.isna().sum().sum()),
+              "caminho": str(path.resolve()), "linhas": int(len(frame)),
+              "colunas": [{"nome": x["name"], "tipo": x["dtype"], "ausentes": x["missing"]} for x in columns],
+              "linhas_duplicadas": duplicate_rows, "valores_ausentes": int(frame.isna().sum().sum()),
+              "codificacao": file_info["encoding"]}
+    if key:
+        keys = [item.strip() for item in key.split(",") if item.strip()]
+        result["key_audit"] = audit_frame(frame, key_columns=keys)
+        result["auditoria_chaves"] = result["key_audit"]
+    return result
+
+
+def _convert(source: Path, target_format: str, output: Path | None) -> dict:
+    frame, file_info = read_dataset_with_metadata(source)
+    suffix = ".parquet" if target_format == "parquet" else ".csv"
+    destination = output or source.with_suffix(suffix)
+    if destination.suffix.lower() != suffix:
+        raise ValueError(f"O arquivo de saída deve terminar em {suffix}.")
+    metadata_path = destination.with_suffix(destination.suffix + ".origem.json")
+    if source.resolve() == destination.resolve():
+        raise ValueError("Origem e destino não podem ser o mesmo arquivo.")
+    if destination.exists() or metadata_path.exists():
+        raise FileExistsError(f"Destino ou registro de origem já existe: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    source_bytes = source.read_bytes()
+    source_hash = hashlib.sha256(source_bytes).hexdigest()
+    temp_output = destination.with_name(f".{destination.name}.part")
+    temp_metadata = metadata_path.with_name(f".{metadata_path.name}.part")
+    try:
+        if target_format == "parquet":
+            frame.to_parquet(temp_output, index=False)
+        else:
+            frame.to_csv(temp_output, index=False, encoding="utf-8")
+        output_hash = hashlib.sha256(temp_output.read_bytes()).hexdigest()
+        metadata = {
+            "operation": "convert", "source_path": str(source.resolve()),
+            "source_format": file_info["format"], "source_sha256": source_hash,
+            "output_path": str(destination.resolve()), "output_format": target_format,
+            "output_sha256": output_hash, "rows": int(len(frame)),
+            "columns": [str(c) for c in frame.columns],
+            "registration_date_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temp_output.replace(destination)
+        temp_metadata.replace(metadata_path)
+    finally:
+        temp_output.unlink(missing_ok=True)
+        temp_metadata.unlink(missing_ok=True)
+    return {"output": str(destination.resolve()), "provenance": str(metadata_path.resolve()),
+            "rows": int(len(frame)), "sha256": output_hash}
+
 
 def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
          input_fn: Callable[[str], str] | None = None) -> int:
@@ -94,14 +160,7 @@ def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
                 print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\n  {record['source_url']}")
         return 0
     if args.command in {"inspect", "inspecionar"}:
-        frame = read_dataset(args.path)
-        columns = [{"name": str(name), "dtype": str(dtype), "missing": int(frame[name].isna().sum())}
-                   for name, dtype in frame.dtypes.items()]
-        result = {"path": str(args.path.resolve()), "rows": int(len(frame)), "columns": columns,
-                  "caminho": str(args.path.resolve()), "linhas": int(len(frame)),
-                  "colunas": [{"nome": x["name"], "tipo": x["dtype"], "ausentes": x["missing"]} for x in columns]}
-        if args.key:
-            keys = [item.strip() for item in args.key.split(",") if item.strip()]
-            result["key_audit"] = audit_frame(frame, key_columns=keys); result["auditoria_chaves"] = result["key_audit"]
-        print(json.dumps(result, ensure_ascii=False, indent=2, default=str)); return 0
+        print(json.dumps(_inspect(args.path, args.key), ensure_ascii=False, indent=2, default=str)); return 0
+    if args.command == "converter":
+        print(json.dumps(_convert(args.origem, args.para, args.saida), ensure_ascii=False, indent=2)); return 0
     return 2

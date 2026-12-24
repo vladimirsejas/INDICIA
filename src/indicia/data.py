@@ -4,6 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
+from io import BytesIO, StringIO
+from zipfile import ZipFile, BadZipFile
+import json
 
 import numpy as np
 import pandas as pd
@@ -25,14 +28,76 @@ class Transformation:
     details: dict[str, Any]
 
 
-def read_dataset(path: str | Path) -> pd.DataFrame:
-    source = Path(path)
-    suffix = source.suffix.lower()
+_SUPPORTED = {".csv", ".parquet", ".pq", ".json", ".xlsx", ".zip"}
+
+
+def _read_bytes(data: bytes, suffix: str, *, source: str) -> tuple[pd.DataFrame, str]:
+    suffix = suffix.lower()
+    if suffix == ".zip":
+        try:
+            with ZipFile(BytesIO(data)) as archive:
+                members = [item for item in archive.infolist()
+                           if not item.is_dir() and Path(item.filename).suffix.lower() in _SUPPORTED - {".zip"}]
+                if len(members) != 1:
+                    raise DataValidationError(
+                        "ZIP deve conter exatamente um arquivo de dados suportado (CSV, Parquet, JSON ou XLSX).")
+                member = members[0]
+                if member.flag_bits & 0x1:
+                    raise DataValidationError("ZIP criptografado não é suportado.")
+                if member.file_size > 1_000_000_000:
+                    raise DataValidationError("Arquivo dentro do ZIP excede o limite de 1 GB.")
+                return _read_bytes(archive.read(member), Path(member.filename).suffix, source=member.filename)
+        except BadZipFile as exc:
+            raise DataValidationError("Arquivo ZIP inválido.") from exc
     if suffix == ".csv":
-        return pd.read_csv(source, dtype={"municipality_code": "string"})
+        encodings = []
+        if data.startswith((b"\xef\xbb\xbf",)):
+            encodings.append("utf-8-sig")
+        elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            encodings.append("utf-16")
+        encodings.extend(["utf-8-sig", "cp1252"])
+        last_error = None
+        for encoding in dict.fromkeys(encodings):
+            try:
+                text = data.decode(encoding)
+                return pd.read_csv(StringIO(text), dtype={"municipality_code": "string"}), encoding
+            except UnicodeDecodeError as exc:
+                last_error = exc
+        raise DataValidationError(f"Não foi possível identificar a codificação CSV: {source}") from last_error
     if suffix in {".parquet", ".pq"}:
-        return pd.read_parquet(source)
-    raise DataValidationError(f"Unsupported format: {suffix}. Use CSV or Parquet.")
+        return pd.read_parquet(BytesIO(data)), "não aplicável (binário)"
+    if suffix == ".json":
+        try:
+            return pd.read_json(BytesIO(data)), "UTF-8 (JSON)"
+        except ValueError:
+            try:
+                value = json.loads(data.decode("utf-8-sig"))
+                if isinstance(value, dict):
+                    value = value.get("data", value.get("value", value))
+                if not isinstance(value, list):
+                    raise ValueError("JSON não contém uma lista de registros.")
+                return pd.DataFrame(value), "UTF-8 (JSON)"
+            except (UnicodeDecodeError, ValueError, TypeError) as exc:
+                raise DataValidationError(f"JSON inválido ou sem registros: {source}") from exc
+    if suffix == ".xlsx":
+        return pd.read_excel(BytesIO(data), engine="openpyxl"), "não aplicável (planilha)"
+    raise DataValidationError(f"Formato não suportado: {suffix}. Use CSV, Parquet, JSON, XLSX ou ZIP.")
+
+
+def read_dataset_with_metadata(path: str | Path) -> tuple[pd.DataFrame, dict[str, str]]:
+    source = Path(path)
+    if not source.is_file():
+        raise DataValidationError(f"Arquivo não encontrado: {source}")
+    suffix = source.suffix.lower()
+    if suffix not in _SUPPORTED:
+        raise DataValidationError(f"Formato não suportado: {suffix}. Use CSV, Parquet, JSON, XLSX ou ZIP.")
+    frame, encoding = _read_bytes(source.read_bytes(), suffix, source=str(source))
+    return frame, {"encoding": encoding, "format": suffix.lstrip(".")}
+
+
+def read_dataset(path: str | Path) -> pd.DataFrame:
+    """Read CSV, Parquet, JSON, XLSX or a ZIP containing one supported data file."""
+    return read_dataset_with_metadata(path)[0]
 
 
 def validate_schema(frame: pd.DataFrame, *, required_columns: set[str],
@@ -110,9 +175,6 @@ def merge_explicit(left: pd.DataFrame, right: pd.DataFrame, *, on: list[str],
         }.get(validate, set())
         if side in must_be_unique and frame.duplicated(on).any():
             raise DataValidationError(f"{side} dataset has duplicate join keys: {on}")
-
-    # Audit distinct keys independently of the requested join type. An inner
-    # join otherwise discards unmatched keys before they can be counted.
     key_audit = left[on].drop_duplicates().merge(
         right[on].drop_duplicates(), on=on, how="outer", indicator=True
     )
@@ -125,7 +187,6 @@ def merge_explicit(left: pd.DataFrame, right: pd.DataFrame, *, on: list[str],
             f"right_only={key_counts.get('right_only', 0)}); "
             "inspect keys or explicitly relax matching."
         )
-
     try:
         merged = left.merge(right, on=on, how=how, validate=validate,
                             indicator=True, suffixes=("_left", "_right"))

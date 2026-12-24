@@ -9,7 +9,15 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 - **Banco Central SGS:** consulta de série por código e intervalo de datas.
 - **IPEA Ipeadata:** consulta de metadados e valores de séries numéricas pela API OData v4, incluindo paginação.
 
-Os testes automatizados usam payloads falsos locais; não precisam acessar a internet. As consultas institucionais reais estão marcadas como **não testado ao vivo** até que sejam verificadas separadamente.
+A validação automatizada usa payloads falsos locais e bloqueia conexões externas durante a suíte. Além disso, em 24/12/2026, Vladimir executou os três comandos abaixo no Google Colab, no commit `f77a9fa`, contra as fontes institucionais reais. Os três downloads foram concluídos com sucesso:
+
+| Fonte / consulta real | Registros obtidos | Validação ao vivo |
+|---|---:|---|
+| IBGE SIDRA — tabela 4709, variável 93, período 2022 | 5.570 | Testado ao vivo em 24/12/2026 |
+| Banco Central SGS — série 4390, 2020–2024 | 60 | Testado ao vivo em 24/12/2026 |
+| IPEA Ipeadata — `PRECOS12_IPCA12` | 564 | Testado ao vivo em 24/12/2026 |
+
+Essas marcações se aplicam somente às consultas, códigos e períodos listados acima; não significam que todas as séries, tabelas, parâmetros ou endpoints dessas instituições tenham sido testados.
 
 ## Instalação
 
@@ -34,6 +42,21 @@ O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravado
 
 Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos oficiais antes de interpretar os resultados. As séries Ipeadata podem ser macroeconômicas, regionais ou sociais; o conector preserva as colunas territoriais quando presentes.
 
+## Inspecionar arquivos locais
+
+O comando `indicia inspecionar` (alias `indicia inspect`) lê CSV, Parquet, JSON, XLSX e ZIP sem extrair o conteúdo do arquivo compactado para o disco. Um ZIP deve conter exatamente um arquivo de dados suportado. A inspeção informa quantidade de linhas, colunas, tipos, valores ausentes, linhas duplicadas e codificação (quando aplicável). A opção `--chave` permite auditar duplicidade por uma ou mais colunas:
+
+    indicia inspecionar ./dados/arquivo.csv --chave codigo
+    indicia inspecionar ./dados/arquivo.zip
+
+## Converter CSV e Parquet
+
+A conversão é explícita entre CSV e Parquet. O arquivo de destino e seu registro de proveniência nunca são sobrescritos. O arquivo `.origem.json` registra caminho, formato e SHA-256 da origem, formato e SHA-256 do resultado, dimensões e data UTC.
+
+    indicia converter ./dados/arquivo.csv --para parquet
+    indicia converter ./dados/arquivo.parquet --para csv
+    indicia converter ./dados/arquivo.csv --para parquet --saida ./processados/arquivo.parquet
+
 ## Biblioteca Python
 
     from indicia import DataStore, SidraConnector
@@ -53,9 +76,7 @@ Os conectores compartilham o contrato `Connector` e retornam `ConnectorResult`, 
 ## Outros comandos
 
     indicia catalog list
-    indicia inspect ./dados/arquivo.csv --key codigo
-
-O download HTTP(S) genérico da biblioteca continua disponível por `DownloadManager` e `DownloadRequest`.
+    indicia download --source-id exemplo --url https://exemplo.org/dados.csv --output ./dados.csv
 
 ## Documentação oficial
 
@@ -65,12 +86,11 @@ O download HTTP(S) genérico da biblioteca continua disponível por `DownloadMan
 
 ## Limites desta versão
 
-- IPEA: somente séries numéricas; a API e os endpoints ainda não foram testados ao vivo nesta entrega.
-- Banco Central: a compatibilidade atual da rota JSON SGS ainda precisa ser revalidada ao vivo diante da documentação atual do serviço.
+- Os testes reais registrados cobrem somente as três consultas listadas na seção de validação ao vivo; outras tabelas, séries, intervalos e recortes não estão implicitamente validados.
+- IPEA: somente séries numéricas.
 - DATASUS/PySUS e INEP não possuem conectores nesta versão.
-- A CLI de aquisição está disponível para IBGE, Banco Central e IPEA; a interface gráfica Tkinter ainda não existe.
-- O downloader genérico não implementa retomada de transferência nem extração ZIP segura.
-- A inspeção local atual cobre CSV e Parquet; XLSX, JSON e ZIP não estão implementados.
+- A interface gráfica Tkinter ainda não existe.
+- O downloader genérico não implementa retomada de transferência nem extração ZIP; ZIP é suportado apenas para inspeção local, sem extração.
 
 ## Ciência e evidência
 
