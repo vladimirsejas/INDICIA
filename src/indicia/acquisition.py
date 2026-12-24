@@ -110,10 +110,11 @@ class DownloadManager:
                 declared_length = response.headers.get("Content-Length")
                 if declared_length:
                     try:
-                        if int(declared_length) > request.max_bytes:
-                            raise AcquisitionError("Declared download size exceeds max_bytes.")
+                        declared_size = int(declared_length)
                     except ValueError as exc:
                         raise AcquisitionError("Source returned an invalid Content-Length header.") from exc
+                    if declared_size > request.max_bytes:
+                        raise AcquisitionError("Declared download size exceeds max_bytes.")
 
                 with tempfile.NamedTemporaryFile(
                     mode="wb",
