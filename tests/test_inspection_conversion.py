@@ -13,7 +13,7 @@ from indicia.data import DataValidationError, read_dataset
     (".xlsx", lambda frame, path: frame.to_excel(path, index=False)),
 ])
 def test_inspect_supported_formats_reports_quality(tmp_path, capsys, extension, writer):
-    frame = pd.DataFrame({"codigo": ["1", "1", None], "valor": [10, 10, None]})
+    frame = pd.DataFrame({"codigo": ["1", "1", None], "valor": [10, 10, 30]})
     path = tmp_path / f"dados{extension}"
     writer(frame, path)
     assert main(["inspecionar", str(path), "--chave", "codigo"]) == 0
