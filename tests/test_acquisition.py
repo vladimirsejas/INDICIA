@@ -134,7 +134,7 @@ def test_download_refuses_declared_size_over_limit(tmp_path):
     class LargeResponse(FakeResponse):
         def __init__(self):
             super().__init__(b"x")
-            self.headers["Content-Length"] = "999"
+            self.headers.replace_header("Content-Length", "999")
 
     def opener(request, timeout):
         return LargeResponse()
