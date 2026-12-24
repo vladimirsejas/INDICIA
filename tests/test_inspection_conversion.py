@@ -22,7 +22,7 @@ def test_inspect_supported_formats_reports_quality(tmp_path, capsys, extension, 
     assert report["colunas"][0]["nome"] == "codigo"
     assert report["colunas"][0]["ausentes"] == 1
     assert report["linhas_duplicadas"] == 2
-    assert report["auditoria_chaves"]["duplicate_key_rows"] == 2
+    assert report["auditoria_chaves"]["linhas_chaves_duplicadas"] == 2
     assert report["codificacao"]
 
 

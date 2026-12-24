@@ -13,8 +13,9 @@ def test_inspect_command_reports_shape_and_missing_values(tmp_path, capsys):
     pd.DataFrame({"id": ["a", "b"], "value": [1, None]}).to_csv(path, index=False)
     assert main(["inspect", str(path), "--key", "id"]) == 0
     output = json.loads(capsys.readouterr().out)
-    assert output["rows"] == 2 and output["columns"][1]["missing"] == 1
-    assert output["key_audit"]["duplicate_key_rows"] == 0
+    assert output["linhas"] == 2 and output["colunas"][1]["ausentes"] == 1
+    assert output["auditoria_chaves"]["linhas_chaves_duplicadas"] == 0
+    assert set(output).isdisjoint({"rows", "columns", "encoding", "duplicate_rows", "key_audit"})
 
 def test_inspect_command_rejects_missing_key_column(tmp_path):
     path = tmp_path / "sample.csv"; pd.DataFrame({"id": ["a"]}).to_csv(path, index=False)

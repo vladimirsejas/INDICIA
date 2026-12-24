@@ -86,7 +86,14 @@ def _inspect(path: Path, key: str | None, separator: str | None = None,
               "separador": file_info["separator"], "decimal": file_info["decimal"]}
     if key:
         keys = [item.strip() for item in key.split(",") if item.strip()]
-        result["auditoria_chaves"] = audit_frame(frame, key_columns=keys)
+        audit = audit_frame(frame, key_columns=keys)
+        result["auditoria_chaves"] = {
+            "colunas_chave": audit["key_columns"],
+            "linhas": audit["rows"],
+            "linhas_chaves_duplicadas": audit["duplicate_key_rows"],
+            "exemplos_chaves_duplicadas": audit["duplicate_key_examples"],
+            "ausentes_por_coluna": audit["missing_by_column"],
+        }
     return result
 
 
