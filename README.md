@@ -1,69 +1,81 @@
 # INDICIA
-## Scientific Data Discovery, Acquisition & Preparation
+## Descoberta, aquisição e preparação de dados públicos
 
-INDICIA is a local-first scientific data tool and Python library. Its purpose is to help researchers and developers discover known data sources, acquire datasets explicitly, inspect and prepare files, and preserve a verifiable record of where data came from.
+INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes públicas, baixar dados sob demanda, guardar respostas em cache e registrar a origem dos arquivos. A aquisição pela CLI exige confirmação antes de consultar a instituição.
 
-The project has two complementary interfaces over the same core:
-- **Independent application:** a local user interface for catalog search, dataset selection, downloads, inspection, and preparation. The graphical application will be introduced after the library workflow is stable.
-- **Python library:** reusable APIs for scripts and other applications.
+## Conectores com fluxo de aquisição
 
-The existing scientific robustness and research modules remain available as downstream capabilities. They are not required to download or inspect data.
+- **IBGE SIDRA:** consulta de tabela, variável, período e recorte territorial.
+- **Banco Central SGS:** consulta de série por código e intervalo de datas.
+- **IPEA Ipeadata:** consulta de metadados e valores de séries numéricas pela API OData v4, incluindo paginação.
 
-## Current capabilities
+Os testes automatizados usam payloads falsos locais; não precisam acessar a internet. As consultas institucionais reais estão marcadas como **não testado ao vivo** até que sejam verificadas separadamente.
 
-- Curated catalog entries for IBGE SIDRA, DATASUS, and IPEAData.
-- Cached SIDRA acquisition with SHA-256 manifest and offline mode through DataStore and fetch_sidra.
-- Generic explicit HTTP(S) downloads through DownloadManager.
-- Streamed transfers with configurable timeouts and maximum size.
-- Optional expected SHA-256 verification.
-- Atomic publication and no-overwrite-by-default behavior.
-- CSV and Parquet ingestion, schema checks, missingness and duplicate audits.
-- Strict seven-digit IBGE municipality-code validation and explicit joins.
-- Scientific scenario comparison, robustness analysis, and reproducibility reporting.
-
-## Install
+## Instalação
 
     python -m pip install -e ".[test]"
     python -m pytest
 
-## Generic download example
+## Baixar dados pela linha de comando
 
-    from indicia import DownloadManager, DownloadRequest
+O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravados na pasta indicada: um CSV e um arquivo JSON `.origem.json` com instituição, URL, parâmetros, data, hash SHA-256 da resposta bruta e hash SHA-256 do CSV. O cache bruto fica em `.indicia-cache/` dentro da mesma pasta. Arquivos existentes não são sobrescritos.
 
-    request = DownloadRequest(
-        source_id="my_public_dataset",
-        url="https://example.org/dataset.csv",
-        destination="./data/raw/dataset.csv",
-        max_bytes=500_000_000,
+**IBGE SIDRA — população municipal, tabela 4709, variável 93, ano 2022:**
+
+    indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta ./dados
+
+**Banco Central — série SGS 4390:**
+
+    indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta ./dados
+
+**IPEA — série numérica:**
+
+    indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados
+
+Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos oficiais antes de interpretar os resultados. As séries Ipeadata podem ser macroeconômicas, regionais ou sociais; o conector preserva as colunas territoriais quando presentes.
+
+## Biblioteca Python
+
+    from indicia import DataStore, SidraConnector
+
+    ibge = SidraConnector(DataStore("./dados/cache"))
+    resultado = ibge.fetch(
+        table="4709",
+        variable="93",
+        period="2022",
+        value_column="populacao",
     )
+    print(resultado.frame.head())
+    print(resultado.provenance)
 
-    receipt = DownloadManager().download(request)
-    print(receipt.to_dict())
+Os conectores compartilham o contrato `Connector` e retornam `ConnectorResult`, com tabela, instituição, endereço, parâmetros e proveniência.
 
-Downloads are always explicitly requested. Existing files are not overwritten unless overwrite=True is supplied. The first acquisition requires network access.
+## Outros comandos
 
-## IBGE SIDRA example
+    indicia catalog list
+    indicia inspect ./dados/arquivo.csv --key codigo
 
-    from indicia import DataStore, SidraQuery, fetch_sidra
+O download HTTP(S) genérico da biblioteca continua disponível por `DownloadManager` e `DownloadRequest`.
 
-    store = DataStore("./data/cache")
-    query = SidraQuery(table="4709", variable="93", period="2022")
-    frame, metadata = fetch_sidra(query, store, value_column="population")
+## Documentação oficial
 
-## Architecture
+- IBGE: [documentação das APIs](https://servicodados.ibge.gov.br/api/docs/) e [SIDRA](https://sidra.ibge.gov.br/).
+- Banco Central: [documentação OData do SGS](https://www3.bcb.gov.br/sgspub/rest/odata-docs) e [API SGS](https://api.bcb.gov.br/).
+- IPEA: [documentação oficial da API Ipeadata](https://www.ipeadata.gov.br/api/) e [portal Ipeadata](https://www.ipeadata.gov.br/).
 
-See docs/ARCHITECTURE.md for the product definition, dependency direction, security baseline, and staged roadmap.
+## Limites desta versão
 
-The first generic acquisition implementation supports HTTP and HTTPS file transfers. It is not yet a resumable downloader, archive extractor, web crawler, or graphical application. Institutional adapters and the local GUI will be added incrementally.
+- IPEA: somente séries numéricas; a API e os endpoints ainda não foram testados ao vivo nesta entrega.
+- Banco Central: a compatibilidade atual da rota JSON SGS ainda precisa ser revalidada ao vivo diante da documentação atual do serviço.
+- DATASUS/PySUS e INEP não possuem conectores nesta versão.
+- A CLI de aquisição está disponível para IBGE, Banco Central e IPEA; a interface gráfica Tkinter ainda não existe.
+- O downloader genérico não implementa retomada de transferência nem extração ZIP segura.
+- A inspeção local atual cobre CSV e Parquet; XLSX, JSON e ZIP não estão implementados.
 
-## Scientific interpretation
+## Ciência e evidência
 
-The existing research demonstration is ecological, cross-sectional, and exploratory. It does not establish causality, individual-level relationships, or welfare effects. GDP at current prices is not household income. HC3 covariance does not correct spatial dependence, omitted-variable bias, or measurement error.
+Os módulos de comparação de cenários, descoberta robusta, estabilidade de decisões e reprodutibilidade continuam disponíveis. Associação não é causalidade; a interpretação dos resultados permanece sob responsabilidade do pesquisador.
 
-## Data integrity
+## Licença
 
-Raw downloads are preserved unchanged. Acquisition receipts record source URL, timestamp, size, content type, and SHA-256. CSV and Parquet are supported by the existing ingestion layer. Municipal codes must already be valid seven-digit IBGE codes; invalid codes are rejected rather than silently padded. Join keys, join type, and expected cardinality must be declared.
-
-## License
-
-INDICIA is open source under the MIT License (see LICENSE).
+INDICIA é distribuído sob a licença MIT (consulte `LICENSE`).
