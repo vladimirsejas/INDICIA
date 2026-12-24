@@ -132,7 +132,8 @@ def _parse_csv(data: bytes, source: str, separator: str | None,
     else:
         raise DataValidationError(f"Não foi possível identificar a codificação CSV: {source}") from last_error
     delimiter, rows = _detect_delimiter(text, source, separator)
-    frame = pd.DataFrame(rows[1:], columns=rows[0], dtype="string")
+    frame = pd.read_csv(StringIO(text), sep=delimiter, index_col=False, dtype="string",
+                        keep_default_na=False, on_bad_lines="error")
     used_decimal = decimal or ("," if delimiter == ";" else ".")
     # Decimal/thousands normalization is applied only to columns whose every
     # non-empty value follows the selected numeric convention.
@@ -206,8 +207,8 @@ def read_dataset_with_metadata(path: str | Path, *, separator: str | None = None
     if suffix in {".parquet", ".pq"} and sidecar.is_file():
         try:
             provenance = json.loads(sidecar.read_text(encoding="utf-8"))
-            delimiter = provenance.get("separador")
-            used_decimal = provenance.get("decimal")
+            delimiter = separator or provenance.get("separador")
+            used_decimal = decimal or provenance.get("decimal")
         except (OSError, json.JSONDecodeError):
             pass
     return frame, {"encoding": encoding, "format": suffix.lstrip("."),

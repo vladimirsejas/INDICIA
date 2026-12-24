@@ -121,6 +121,8 @@ def test_csv_parquet_csv_round_trip_preserves_values(tmp_path, capsys):
     assert main(["converter", str(parquet), "--para", "csv", "--saida", str(output_csv)]) == 0
     capsys.readouterr()
     result = read_dataset(output_csv)
+    metadata = json.loads(output_csv.with_suffix(".csv.origem.json").read_text(encoding="utf-8"))
+    assert metadata["separador"] == ";" and metadata["decimal"] == ","
     assert result["codigo"].tolist() == ["0012", "0345"]
     assert result["taxa"].tolist() == [3.5, 4.25]
 

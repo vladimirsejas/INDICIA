@@ -113,12 +113,12 @@ def _convert(source: Path, target_format: str, output: Path | None,
     source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     temp_output = destination.with_name(f".{destination.name}.part")
     temp_metadata = metadata_path.with_name(f".{metadata_path.name}.part")
+    output_separator = separator or file_info["separator"] or ","
+    output_decimal = decimal or file_info["decimal"] or "."
     try:
         if target_format == "parquet":
             frame.to_parquet(temp_output, index=False)
         else:
-            output_separator = file_info["separator"] or separator or ","
-            output_decimal = file_info["decimal"] or decimal or "."
             frame.to_csv(temp_output, index=False, encoding="utf-8",
                          sep=output_separator, decimal=output_decimal)
         output_hash = hashlib.sha256(temp_output.read_bytes()).hexdigest()
@@ -128,8 +128,8 @@ def _convert(source: Path, target_format: str, output: Path | None,
             "destino": str(destination.resolve()), "formato_destino": target_format,
             "sha256_destino": output_hash, "linhas": int(len(frame)),
             "colunas": [str(c) for c in frame.columns],
-            "separador": file_info["separator"] or separator,
-            "decimal": file_info["decimal"] or decimal,
+            "separador": output_separator if target_format == "csv" else (file_info["separator"] or separator),
+            "decimal": output_decimal if target_format == "csv" else (file_info["decimal"] or decimal),
             "data_registro_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
         temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -140,7 +140,8 @@ def _convert(source: Path, target_format: str, output: Path | None,
         temp_metadata.unlink(missing_ok=True)
     return {"destino": str(destination.resolve()), "proveniencia": str(metadata_path.resolve()),
             "linhas": int(len(frame)), "sha256": output_hash,
-            "separador": file_info["separator"] or separator, "decimal": file_info["decimal"] or decimal}
+            "separador": output_separator if target_format == "csv" else (file_info["separator"] or separator),
+            "decimal": output_decimal if target_format == "csv" else (file_info["decimal"] or decimal)}
 
 
 def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
