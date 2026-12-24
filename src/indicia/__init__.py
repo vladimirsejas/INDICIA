@@ -20,6 +20,7 @@ from .scan import association_scan
 from .package import build_reproducibility_package
 from .study import run_study
 from .manuscript import render_manuscript_support, readiness_checks
+from .connectors import BcbSgsConnector, Connector, ConnectorResult, SidraConnector
 from .acquisition import (
     AcquisitionError, DownloadIntegrityError, DownloadManager,
     DownloadReceipt, DownloadRequest,
@@ -35,6 +36,6 @@ __all__ = [
     "build_research_report", "save_report", "DataStore", "SidraQuery", "fetch_sidra",
     "read_local_source", "residual_scenarios", "robust_outliers",
     "AcquisitionError", "DownloadIntegrityError", "DownloadManager",
-    "DownloadReceipt", "DownloadRequest",
+    "DownloadReceipt", "DownloadRequest", "Connector", "ConnectorResult", "SidraConnector", "BcbSgsConnector",
     "render_manuscript_support", "readiness_checks", "build_reproducibility_package", "run_study", "association_scan",
 ]
