@@ -69,7 +69,7 @@ def test_ipeadata_follows_official_odata_next_link(tmp_path):
     second_page = {"value": [{"VALDATA": "2020-02-01T00:00:00", "VALVALOR": 2}]}
     def fake_get(url, timeout):
         calls.append(url)
-        if "/Metadados(" in url: payload = metadata
+        if "/Metadados(" in url and "/Valores" not in url: payload = metadata
         elif url.endswith("/Valores?$format=json"): payload = first_page
         else: payload = second_page
         return json.dumps(payload).encode()
