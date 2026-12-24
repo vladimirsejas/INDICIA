@@ -29,7 +29,7 @@ class Transformation:
     details: dict[str, Any]
 
 
-_SUPPORTED = {".csv", ".parquet", ".pq", ".json", ".xlsx", ".zip"}
+_SUPPORTED = {".csv", ".tsv", ".parquet", ".pq", ".json", ".xlsx", ".zip"}
 _DELIMITERS = {",": "vírgula", ";": "ponto e vírgula", "\t": "tabulação", "|": "barra vertical"}
 
 
@@ -42,8 +42,6 @@ def _csv_rows(text: str, delimiter: str, source: str) -> list[list[str]]:
     if not rows:
         raise DataValidationError(f"CSV vazio: {source}")
     width = len(rows[0])
-    if width < 2:
-        raise DataValidationError("Não foi possível identificar um separador: o arquivo parece ter uma única coluna.")
     for line_number, row in enumerate(rows[1:], start=2):
         if len(row) != width:
             raise DataValidationError(
@@ -81,6 +79,8 @@ def _detect_delimiter(text: str, source: str, requested: str | None) -> tuple[st
         raise malformed[0][1]
     if len(candidates) == 1 and malformed:
         return candidates[0]
+    if not candidates and not header_candidates:
+        return ",", _csv_rows(text, ",", source)
     if not candidates:
         raise DataValidationError(
             f"Não foi possível detectar um separador consistente em {source}. "
@@ -136,7 +136,11 @@ def _parse_csv(data: bytes, source: str, separator: str | None,
     used_decimal = decimal or ("," if delimiter == ";" else ".")
     # Decimal/thousands normalization is applied only to columns whose every
     # non-empty value follows the selected numeric convention.
+    frame = frame.replace("", pd.NA)
     for column in frame.columns:
+        # Identifier-like names stay textual even when their current values look numeric.
+        if re.search(r"(^id$|(^|[_\s])(id|codigo|code|cod)([_\s]|$)|(_id|_code|_codigo)$)", str(column).lower()):
+            continue
         converted = _numeric_column(frame[column], used_decimal)
         if converted is not None:
             frame[column] = converted
@@ -164,8 +168,9 @@ def _read_bytes(data: bytes, suffix: str, *, source: str,
                                    separator=separator, decimal=decimal)
         except BadZipFile as exc:
             raise DataValidationError("Arquivo ZIP inválido.") from exc
-    if suffix == ".csv":
-        frame, encoding, delimiter, used_decimal = _parse_csv(data, source, separator, decimal)
+    if suffix in {".csv", ".tsv"}:
+        requested_separator = separator or ("\t" if suffix == ".tsv" else None)
+        frame, encoding, delimiter, used_decimal = _parse_csv(data, source, requested_separator, decimal)
         return frame, encoding, delimiter, used_decimal
     if suffix in {".parquet", ".pq"}:
         return pd.read_parquet(BytesIO(data)), "não aplicável (binário)", None, None
