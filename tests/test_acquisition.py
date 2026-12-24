@@ -15,12 +15,13 @@ from indicia.acquisition import (
 
 
 class FakeResponse:
-    def __init__(self, data: bytes, *, status: int = 200, content_type: str = "text/csv"):
+    def __init__(self, data: bytes, *, status: int = 200, content_type: str = "text/csv", include_content_length: bool = True):
         self._stream = io.BytesIO(data)
         self.status = status
         self.headers = Message()
         self.headers["Content-Type"] = content_type
-        self.headers["Content-Length"] = str(len(data))
+        if include_content_length:
+            self.headers["Content-Length"] = str(len(data))
 
     def __enter__(self):
         return self
@@ -32,12 +33,12 @@ class FakeResponse:
         return self._stream.read(size)
 
 
-def fake_opener(data: bytes, *, status: int = 200):
+def fake_opener(data: bytes, *, status: int = 200, include_content_length: bool = True):
     calls = []
 
     def opener(request, timeout):
         calls.append((request.full_url, timeout))
-        return FakeResponse(data, status=status)
+        return FakeResponse(data, status=status, include_content_length=include_content_length)
 
     return opener, calls
 
@@ -84,7 +85,7 @@ def test_download_rejects_hash_mismatch_without_publishing_file(tmp_path):
 
 
 def test_download_enforces_maximum_size_even_without_content_length(tmp_path):
-    opener, _ = fake_opener(b"0123456789")
+    opener, _ = fake_opener(b"0123456789", include_content_length=False)
     with pytest.raises(AcquisitionError, match="exceeded max_bytes"):
         DownloadManager(opener=opener).download(
             DownloadRequest("dataset", "https://example.org/data.bin", tmp_path / "data.bin",
