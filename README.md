@@ -1,52 +1,69 @@
 # INDICIA
-## Independent Scientific Data & Evidence Platform
+## Scientific Data Discovery, Acquisition & Preparation
 
-INDICIA is an open-source Python platform for independent scientific investigation, public-data integration, methodological comparison, and evidence robustness.
+INDICIA is a local-first scientific data tool and Python library. Its purpose is to help researchers and developers discover known data sources, acquire datasets explicitly, inspect and prepare files, and preserve a verifiable record of where data came from.
 
-It has two complementary layers:
-- Scientific robustness foundation (0.1): scenario execution, comparison, decision stability, validation warnings, and provenance.
-- Data and investigation workflow (0.2): curated source catalog, CSV/Parquet ingestion, strict schema and municipal-key validation, explicit joins, exploratory statistical scenarios, and reproducible reports.
+The project has two complementary interfaces over the same core:
+- **Independent application:** a local user interface for catalog search, dataset selection, downloads, inspection, and preparation. The graphical application will be introduced after the library workflow is stable.
+- **Python library:** reusable APIs for scripts and other applications.
+
+The existing scientific robustness and research modules remain available as downstream capabilities. They are not required to download or inspect data.
+
+## Current capabilities
+
+- Curated catalog entries for IBGE SIDRA, DATASUS, and IPEAData.
+- Cached SIDRA acquisition with SHA-256 manifest and offline mode through DataStore and fetch_sidra.
+- Generic explicit HTTP(S) downloads through DownloadManager.
+- Streamed transfers with configurable timeouts and maximum size.
+- Optional expected SHA-256 verification.
+- Atomic publication and no-overwrite-by-default behavior.
+- CSV and Parquet ingestion, schema checks, missingness and duplicate audits.
+- Strict seven-digit IBGE municipality-code validation and explicit joins.
+- Scientific scenario comparison, robustness analysis, and reproducibility reporting.
 
 ## Install
+
     python -m pip install -e ".[test]"
     python -m pytest
 
-## Run the public-data demonstration
-    python -m indicia.demo --output artifacts/indicia-demo
+## Generic download example
 
-The demonstration downloads two explicit public extracts from IBGE SIDRA:
-- Population resident in 2022 (table 4709, variable 93).
-- Municipal GDP in 2022 (table 5938, variable 37).
+    from indicia import DownloadManager, DownloadRequest
 
-It validates the seven-digit IBGE municipality codes, checks duplicate keys, joins only on the explicitly declared municipality code and reference year, derives GDP per capita, runs two OLS log-log specifications, and writes Markdown and JSON reports with source metadata and SHA-256 fingerprints.
+    request = DownloadRequest(
+        source_id="my_public_dataset",
+        url="https://example.org/dataset.csv",
+        destination="./data/raw/dataset.csv",
+        max_bytes=500_000_000,
+    )
 
-Internet access is required the first time; afterwards `--offline` reuses the local cache. The catalog also records selected DATASUS and IPEA entry points, but does not automatically download those datasets.
+    receipt = DownloadManager().download(request)
+    print(receipt.to_dict())
 
-## Engine features (branch engine-0.3)
-- `DataStore` / `fetch_sidra`: cached public data with SHA-256, manifest and offline mode (`python -m indicia.demo --offline`).
-- `robust_outliers`: which units stay out of line across several specifications.
-- `render_manuscript_support`: methods, limitations and data-availability drafts built from the report.
-See docs/ENGINE_DESIGN.md.
+Downloads are always explicitly requested. Existing files are not overwritten unless overwrite=True is supplied. The first acquisition requires network access.
 
-The primary real-estate analysis path is the pilot based on aggregated monthly series. The individual-listing path is experimental and has not yet been run with real public data.
+## IBGE SIDRA example
+
+    from indicia import DataStore, SidraQuery, fetch_sidra
+
+    store = DataStore("./data/cache")
+    query = SidraQuery(table="4709", variable="93", period="2022")
+    frame, metadata = fetch_sidra(query, store, value_column="population")
+
+## Architecture
+
+See docs/ARCHITECTURE.md for the product definition, dependency direction, security baseline, and staged roadmap.
+
+The first generic acquisition implementation supports HTTP and HTTPS file transfers. It is not yet a resumable downloader, archive extractor, web crawler, or graphical application. Institutional adapters and the local GUI will be added incrementally.
 
 ## Scientific interpretation
-The demonstration is ecological, cross-sectional, and exploratory. It evaluates the association between municipal population and municipal GDP per capita. It does not establish causality, individual-level relationships, or welfare effects. GDP at current prices is not household income. HC3 covariance does not correct spatial dependence, omitted-variable bias, or measurement error.
 
-The top-1% population exclusion is a sensitivity scenario, not a confidence interval or a probability model. Missing and non-numeric SIDRA values are excluded and must be considered when interpreting the effective sample.
+The existing research demonstration is ecological, cross-sectional, and exploratory. It does not establish causality, individual-level relationships, or welfare effects. GDP at current prices is not household income. HC3 covariance does not correct spatial dependence, omitted-variable bias, or measurement error.
 
 ## Data integrity
-- CSV and Parquet are supported.
-- Schema validation is explicit.
-- Municipal codes must already be seven-digit IBGE codes; invalid codes are rejected, never silently padded.
-- Join keys, join type, and expected cardinality must be declared.
-- Unmatched rows cause an error by default.
-- Transformations and input file hashes are recorded.
 
-See docs/INDICIA_0.2_HANDOFF.md and docs/SCIENTIFIC_CONTRACT.md.
+Raw downloads are preserved unchanged. Acquisition receipts record source URL, timestamp, size, content type, and SHA-256. CSV and Parquet are supported by the existing ingestion layer. Municipal codes must already be valid seven-digit IBGE codes; invalid codes are rejected rather than silently padded. Join keys, join type, and expected cardinality must be declared.
 
-## Scope
-This is a local research workflow, not an autonomous research agent, causal inference platform, or indiscriminate data harvester. The 0.1 scenario API remains available and is not replaced.
+## License
 
-## License and independence
-INDICIA is open source under the MIT License (see `LICENSE`). It is a standalone library: it can be used together with other projects and repositories, but it does not depend on any of them.
+INDICIA is open source under the MIT License (see LICENSE).
