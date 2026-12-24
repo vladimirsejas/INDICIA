@@ -40,9 +40,13 @@ def _parser() -> argparse.ArgumentParser:
     catalog.add_argument("action", choices=["list"], nargs="?", default="list"); catalog.add_argument("--json", action="store_true")
     inspect = commands.add_parser("inspect", aliases=["inspecionar"], help="Inspecionar CSV, Parquet, JSON, XLSX ou ZIP local.")
     inspect.add_argument("path", type=Path); inspect.add_argument("--key", "--chave", dest="key")
+    inspect.add_argument("--separador", choices=[",", ";", "\t", "|"])
+    inspect.add_argument("--decimal", choices=[",", "."])
     convert = commands.add_parser("converter", help="Converter entre CSV e Parquet sem sobrescrever.")
     convert.add_argument("origem", type=Path); convert.add_argument("--para", required=True, choices=["csv", "parquet"])
     convert.add_argument("--saida", type=Path)
+    convert.add_argument("--separador", choices=[",", ";", "\t", "|"])
+    convert.add_argument("--decimal", choices=[",", "."])
     return parser
 
 
@@ -61,7 +65,7 @@ def _save_connector_result(result, folder: Path) -> dict:
                     "saved_csv": str(csv_path.resolve()), "csv_sha256": csv_digest,
                     "csv_size_bytes": temporary_csv.stat().st_size,
                     "registration_date_utc": result.provenance.get("acquisition_date_utc")}
-        temporary_json.write_text(json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
+        temporary_json.write_text(json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\\n", encoding="utf-8")
         temporary_csv.replace(csv_path); temporary_json.replace(metadata_path)
     finally:
         temporary_csv.unlink(missing_ok=True); temporary_json.unlink(missing_ok=True)
@@ -69,27 +73,26 @@ def _save_connector_result(result, folder: Path) -> dict:
             "csv_sha256": csv_digest, "rows": int(len(result.frame))}
 
 
-def _inspect(path: Path, key: str | None) -> dict:
-    frame, file_info = read_dataset_with_metadata(path)
-    columns = [{"name": str(name), "dtype": str(dtype), "missing": int(frame[name].isna().sum())}
+def _inspect(path: Path, key: str | None, separator: str | None = None,
+             decimal: str | None = None) -> dict:
+    frame, file_info = read_dataset_with_metadata(path, separator=separator, decimal=decimal)
+    columns = [{"nome": str(name), "tipo": str(dtype), "ausentes": int(frame[name].isna().sum())}
                for name, dtype in frame.dtypes.items()]
     duplicate_rows = int(frame.duplicated(keep=False).sum())
-    result = {"path": str(path.resolve()), "format": file_info["format"], "encoding": file_info["encoding"],
-              "rows": int(len(frame)), "columns": columns, "duplicate_rows": duplicate_rows,
-              "missing_values": int(frame.isna().sum().sum()),
-              "caminho": str(path.resolve()), "linhas": int(len(frame)),
-              "colunas": [{"nome": x["name"], "tipo": x["dtype"], "ausentes": x["missing"]} for x in columns],
-              "linhas_duplicadas": duplicate_rows, "valores_ausentes": int(frame.isna().sum().sum()),
-              "codificacao": file_info["encoding"]}
+    result = {"caminho": str(path.resolve()), "formato": file_info["format"],
+              "codificacao": file_info["encoding"], "linhas": int(len(frame)),
+              "colunas": columns, "linhas_duplicadas": duplicate_rows,
+              "valores_ausentes": int(frame.isna().sum().sum()),
+              "separador": file_info["separator"], "decimal": file_info["decimal"]}
     if key:
         keys = [item.strip() for item in key.split(",") if item.strip()]
-        result["key_audit"] = audit_frame(frame, key_columns=keys)
-        result["auditoria_chaves"] = result["key_audit"]
+        result["auditoria_chaves"] = audit_frame(frame, key_columns=keys)
     return result
 
 
-def _convert(source: Path, target_format: str, output: Path | None) -> dict:
-    frame, file_info = read_dataset_with_metadata(source)
+def _convert(source: Path, target_format: str, output: Path | None,
+             separator: str | None = None, decimal: str | None = None) -> dict:
+    frame, file_info = read_dataset_with_metadata(source, separator=separator, decimal=decimal)
     suffix = ".parquet" if target_format == "parquet" else ".csv"
     destination = output or source.with_suffix(suffix)
     if destination.suffix.lower() != suffix:
@@ -100,32 +103,37 @@ def _convert(source: Path, target_format: str, output: Path | None) -> dict:
     if destination.exists() or metadata_path.exists():
         raise FileExistsError(f"Destino ou registro de origem já existe: {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    source_bytes = source.read_bytes()
-    source_hash = hashlib.sha256(source_bytes).hexdigest()
+    source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     temp_output = destination.with_name(f".{destination.name}.part")
     temp_metadata = metadata_path.with_name(f".{metadata_path.name}.part")
     try:
         if target_format == "parquet":
             frame.to_parquet(temp_output, index=False)
         else:
-            frame.to_csv(temp_output, index=False, encoding="utf-8")
+            output_separator = file_info["separator"] or separator or ","
+            output_decimal = file_info["decimal"] or decimal or "."
+            frame.to_csv(temp_output, index=False, encoding="utf-8",
+                         sep=output_separator, decimal=output_decimal)
         output_hash = hashlib.sha256(temp_output.read_bytes()).hexdigest()
         metadata = {
-            "operation": "convert", "source_path": str(source.resolve()),
-            "source_format": file_info["format"], "source_sha256": source_hash,
-            "output_path": str(destination.resolve()), "output_format": target_format,
-            "output_sha256": output_hash, "rows": int(len(frame)),
-            "columns": [str(c) for c in frame.columns],
-            "registration_date_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "operacao": "conversao", "origem": str(source.resolve()),
+            "formato_origem": file_info["format"], "sha256_origem": source_hash,
+            "destino": str(destination.resolve()), "formato_destino": target_format,
+            "sha256_destino": output_hash, "linhas": int(len(frame)),
+            "colunas": [str(c) for c in frame.columns],
+            "separador": file_info["separator"] or separator,
+            "decimal": file_info["decimal"] or decimal,
+            "data_registro_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
-        temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
         temp_output.replace(destination)
         temp_metadata.replace(metadata_path)
     finally:
         temp_output.unlink(missing_ok=True)
         temp_metadata.unlink(missing_ok=True)
-    return {"output": str(destination.resolve()), "provenance": str(metadata_path.resolve()),
-            "rows": int(len(frame)), "sha256": output_hash}
+    return {"destino": str(destination.resolve()), "proveniencia": str(metadata_path.resolve()),
+            "linhas": int(len(frame)), "sha256": output_hash,
+            "separador": file_info["separator"] or separator, "decimal": file_info["decimal"] or decimal}
 
 
 def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
@@ -157,10 +165,12 @@ def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         if args.json: print(json.dumps(records, ensure_ascii=False, indent=2))
         else:
             for record in records:
-                print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\n  {record['source_url']}")
+                print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\\n  {record['source_url']}")
         return 0
     if args.command in {"inspect", "inspecionar"}:
-        print(json.dumps(_inspect(args.path, args.key), ensure_ascii=False, indent=2, default=str)); return 0
+        print(json.dumps(_inspect(args.path, args.key, args.separador, args.decimal),
+                         ensure_ascii=False, indent=2, default=str)); return 0
     if args.command == "converter":
-        print(json.dumps(_convert(args.origem, args.para, args.saida), ensure_ascii=False, indent=2)); return 0
+        print(json.dumps(_convert(args.origem, args.para, args.saida, args.separador, args.decimal),
+                         ensure_ascii=False, indent=2)); return 0
     return 2

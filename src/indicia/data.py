@@ -1,16 +1,17 @@
 """Explicit data ingestion, schema checks, key checks, and auditable joins."""
 from __future__ import annotations
 
+import csv
+import json
+import re
 from dataclasses import dataclass, asdict
+from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Any
-from io import BytesIO, StringIO
 from zipfile import ZipFile, BadZipFile
-import json
 
 import numpy as np
 import pandas as pd
-
 
 IBGE_UF_CODES = {11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29,
                  31, 32, 33, 35, 41, 42, 43, 50, 51, 52, 53}
@@ -29,9 +30,122 @@ class Transformation:
 
 
 _SUPPORTED = {".csv", ".parquet", ".pq", ".json", ".xlsx", ".zip"}
+_DELIMITERS = {",": "vírgula", ";": "ponto e vírgula", "\t": "tabulação", "|": "barra vertical"}
 
 
-def _read_bytes(data: bytes, suffix: str, *, source: str) -> tuple[pd.DataFrame, str]:
+def _csv_rows(text: str, delimiter: str, source: str) -> list[list[str]]:
+    try:
+        rows = [row for row in csv.reader(StringIO(text, newline=""), delimiter=delimiter, quotechar='"', strict=True)
+                if row and any(cell.strip() for cell in row)]
+    except csv.Error as exc:
+        raise DataValidationError(f"CSV malformado em {source}: {exc}") from exc
+    if not rows:
+        raise DataValidationError(f"CSV vazio: {source}")
+    width = len(rows[0])
+    if width < 2:
+        raise DataValidationError("Não foi possível identificar um separador: o arquivo parece ter uma única coluna.")
+    for line_number, row in enumerate(rows[1:], start=2):
+        if len(row) != width:
+            raise DataValidationError(
+                f"Linha malformada em {source}, linha {line_number}: "
+                f"esperados {width} campos conforme o cabeçalho, encontrados {len(row)}. "
+                "Nenhum campo foi descartado."
+            )
+    return rows
+
+
+def _detect_delimiter(text: str, source: str, requested: str | None) -> tuple[str, list[list[str]]]:
+    if requested is not None:
+        if requested not in _DELIMITERS:
+            raise DataValidationError("Separador inválido. Use vírgula, ponto e vírgula, tabulação ou barra vertical.")
+        return requested, _csv_rows(text, requested, source)
+    header_candidates = []
+    first_line = next((line for line in text.splitlines() if line.strip()), "")
+    for delimiter in _DELIMITERS:
+        try:
+            header = next(csv.reader([first_line], delimiter=delimiter, quotechar='"', strict=True))
+            if len(header) > 1:
+                header_candidates.append(delimiter)
+        except csv.Error:
+            continue
+    candidates: list[tuple[str, list[list[str]]]] = []
+    malformed: list[tuple[str, DataValidationError]] = []
+    for delimiter in header_candidates:
+        try:
+            candidates.append((delimiter, _csv_rows(text, delimiter, source)))
+        except DataValidationError as exc:
+            malformed.append((delimiter, exc))
+    if len(candidates) == 1 and not malformed:
+        return candidates[0]
+    if not candidates and len(malformed) == 1:
+        raise malformed[0][1]
+    if len(candidates) == 1 and malformed:
+        return candidates[0]
+    if not candidates:
+        raise DataValidationError(
+            f"Não foi possível detectar um separador consistente em {source}. "
+            "Informe --separador explicitamente."
+        )
+    names = ", ".join(_DELIMITERS[item[0]] for item in candidates)
+    raise DataValidationError(
+        f"Separador ambíguo em {source} ({names}). Informe --separador explicitamente."
+    )
+
+
+def _numeric_column(values: pd.Series, decimal: str) -> pd.Series | None:
+    present = values.dropna().astype(str).str.strip()
+    if present.empty:
+        return None
+    # A leading zero in an integer-like token is a strong identifier signal.
+    if present.str.fullmatch(r"[+-]?0[0-9]+").any():
+        return None
+    if decimal == ",":
+        pattern = re.compile(r"^[+-]?(?:(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?|,\d+)$")
+        normalized = present.str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
+    else:
+        pattern = re.compile(r"^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$")
+        normalized = present
+    if not present.map(lambda value: bool(pattern.fullmatch(value))).all():
+        return None
+    converted = pd.to_numeric(normalized, errors="coerce")
+    if converted.isna().any():
+        return None
+    result = pd.Series(pd.NA, index=values.index, dtype="Float64")
+    result.loc[present.index] = converted.to_numpy()
+    return result
+
+
+def _parse_csv(data: bytes, source: str, separator: str | None,
+               decimal: str | None) -> tuple[pd.DataFrame, str, str, str]:
+    if decimal not in (None, ",", "."):
+        raise DataValidationError("Decimal inválido. Use vírgula ou ponto.")
+    encodings = ["utf-8-sig", "cp1252"]
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        encodings = ["utf-16", *encodings]
+    last_error = None
+    for encoding in dict.fromkeys(encodings):
+        try:
+            text = data.decode(encoding)
+            break
+        except UnicodeDecodeError as exc:
+            last_error = exc
+    else:
+        raise DataValidationError(f"Não foi possível identificar a codificação CSV: {source}") from last_error
+    delimiter, rows = _detect_delimiter(text, source, separator)
+    frame = pd.DataFrame(rows[1:], columns=rows[0], dtype="string")
+    used_decimal = decimal or ("," if delimiter == ";" else ".")
+    # Decimal/thousands normalization is applied only to columns whose every
+    # non-empty value follows the selected numeric convention.
+    for column in frame.columns:
+        converted = _numeric_column(frame[column], used_decimal)
+        if converted is not None:
+            frame[column] = converted
+    return frame, encoding, delimiter, used_decimal
+
+
+def _read_bytes(data: bytes, suffix: str, *, source: str,
+                separator: str | None = None, decimal: str | None = None
+                ) -> tuple[pd.DataFrame, str, str | None, str | None]:
     suffix = suffix.lower()
     if suffix == ".zip":
         try:
@@ -46,29 +160,18 @@ def _read_bytes(data: bytes, suffix: str, *, source: str) -> tuple[pd.DataFrame,
                     raise DataValidationError("ZIP criptografado não é suportado.")
                 if member.file_size > 1_000_000_000:
                     raise DataValidationError("Arquivo dentro do ZIP excede o limite de 1 GB.")
-                return _read_bytes(archive.read(member), Path(member.filename).suffix, source=member.filename)
+                return _read_bytes(archive.read(member), Path(member.filename).suffix, source=member.filename,
+                                   separator=separator, decimal=decimal)
         except BadZipFile as exc:
             raise DataValidationError("Arquivo ZIP inválido.") from exc
     if suffix == ".csv":
-        encodings = []
-        if data.startswith((b"\xef\xbb\xbf",)):
-            encodings.append("utf-8-sig")
-        elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
-            encodings.append("utf-16")
-        encodings.extend(["utf-8-sig", "cp1252"])
-        last_error = None
-        for encoding in dict.fromkeys(encodings):
-            try:
-                text = data.decode(encoding)
-                return pd.read_csv(StringIO(text), dtype={"municipality_code": "string"}), encoding
-            except UnicodeDecodeError as exc:
-                last_error = exc
-        raise DataValidationError(f"Não foi possível identificar a codificação CSV: {source}") from last_error
+        frame, encoding, delimiter, used_decimal = _parse_csv(data, source, separator, decimal)
+        return frame, encoding, delimiter, used_decimal
     if suffix in {".parquet", ".pq"}:
-        return pd.read_parquet(BytesIO(data)), "não aplicável (binário)"
+        return pd.read_parquet(BytesIO(data)), "não aplicável (binário)", None, None
     if suffix == ".json":
         try:
-            return pd.read_json(BytesIO(data)), "UTF-8 (JSON)"
+            return pd.read_json(BytesIO(data)), "UTF-8 (JSON)", None, None
         except ValueError:
             try:
                 value = json.loads(data.decode("utf-8-sig"))
@@ -76,28 +179,40 @@ def _read_bytes(data: bytes, suffix: str, *, source: str) -> tuple[pd.DataFrame,
                     value = value.get("data", value.get("value", value))
                 if not isinstance(value, list):
                     raise ValueError("JSON não contém uma lista de registros.")
-                return pd.DataFrame(value), "UTF-8 (JSON)"
+                return pd.DataFrame(value), "UTF-8 (JSON)", None, None
             except (UnicodeDecodeError, ValueError, TypeError) as exc:
                 raise DataValidationError(f"JSON inválido ou sem registros: {source}") from exc
     if suffix == ".xlsx":
-        return pd.read_excel(BytesIO(data), engine="openpyxl"), "não aplicável (planilha)"
+        return pd.read_excel(BytesIO(data), engine="openpyxl"), "não aplicável (planilha)", None, None
     raise DataValidationError(f"Formato não suportado: {suffix}. Use CSV, Parquet, JSON, XLSX ou ZIP.")
 
 
-def read_dataset_with_metadata(path: str | Path) -> tuple[pd.DataFrame, dict[str, str]]:
+def read_dataset_with_metadata(path: str | Path, *, separator: str | None = None,
+                               decimal: str | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:
     source = Path(path)
     if not source.is_file():
         raise DataValidationError(f"Arquivo não encontrado: {source}")
     suffix = source.suffix.lower()
     if suffix not in _SUPPORTED:
         raise DataValidationError(f"Formato não suportado: {suffix}. Use CSV, Parquet, JSON, XLSX ou ZIP.")
-    frame, encoding = _read_bytes(source.read_bytes(), suffix, source=str(source))
-    return frame, {"encoding": encoding, "format": suffix.lstrip(".")}
+    frame, encoding, delimiter, used_decimal = _read_bytes(
+        source.read_bytes(), suffix, source=str(source), separator=separator, decimal=decimal)
+    sidecar = source.with_suffix(source.suffix + ".origem.json")
+    if suffix in {".parquet", ".pq"} and sidecar.is_file():
+        try:
+            provenance = json.loads(sidecar.read_text(encoding="utf-8"))
+            delimiter = provenance.get("separador")
+            used_decimal = provenance.get("decimal")
+        except (OSError, json.JSONDecodeError):
+            pass
+    return frame, {"encoding": encoding, "format": suffix.lstrip("."),
+                   "separator": delimiter, "decimal": used_decimal}
 
 
-def read_dataset(path: str | Path) -> pd.DataFrame:
+def read_dataset(path: str | Path, *, separator: str | None = None,
+                 decimal: str | None = None) -> pd.DataFrame:
     """Read CSV, Parquet, JSON, XLSX or a ZIP containing one supported data file."""
-    return read_dataset_with_metadata(path)[0]
+    return read_dataset_with_metadata(path, separator=separator, decimal=decimal)[0]
 
 
 def validate_schema(frame: pd.DataFrame, *, required_columns: set[str],
