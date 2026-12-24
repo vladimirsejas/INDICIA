@@ -117,9 +117,10 @@ def test_csv_parquet_csv_round_trip_preserves_values(tmp_path, capsys):
     assert main(["converter", str(source), "--para", "parquet"]) == 0
     capsys.readouterr()
     parquet = tmp_path / "entrada.parquet"
-    assert main(["converter", str(parquet), "--para", "csv"]) == 0
+    output_csv = tmp_path / "saida.csv"
+    assert main(["converter", str(parquet), "--para", "csv", "--saida", str(output_csv)]) == 0
     capsys.readouterr()
-    result = read_dataset(tmp_path / "entrada.csv", separator=";")
+    result = read_dataset(output_csv)
     assert result["codigo"].tolist() == ["0012", "0345"]
     assert result["taxa"].tolist() == [3.5, 4.25]
 

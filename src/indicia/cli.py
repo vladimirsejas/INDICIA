@@ -65,7 +65,7 @@ def _save_connector_result(result, folder: Path) -> dict:
                     "saved_csv": str(csv_path.resolve()), "csv_sha256": csv_digest,
                     "csv_size_bytes": temporary_csv.stat().st_size,
                     "registration_date_utc": result.provenance.get("acquisition_date_utc")}
-        temporary_json.write_text(json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\\n", encoding="utf-8")
+        temporary_json.write_text(json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
         temporary_csv.replace(csv_path); temporary_json.replace(metadata_path)
     finally:
         temporary_csv.unlink(missing_ok=True); temporary_json.unlink(missing_ok=True)
@@ -125,7 +125,7 @@ def _convert(source: Path, target_format: str, output: Path | None,
             "decimal": file_info["decimal"] or decimal,
             "data_registro_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
-        temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temp_output.replace(destination)
         temp_metadata.replace(metadata_path)
     finally:
@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         if args.json: print(json.dumps(records, ensure_ascii=False, indent=2))
         else:
             for record in records:
-                print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\\n  {record['source_url']}")
+                print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\n  {record['source_url']}")
         return 0
     if args.command in {"inspect", "inspecionar"}:
         print(json.dumps(_inspect(args.path, args.key, args.separador, args.decimal),
