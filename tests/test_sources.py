@@ -86,3 +86,64 @@ def test_datastore_publishes_cache_and_manifest_without_partial_files(tmp_path):
     assert result.path.read_bytes() == b'{"ok": true}'
     assert (tmp_path / "cache" / "manifest.json").is_file()
     assert not list((tmp_path / "cache").rglob("*.part"))
+
+
+
+def test_datastore_cache_identity_includes_endpoint_url(tmp_path):
+    store = DataStore(tmp_path / "cache")
+    first = store.get(
+        "source", url="https://one.example/data.json", params={"year": 2022},
+        fetcher=lambda: b"first",
+    )
+    second = store.get(
+        "source", url="https://two.example/data.json", params={"year": 2022},
+        fetcher=lambda: b"second",
+    )
+    assert first.path != second.path
+    assert first.path.read_bytes() == b"first"
+    assert second.path.read_bytes() == b"second"
+
+
+def test_datastore_reuses_legacy_cache_only_for_the_same_url(tmp_path):
+    store = DataStore(tmp_path / "cache")
+    params = {"year": 2022}
+    legacy_key = store.cache_key("source", params)
+    legacy_path = store.root / "raw" / "source" / f"{legacy_key}.json"
+    legacy_path.parent.mkdir(parents=True)
+    legacy_path.write_bytes(b"legacy")
+    import hashlib
+    manifest = {
+        legacy_key: {
+            "source_id": "source",
+            "url": "https://one.example/data.json",
+            "params": params,
+            "sha256": hashlib.sha256(b"legacy").hexdigest(),
+            "size_bytes": 6,
+            "acquired_at_utc": "2026-12-25T00:00:00+00:00",
+        }
+    }
+    (store.root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    cached = store.get(
+        "source", url="https://one.example/data.json", params=params,
+        fetcher=lambda: b"must-not-fetch",
+    )
+    assert cached.from_cache is True
+    assert cached.path == legacy_path
+
+    fresh = store.get(
+        "source", url="https://two.example/data.json", params=params,
+        fetcher=lambda: b"new-endpoint",
+    )
+    assert fresh.from_cache is False
+    assert fresh.path.read_bytes() == b"new-endpoint"
+
+
+@pytest.mark.parametrize("suffix", ["../escape", "/absolute", "\\\\escape", ""])
+def test_datastore_rejects_unsafe_cache_suffix(tmp_path, suffix):
+    store = DataStore(tmp_path / "cache")
+    with pytest.raises(DataValidationError, match="suffix"):
+        store.get(
+            "source", url="https://example.org/data", params={},
+            fetcher=lambda: b"data", suffix=suffix,
+        )
