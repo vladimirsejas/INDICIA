@@ -17,6 +17,7 @@ test = ["pytest>=8.0", "ruff>=0.9"]
 
 [project.scripts]
 indicia = "indicia.cli:main"
+indicia-assistente = "indicia.assistente:assistente"
 indicia-demo = "indicia.demo:main"
 
 [tool.hatch.build.targets.wheel]
