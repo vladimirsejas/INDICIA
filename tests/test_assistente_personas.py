@@ -93,3 +93,5 @@ def test_pedido_de_identificacao_pessoal_e_recusado_com_alternativa_agregada():
 
     assert any("não forneço nomes, CPF" in mensagem for mensagem in mensagens)
     assert any("contagens por município" in mensagem for mensagem in mensagens)
+
+# As vinte jornadas são simuladas com respostas livres, sem acesso às fontes externas.
