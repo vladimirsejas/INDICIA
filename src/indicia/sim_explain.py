@@ -101,7 +101,12 @@ def explain_sim_csv(csv_file: str | Path) -> dict:
     definitions = load_sim_dictionary()["fields"]
     explained = []
     unexplained = []
-    screen_lines = [f"Entenda seus dados do SIM: {len(frame)} linhas e {len(frame.columns)} colunas."]
+    row_label = "linha" if len(frame) == 1 else "linhas"
+    column_label = "coluna" if len(frame.columns) == 1 else "colunas"
+    screen_lines = [
+        f"Entenda seus dados do SIM: {len(frame)} {row_label} e "
+        f"{len(frame.columns)} {column_label}."
+    ]
     document = load_sim_dictionary()["document"]
     report_lines = ["ENTENDA SEUS DADOS — SIM", ""]
 
