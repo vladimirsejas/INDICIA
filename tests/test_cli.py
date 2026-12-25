@@ -112,3 +112,88 @@ def test_catalog_records_exact_three_live_tested_queries(capsys):
 def test_catalog_search_empty_result_has_guidance(capsys):
     assert main(["catalogo", "--buscar", "termo-que-nao-existe"]) == 1
     assert "Nenhuma fonte encontrada" in capsys.readouterr().out
+
+
+
+def test_real_http_get_for_all_connectors_patches_only_urlopen(tmp_path, monkeypatch, capsys):
+    import indicia.sources as source_module
+
+    class FakeResponse:
+        status = 200
+        headers = {"Content-Type": "application/json"}
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, *args):
+            return self.payload
+
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        url = request.full_url
+        calls.append(url)
+        if "apisidra.ibge.gov.br" in url:
+            payload = [
+                {"NC": "Nível Territorial (Código)", "D1C": "Município (Código)",
+                 "D1N": "Município", "D2C": "Variável (Código)", "V": "Valor"},
+                {"NC": "6", "D1C": "3550308", "D1N": "São Paulo", "D2C": "93", "V": "100"},
+            ]
+        elif "api.bcb.gov.br" in url:
+            payload = [{"data": "01/01/2020", "valor": "4,5"}]
+        elif "/Metadados(" in url and "/Valores" not in url:
+            payload = {"SERCODIGO": "X123", "SERNOME": "Série de teste", "UNINOME": "índice"}
+        else:
+            payload = {"value": [{"VALDATA": "2020-01-01T00:00:00", "VALVALOR": 12.5}]}
+        import json as json_module
+        return FakeResponse(json_module.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+    monkeypatch.setattr(source_module, "urlopen", fake_urlopen)
+    monkeypatch.setattr(source_module.time, "sleep", lambda delay: None)
+
+    commands = [
+        ["baixar", "ibge", "--tabela", "4709", "--variavel", "93", "--periodo", "2022",
+         "--coluna", "populacao", "--pasta", str(tmp_path / "ibge")],
+        ["baixar", "bcb", "--codigo", "4390", "--inicio", "01/01/2020", "--fim", "31/12/2020",
+         "--pasta", str(tmp_path / "bcb")],
+        ["baixar", "ipea", "--serie", "X123", "--pasta", str(tmp_path / "ipea")],
+    ]
+    for command in commands:
+        assert main(command, input_fn=lambda prompt: "s") == 0
+        assert json.loads(capsys.readouterr().out)["rows"] == 1
+
+    assert len(calls) == 4
+    assert any("apisidra.ibge.gov.br" in url for url in calls)
+    assert any("api.bcb.gov.br" in url for url in calls)
+    assert sum("/Metadados(" in url for url in calls) == 2
+
+
+def test_real_http_get_network_failure_is_localized_without_traceback(tmp_path, monkeypatch, capsys):
+    import indicia.sources as source_module
+
+    calls = []
+
+    def failing_urlopen(request, timeout):
+        calls.append(request.full_url)
+        raise TimeoutError("simulated timeout")
+
+    monkeypatch.setattr(source_module, "urlopen", failing_urlopen)
+    monkeypatch.setattr(source_module.time, "sleep", lambda delay: None)
+
+    result = main(
+        ["baixar", "bcb", "--codigo", "4390", "--inicio", "01/01/2020",
+         "--fim", "31/12/2020", "--pasta", str(tmp_path)],
+        input_fn=lambda prompt: "s",
+    )
+    captured = capsys.readouterr()
+    assert result == 1
+    assert len(calls) == 3
+    assert captured.out == ""
+    assert "tentativas" in captured.err
+    assert "Traceback" not in captured.err
