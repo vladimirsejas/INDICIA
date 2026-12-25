@@ -1,6 +1,6 @@
-from .base import Connector, ConnectorResult
+from .base import Capabilities, Connector, ConnectorResult, standard_provenance
 from .sidra import SidraConnector
 from .bcb import BcbSgsConnector
 from .ipea import IpeadataConnector
 
-__all__ = ["Connector", "ConnectorResult", "SidraConnector", "BcbSgsConnector", "IpeadataConnector"]
+__all__ = ["Capabilities", "Connector", "ConnectorResult", "standard_provenance", "SidraConnector", "BcbSgsConnector", "IpeadataConnector"]

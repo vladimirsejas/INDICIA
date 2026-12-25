@@ -215,8 +215,7 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         receipt = DownloadManager().download(DownloadRequest(
             source_id=args.source_id, url=args.url, destination=args.output, expected_sha256=args.sha256,
             max_bytes=args.max_bytes, timeout=args.timeout, overwrite=args.overwrite))
-        registrar("download", outputs=[args.output],
-               parameters={"source_id": args.source_id, "source_url": receipt.to_dict().get("source_url")})
+        registrar("download", outputs=[args.output], parameters=receipt.standard())
         print(json.dumps(receipt.to_dict(), ensure_ascii=False, indent=2)); return 0
     if args.command in {"catalog", "catalogo"}:
         records = default_catalog()

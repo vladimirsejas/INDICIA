@@ -1,9 +1,12 @@
 from typing import Callable
 from ..sources import DataStore, SidraQuery, fetch_sidra, _http_get
-from .base import ConnectorResult
+from .base import Capabilities, ConnectorResult
 
 class SidraConnector:
     institution = "IBGE"
+    capabilities = Capabilities("ibge", ("table", "variable", "period"),
+                                ("value_column", "level", "territory", "unit"),
+                                "municipality_code, municipality_name, valor, reference_year")
     documentation_url = "https://servicodados.ibge.gov.br/api/docs/"
 
     def __init__(self, store: DataStore, http_get: Callable[[str, int], bytes] = _http_get):
