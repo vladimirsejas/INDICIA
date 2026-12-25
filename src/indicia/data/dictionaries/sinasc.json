@@ -1,0 +1,451 @@
+{
+  "dictionary_id": "sinasc",
+  "version": 1,
+  "document": {
+    "title": "SINASC: Estrutura de 1996 a 2019 — Dicionário de Dados",
+    "publisher": "Ministério da Saúde — CGIAE/DASNT/SVS",
+    "version": "1996 a 2019 (publicado no portal de dados abertos, atualização de 22/02/2024)",
+    "official_url": "https://diaad.s3.sa-east-1.amazonaws.com/sinasc/SINASC+-+Estrutura.pdf",
+    "consulted_on": "2026-12-25",
+    "access_note": "Anos posteriores a 2019 podem ter campos que o documento não descreve."
+  },
+  "fields": {
+    "CONTADOR": {
+      "name_pt": "Identificador do registro",
+      "meaning": "Número identificador do registro.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "LOCNASC": {
+      "name_pt": "Local de nascimento",
+      "meaning": "Local de nascimento.",
+      "accepted_codes": {
+        "1": "Hospital",
+        "2": "Outros estabelecimentos de saúde",
+        "3": "Domicílio",
+        "4": "Outros",
+        "5": "Aldeia indígena"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "CODMUNNASC": {
+      "name_pt": "Município de nascimento",
+      "meaning": "Código IBGE do município de nascimento.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "IDADEMAE": {
+      "name_pt": "Idade da mãe",
+      "meaning": "Idade da mãe.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "ESTCIVMAE": {
+      "name_pt": "Situação conjugal da mãe",
+      "meaning": "Situação conjugal da mãe.",
+      "accepted_codes": {
+        "1": "Solteira",
+        "2": "Casada",
+        "3": "Viúva",
+        "4": "Separada judicialmente/divorciada",
+        "5": "União estável",
+        "9": "Ignorada"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "ESCMAE": {
+      "name_pt": "Escolaridade da mãe",
+      "meaning": "Escolaridade, em anos de estudo concluídos.",
+      "accepted_codes": {
+        "1": "Nenhuma",
+        "2": "1 a 3 anos",
+        "3": "4 a 7 anos",
+        "4": "8 a 11 anos",
+        "5": "12 e mais",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "CODOCUPMAE": {
+      "name_pt": "Ocupação da mãe",
+      "meaning": "Código de ocupação da mãe conforme tabela do CBO.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "QTDFILVIVO": {
+      "name_pt": "Filhos vivos",
+      "meaning": "Número de filhos vivos.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "QTDFILMORT": {
+      "name_pt": "Perdas fetais e abortos",
+      "meaning": "Número de perdas fetais e abortos.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "CODMUNRES": {
+      "name_pt": "Município de residência",
+      "meaning": "Código IBGE do município de residência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "GESTACAO": {
+      "name_pt": "Semanas de gestação (faixas)",
+      "meaning": "Semanas de gestação.",
+      "accepted_codes": {
+        "1": "Menos de 22 semanas",
+        "2": "22 a 27 semanas",
+        "3": "28 a 31 semanas",
+        "4": "32 a 36 semanas",
+        "5": "37 a 41 semanas",
+        "6": "42 semanas e mais",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "GRAVIDEZ": {
+      "name_pt": "Tipo de gravidez",
+      "meaning": "Tipo de gravidez.",
+      "accepted_codes": {
+        "1": "Única",
+        "2": "Dupla",
+        "3": "Tripla ou mais",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "PARTO": {
+      "name_pt": "Tipo de parto",
+      "meaning": "Tipo de parto.",
+      "accepted_codes": {
+        "1": "Vaginal",
+        "2": "Cesário",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "CONSULTAS": {
+      "name_pt": "Consultas de pré-natal (faixas)",
+      "meaning": "Número de consultas de pré-natal.",
+      "accepted_codes": {
+        "1": "Nenhuma",
+        "2": "de 1 a 3",
+        "3": "de 4 a 6",
+        "4": "7 e mais",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "São faixas, não a quantidade; a quantidade está em CONSPRENAT.",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "DTNASC": {
+      "name_pt": "Data de nascimento",
+      "meaning": "Data de nascimento.",
+      "accepted_codes": [],
+      "format": "ddmmaaaa",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "SEXO": {
+      "name_pt": "Sexo",
+      "meaning": "Sexo do nascido.",
+      "accepted_codes": {
+        "1": "Masculino",
+        "M": "Masculino",
+        "2": "Feminino",
+        "F": "Feminino",
+        "0": "Ignorado",
+        "I": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "APGAR1": {
+      "name_pt": "Apgar no 1º minuto",
+      "meaning": "Apgar no 1º minuto.",
+      "accepted_codes": [],
+      "format": "00 a 10",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "APGAR5": {
+      "name_pt": "Apgar no 5º minuto",
+      "meaning": "Apgar no 5º minuto.",
+      "accepted_codes": [],
+      "format": "00 a 10",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "RACACOR": {
+      "name_pt": "Raça/cor do nascido",
+      "meaning": "Tipo de raça e cor do nascido.",
+      "accepted_codes": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "PESO": {
+      "name_pt": "Peso ao nascer",
+      "meaning": "Peso ao nascer em gramas.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "CODANOMAL": {
+      "name_pt": "Anomalia (CID-10)",
+      "meaning": "Código da anomalia (CID-10).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "HORANASC": {
+      "name_pt": "Horário de nascimento",
+      "meaning": "Horário de nascimento.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "IDANOMAL": {
+      "name_pt": "Anomalia identificada",
+      "meaning": "Anomalia identificada.",
+      "accepted_codes": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "CODESTAB": {
+      "name_pt": "Estabelecimento de saúde",
+      "meaning": "Código do estabelecimento de saúde onde ocorreu o nascimento.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "DTCADASTRO": {
+      "name_pt": "Data do cadastro",
+      "meaning": "Data do cadastro da DN no sistema.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "RACACORMAE": {
+      "name_pt": "Raça/cor da mãe",
+      "meaning": "Tipo de raça e cor da mãe.",
+      "accepted_codes": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "QTDGESTANT": {
+      "name_pt": "Gestações anteriores",
+      "meaning": "Número de gestações anteriores.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "QTDPARTNOR": {
+      "name_pt": "Partos vaginais",
+      "meaning": "Número de partos vaginais.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "QTDPARTCES": {
+      "name_pt": "Partos cesáreos",
+      "meaning": "Número de partos cesáreos.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "IDADEPAI": {
+      "name_pt": "Idade do pai",
+      "meaning": "Idade do pai.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "SEMAGESTAC": {
+      "name_pt": "Semanas de gestação",
+      "meaning": "Número de semanas de gestação.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "CONSPRENAT": {
+      "name_pt": "Consultas de pré-natal",
+      "meaning": "Número de consultas pré-natal.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "MESPRENAT": {
+      "name_pt": "Mês de início do pré-natal",
+      "meaning": "Mês de gestação em que iniciou o pré-natal.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "TPAPRESENT": {
+      "name_pt": "Apresentação do recém-nascido",
+      "meaning": "Tipo de apresentação do RN.",
+      "accepted_codes": {
+        "1": "Cefálico",
+        "2": "Pélvica ou podálica",
+        "3": "Transversa",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "STTRABPART": {
+      "name_pt": "Trabalho de parto induzido",
+      "meaning": "Trabalho de parto induzido?",
+      "accepted_codes": {
+        "1": "Sim",
+        "2": "Não",
+        "3": "Não se aplica",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "STCESPARTO": {
+      "name_pt": "Cesárea antes do trabalho de parto",
+      "meaning": "Cesárea ocorreu antes do trabalho de parto iniciar?",
+      "accepted_codes": {
+        "1": "Sim",
+        "2": "Não",
+        "3": "Não se aplica",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "ESCMAE2010": {
+      "name_pt": "Escolaridade da mãe (2010)",
+      "meaning": "Escolaridade 2010.",
+      "accepted_codes": {
+        "0": "Sem escolaridade",
+        "1": "Fundamental I (1ª a 4ª série)",
+        "2": "Fundamental II (5ª a 8ª série)",
+        "3": "Médio (antigo 2º grau)",
+        "4": "Superior incompleto",
+        "5": "Superior completo",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    },
+    "TPNASCASSI": {
+      "name_pt": "Quem assistiu o nascimento",
+      "meaning": "Nascimento foi assistido por?",
+      "accepted_codes": {
+        "1": "Médico",
+        "2": "Enfermagem ou obstetriz",
+        "3": "Parteira",
+        "4": "Outros",
+        "9": "Ignorado"
+      },
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    }
+  }
+}

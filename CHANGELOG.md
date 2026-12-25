@@ -8,3 +8,4 @@
 - Comandos para inspecionar arquivos e converter CSV e Parquet.
 - Notebook para usar no Google Colab, ainda não testado no Colab.
 - `indicia perfil` e a opção "arquivo" do assistente: resumo de CSV, TSV, Parquet, JSON, XLSX ou ZIP (linhas, colunas, vazios, colunas constantes, linhas repetidas, colunas que parecem município, ano ou data), com detalhes em `.perfil.txt`. Os arquivos baixados pelo assistente ganham o mesmo resumo.
+- Dicionários versionados com fonte, data e grau de verificação (SIM, SINASC e as séries do catálogo do IBGE, Banco Central e IPEA), mostrados no `.perfil.txt` dos arquivos baixados.

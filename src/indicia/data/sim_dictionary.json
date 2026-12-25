@@ -5,7 +5,8 @@
     "version": "06/2025",
     "official_url": "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/Dicionario_SIM_2025.pdf",
     "transcription_note": "Definições transcritas do dicionário oficial do SIM conforme o esquema curado do PySUS 2.12.4. O esquema documenta somente os campos listados abaixo; os demais permanecem sem definição. LOCOCOR e CODMUNOCOR foram conferidos depois diretamente no PDF oficial, com redação própria.",
-    "access_note": "LOCOCOR e CODMUNOCOR foram lidos no PDF oficial 06/2025. Em IDADE, anos (4), meses (3) e mais de 100 (5) coincidem entre o PDF oficial e outros dicionários do SIM; para menos de 1 mês há divergência, informada no verbete. Os demais verbetes vêm do esquema do PySUS e não foram revalidados no PDF."
+    "access_note": "LOCOCOR e CODMUNOCOR foram lidos no PDF oficial 06/2025. Em IDADE, anos (4), meses (3) e mais de 100 (5) coincidem entre o PDF oficial e outros dicionários do SIM; para menos de 1 mês há divergência, informada no verbete. Os demais verbetes vêm do esquema do PySUS e não foram revalidados no PDF.",
+    "consulted_on": "2026-12-25"
   },
   "fields": {
     "DTOBITO": {
@@ -14,7 +15,8 @@
       "accepted_codes": [],
       "format": "ddmmaaaa",
       "care": "O campo é armazenado como texto no formato dia, mês e ano. Não o trate como número nem presuma formato ISO.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "esquema_pysus"
     },
     "DTNASC": {
       "name_pt": "Data de nascimento",
@@ -22,7 +24,8 @@
       "accepted_codes": [],
       "format": "ddmmaaaa",
       "care": "Em óbito fetal, a data de nascimento coincide com a data do óbito; não interprete isso como erro automaticamente.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "esquema_pysus"
     },
     "IDADE": {
       "name_pt": "Idade",
@@ -30,7 +33,8 @@
       "accepted_codes": null,
       "format": "3 dígitos. 4 indica anos (457 = 57 anos); 5 indica mais de 100 anos (505 = 105 anos); 3 indica meses (305 = 5 meses)",
       "care": "Nunca faça média da coluna como ela está. Códigos que começam com 0, 1 ou 2 são de menos de 1 mês (000 pode ser idade ignorada), mas os documentos consultados divergem sobre quais são minutos, horas ou dias: confira antes de separar essas faixas. 9 indica ignorada.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "documento_oficial_parcial"
     },
     "SEXO": {
       "name_pt": "Sexo",
@@ -46,7 +50,8 @@
       },
       "format": null,
       "care": "Os códigos 0 e 9, assim como I, representam informação ignorada; não os converta em masculino ou feminino.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "esquema_pysus"
     },
     "RACACOR": {
       "name_pt": "Raça/cor",
@@ -60,7 +65,8 @@
       },
       "format": null,
       "care": "É a informação registrada na declaração; não representa uma classificação inferida pelo INDICIA. Não atribua significado a códigos fora da lista.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "esquema_pysus"
     },
     "CODMUNRES": {
       "name_pt": "Município de residência",
@@ -68,7 +74,8 @@
       "accepted_codes": null,
       "format": "Código numérico do município; o verbete consultado não enumera todos os códigos válidos.",
       "care": "Em óbito fetal, o município refere-se à residência da mãe. O dicionário não fornece, neste verbete, uma lista fechada para validar cada código.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "esquema_pysus"
     },
     "CODMUNOCOR": {
       "name_pt": "Município de ocorrência",
@@ -76,7 +83,8 @@
       "accepted_codes": null,
       "format": "Código numérico do município",
       "care": "Pode ser diferente do município de residência (CODMUNRES). Não troque um pelo outro.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "documento_oficial"
     },
     "LOCOCOR": {
       "name_pt": "Local de ocorrência",
@@ -92,7 +100,8 @@
       },
       "format": null,
       "care": "O código 2 é separado de hospital: não some 1 e 2 como se fossem a mesma coisa sem dizer isso. Vazio e 9 não informam o local.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "documento_oficial"
     },
     "CAUSABAS": {
       "name_pt": "Causa básica",
@@ -100,7 +109,10 @@
       "accepted_codes": null,
       "format": "Código alfanumérico conforme registro do SIM; o verbete consultado não apresenta uma lista fechada de códigos.",
       "care": "Não trate o conteúdo como uma descrição em texto livre nem tente validar códigos por uma lista incompleta. Consulte a classificação oficial aplicável ao período.",
-      "status": "verified"
+      "status": "verified",
+      "verification": "esquema_pysus"
     }
-  }
+  },
+  "dictionary_id": "sim",
+  "version": 1
 }

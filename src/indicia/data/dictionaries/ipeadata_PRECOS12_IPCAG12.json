@@ -1,0 +1,32 @@
+{
+  "dictionary_id": "ipeadata_PRECOS12_IPCAG12",
+  "version": 1,
+  "document": {
+    "title": "Ipeadata — metadados da série PRECOS12_IPCAG12",
+    "publisher": "IPEA (fonte primária: IBGE/SNIPC)",
+    "version": "consulta de 25/12/2026",
+    "official_url": "http://www.ipeadata.gov.br/api/odata4/Metadados('PRECOS12_IPCAG12')",
+    "consulted_on": "2026-12-25",
+    "access_note": ""
+  },
+  "fields": {
+    "date": {
+      "name_pt": "Data da observação",
+      "meaning": "Data de cada observação da série; coluna nomeada pelo INDICIA.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "value": {
+      "name_pt": "IPCA geral (taxa mensal)",
+      "meaning": "IPCA geral, taxa de variação em percentual ao mês.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    }
+  }
+}

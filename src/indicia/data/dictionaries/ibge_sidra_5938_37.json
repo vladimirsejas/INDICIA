@@ -1,0 +1,41 @@
+{
+  "dictionary_id": "ibge_sidra_5938_37",
+  "version": 1,
+  "document": {
+    "title": "SIDRA — metadados do agregado 5938 (PIB dos municípios)",
+    "publisher": "IBGE",
+    "version": "consulta de 25/12/2026",
+    "official_url": "https://servicodados.ibge.gov.br/api/v3/agregados/5938/metadados",
+    "consulted_on": "2026-12-25",
+    "access_note": ""
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do território",
+      "meaning": "Código do IBGE devolvido pelo SIDRA; coluna nomeada pelo INDICIA.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do território",
+      "meaning": "Nome devolvido pelo SIDRA; coluna nomeada pelo INDICIA.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "PIB a preços correntes",
+      "meaning": "Produto Interno Bruto a preços correntes, em mil reais (variável 37).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Valores em mil reais, a preços correntes.",
+      "status": "verified",
+      "verification": "documento_oficial"
+    }
+  }
+}
