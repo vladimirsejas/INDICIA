@@ -72,12 +72,16 @@ def test_ano_pode_ser_informado_com_palavras_ao_redor():
 
 
 def test_nome_da_cidade_preserva_palavras_e_remove_estado_e_ano_separados():
-    nomes = (
-        "São Paulo", "Rio de Janeiro", "Juiz de Fora", "São José do Rio Preto",
-        "Santa Cruz do Sul", "Rio Claro",
-    )
-    for nome in nomes:
-        assert _consulta_cidade(nome) == nome.casefold(), nome
+    nomes = {
+        "São Paulo": "sao paulo",
+        "Rio de Janeiro": "rio de janeiro",
+        "Juiz de Fora": "juiz de fora",
+        "São José do Rio Preto": "sao jose do rio preto",
+        "Santa Cruz do Sul": "santa cruz do sul",
+        "Rio Claro": "rio claro",
+    }
+    for nome, esperado in nomes.items():
+        assert _consulta_cidade(nome) == esperado, nome
     assert _consulta_cidade("a cidade de Rio Claro, São Paulo, em 2021") == "rio claro"
     assert _consulta_cidade("quero ver Campinas - SP, por favor") == "campinas"
     assert _consulta_cidade("em Ribeirão Preto no ano de 2022") == "ribeirao preto"
