@@ -62,17 +62,23 @@ A configuração .github/workflows/ci.yml executa:
 - Python 3.10, 3.11, 3.12 e 3.13;
 - instalação python -m pip install -e ".[test]";
 - python -m ruff check --select F src tests;
-- python -m pytest -q.
+- python -m pytest -q;
+- instalação/importação de PySUS 2.12.4 com o extra [test,datasus] e testes DATASUS;
+- smoke tests reais dos quatro pedidos institucionais registrados abaixo.
 
-Na execução observada para o commit de referência 93f2bc18d9a44cdc5f9d1cabb19af3c4d91c05e1, os oito jobs terminaram com sucesso. Os logs consultados reportaram 428 testes aprovados por job, tanto em Ubuntu/Python 3.11 quanto em Windows/Python 3.13. A conclusão dos oito jobs foi sucesso.
+Na execução candidata observada (run 409, commit de branch df5a05b), os dez jobs terminaram com sucesso. Os oito jobs da matriz aprovaram 428 testes cada e Ruff passou em todos. O job opcional instalou e importou PySUS 2.12.4 e aprovou 23 testes DATASUS, com um aviso.
 
 ### Smoke tests institucionais
 
-O README registra quatro consultas efetivamente testadas ao vivo: SIDRA tabela 4709/variável 93/período 2022; SGS 4390 de 2020 a 2024; Ipeadata PRECOS12_IPCA12; e Ipeadata PRECOS12_IPCAG12. Essa evidência não valida outros códigos, séries, períodos ou parâmetros.
+O job de smoke test consultou fontes reais e confirmou a publicação de quatro CSVs e quatro sidecars .origem.json:
+- SIDRA tabela 4709, variável 93, período 2022: 5.570 linhas;
+- SGS 4390, 01/01/2020 a 31/12/2024: 60 linhas;
+- Ipeadata PRECOS12_IPCA12: 564 linhas;
+- Ipeadata PRECOS12_IPCAG12: 563 linhas.
 
-Os conectores SIM e SINASC permanecem identificados como não testados ao vivo pelo INDICIA. O fato de o PySUS ter sido usado em outras verificações não substitui um smoke test dos conectores do INDICIA.
+Esses resultados validam somente os pedidos exatos acima; não validam outros códigos, séries, períodos ou parâmetros. O README registra ainda execuções manuais do assistente para SIM AC/2013 e SINASC AC/2021. As fichas de referência do catálogo continuam não testadas para seus parâmetros AC/2022. A CI não afirma que todas as consultas DATASUS ou todas as combinações de UF/ano foram testadas.
 
-A CI confirma instalação do núcleo e dependências de teste nos oito ambientes. Ela não comprova, por si só, instalação da dependência opcional [datasus], execução real de todos os fluxos do assistente/Colab ou disponibilidade das instituições externas.
+A CI comprova instalação do núcleo em oito ambientes, instalação/importação da dependência opcional em Ubuntu/Python 3.12 e os testes DATASUS baseados em fixtures. Não comprova uso real do notebook/Colab nem disponibilidade futura das instituições externas.
 
 ## Limitações conhecidas — candidatas a avaliação na 0.3.0
 
