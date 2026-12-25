@@ -36,12 +36,18 @@ Essas marcações se aplicam somente às consultas, códigos e períodos listado
 
 ## Instalação
 
+A versão 0.2.0 requer Python 3.10 ou superior. No diretório do repositório, instale o pacote localmente:
+
+    python -m pip install .
+
+Para desenvolvimento e execução dos testes:
+
     python -m pip install -e ".[test]"
     python -m pytest
 
 Para habilitar os conectores DATASUS SIM e SINASC, use Python 3.11, 3.12, 3.13 ou 3.14 (PySUS 2.12.4 requer Python >=3.11 e <3.15) e instale a dependência opcional:
 
-    python -m pip install -e ".[datasus]"
+    python -m pip install ".[datasus]"
 
 O PySUS é distribuído sob a licença GNU GPL versão 3 (GPL-3.0). Ele não é incorporado nem redistribuído pelo INDICIA: é uma dependência opcional instalada separadamente pelo usuário. O núcleo e o código próprio do INDICIA permanecem sob MIT; não há relicenciamento automático do projeto por essa integração. Se uma distribuição futura empacotar ou combinar o PySUS junto com o INDICIA, será necessário revisar as obrigações da GPL-3.0 para esse conjunto.
 
