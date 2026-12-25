@@ -25,6 +25,16 @@ class IpeadataConnector:
         if entity and isinstance(payload, dict) and "SERCODIGO" in payload: return [payload]
         raise DataValidationError("Resposta Ipeadata não contém a entidade ou coleção OData esperada.")
 
+    def _conferir_metadados(self, data: bytes) -> None:
+        rows = self._odata_value(json.loads(data.decode("utf-8")), entity=True)
+        if not rows or not isinstance(rows[0], dict):
+            raise ValueError("série não encontrada")
+
+    def _conferir_valores(self, data: bytes) -> None:
+        rows = self._odata_value(json.loads(data.decode("utf-8")))
+        if not rows or not all(isinstance(r, dict) and "VALDATA" in r and "VALVALOR" in r for r in rows):
+            raise ValueError("série sem observações")
+
     @staticmethod
     def _date(value):
         if isinstance(value, str) and value.startswith("/Date(") and value.endswith(")/"):
@@ -56,9 +66,11 @@ class IpeadataConnector:
         values_url = f"{metadata_url}/Valores?$format=json"
         params = {"series_code": series_code}
         metadata_file = self.store.get(f"ipeadata_metadata_{series_code}", url=metadata_url, params=params,
-                                       fetcher=lambda: self.http_get(metadata_url, 90))
+                                       fetcher=lambda: self.http_get(metadata_url, 90),
+                                       validar=self._conferir_metadados)
         values_file = self.store.get(f"ipeadata_values_{series_code}", url=values_url, params=params,
-                                     fetcher=lambda: self._download_all_values(values_url))
+                                     fetcher=lambda: self._download_all_values(values_url),
+                                     validar=self._conferir_valores)
         try:
             metadata_payload = json.loads(metadata_file.path.read_text(encoding="utf-8"))
             values_payload = json.loads(values_file.path.read_text(encoding="utf-8"))

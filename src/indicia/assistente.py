@@ -834,10 +834,8 @@ def assistente(
             ]
             output_fn(PRIVACY_NOTICE)
             output_fn(f"Estado escolhido: {ESTADOS[state]} ({state}). Se estiver errado, escreva voltar.")
-            output_fn(
-                f"Sistema: {dataset.upper()} | Estado: {state} | Ano: {year} | "
-                f"Pasta: {destination.resolve()}"
-            )
+            pasta_na_tela = "" if entregar is not None else f" | Pasta: {destination.resolve()}"
+            output_fn(f"Sistema: {dataset.upper()} | Estado: {state} | Ano: {year}{pasta_na_tela}")
         elif pasta is not None:
             option = "--pasta" if "--pasta" in arguments else "--output"
             if option in arguments:
@@ -856,6 +854,16 @@ def assistente(
             continue
         if confirmation == "nao":
             continue
+
+        guardar = None
+        if entregar is not None:
+            guardar = _perguntar_destino(input_fn, output_fn)
+            if guardar == "sair":
+                output_fn("Assistente encerrado.")
+                return
+            if guardar == "voltar":
+                output_fn("Voltando à seleção do catálogo.")
+                continue
 
         output_fn("Baixando... pode demorar alguns minutos. Não feche esta janela.")
         try:
@@ -894,19 +902,26 @@ def assistente(
                     output_fn(erro)
                     output_fn(AJUDA_ERRO)
                     continue
-            if ja_existia:
+            if entregar is not None:
+                nome = Path(receipt["csv"]).name
+                if ja_existia:
+                    output_fn(f"Você já tinha baixado este arquivo: {nome}")
+                else:
+                    output_fn(f"Deu certo: {nome} ({receipt['rows']} linhas).")
+                    _resumir_download(receipt["csv"], lambda _caminho: None)
+                output_fn(
+                    "Ele vai para a pasta Downloads do seu computador assim que as perguntas "
+                    "abaixo terminarem." if guardar == "computador" else
+                    "Ele ficou na nuvem do Google, como você pediu."
+                )
+            elif ja_existia:
                 output_fn(f"Você já tinha baixado este arquivo: {receipt['csv']}")
             else:
                 output_fn(f"Arquivo salvo em: {receipt['csv']}")
                 output_fn(f"Linhas: {receipt['rows']}")
                 output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
                 _resumir_download(receipt["csv"], output_fn)
-                if entregar is None:
-                    output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
-            if entregar is not None:
-                output_fn(
-                    "Atenção: o arquivo está na nuvem do Google e AINDA NÃO está no seu computador."
-                )
+                output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
             if arguments[:2] == ["baixar", "datasus"] and dataset == "sim":
                 resposta_entenda = _perguntar_entenda_sim(input_fn, output_fn)
                 if resposta_entenda in {"sair", "voltar"}:
@@ -917,7 +932,10 @@ def assistente(
                             explicacao = explain_sim_csv(receipt["csv"])
                             for mensagem in explicacao["screen"]:
                                 output_fn(mensagem)
-                            output_fn(f"Explicação completa salva em texto: {explicacao['report']}")
+                            output_fn(
+                                "A explicação completa vai junto com o arquivo." if entregar is not None
+                                else f"Explicação completa salva em texto: {explicacao['report']}"
+                            )
                         except Exception as exc:
                             output_fn(
                                 "Não consegui explicar esta planilha agora "
@@ -936,15 +954,11 @@ def assistente(
                 depois = _consultar_cidades(receipt["csv"], input_fn, output_fn)
             else:
                 depois = None
-            if entregar is not None:
-                if depois != "sair":
-                    depois = _levar_para_o_computador(receipt["csv"], entregar, input_fn, output_fn)
-                    if depois == "entregue":
-                        return
-                if depois == "sair":
-                    output_fn(
-                        "Antes de fechar: para levar o arquivo ao seu computador, aperte o ▶ do passo 3."
-                    )
+            if guardar == "computador":
+                _levar_para_o_computador(receipt["csv"], entregar, output_fn)
+                return
+            if guardar == "nuvem":
+                output_fn("Para levar ao computador depois, aperte o ▶ do passo 3.")
             if depois == "sair":
                 output_fn("Assistente encerrado.")
                 return
@@ -1196,33 +1210,38 @@ def _resumir_download(caminho_csv: str, output_fn) -> None:
         output_fn("Não consegui fazer o resumo do arquivo agora; o arquivo está salvo.")
 
 
-def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) -> str | None:
-    """Pergunta se a pessoa quer o arquivo agora e o entrega.
+def _perguntar_destino(input_fn, output_fn) -> str:
+    """No Colab, pergunta antes de baixar onde a pessoa quer o arquivo.
+
+    Devolve "computador", "nuvem", "voltar" ou "sair".
+    """
+    while True:
+        resposta = _comando(input_fn(
+            "Onde você quer guardar o arquivo? Escreva 1 para a pasta Downloads do seu "
+            "computador, ou 2 para deixar só na nuvem do Google, e aperte Enter: "
+        ))
+        if resposta in {"sair", "voltar"}:
+            return resposta
+        palavras = set(re.findall(r"[a-z]+", resposta))
+        duvida = resposta in {"ajuda", ""} or resposta.endswith("?") or "nao sei" in resposta
+        if not duvida and not palavras & PALAVRAS_NAO:
+            computador = resposta == "1" or bool(
+                palavras & {"computador", "downloads", "download", "notebook", "pc", "celular"})
+            nuvem = resposta == "2" or "nuvem" in palavras
+            if computador != nuvem:
+                return "computador" if computador else "nuvem"
+        output_fn(
+            "Escreva 1 ou 2. Com 1, o arquivo vem para a pasta Downloads do seu computador "
+            "(é o mais fácil de achar). Com 2, ele fica só nesta página e some quando você fechar."
+        )
+
+
+def _levar_para_o_computador(caminho_csv: str, entregar, output_fn) -> str | None:
+    """Entrega o arquivo ao navegador.
 
     O Colab só envia o arquivo quando o quadro para de fazer perguntas, por isso
     a entrega é o último ato do assistente.
     """
-    while True:
-        resposta = _comando(input_fn(
-            "Quer baixar este arquivo para a pasta Downloads do seu computador agora? "
-            "Escreva s (sim) ou n (não) e aperte Enter: "
-        ))
-        if resposta == "sair":
-            return "sair"
-        palavras = set(re.findall(r"[a-z]+", resposta))
-        duvida = resposta in {"ajuda", ""} or resposta.endswith("?") or "nao sei" in resposta
-        if not duvida:
-            # "não" e "depois" vêm antes: "não quero" não pode virar um sim.
-            if palavras & (PALAVRAS_NAO | {"depois"}) or resposta == "voltar":
-                output_fn("Tudo bem. Quando quiser levar, aperte o ▶ do passo 3.")
-                return None
-            if palavras & (PALAVRAS_SIM - {"isso"} | {"manda", "mandar", "baixar", "levar"}):
-                break
-        output_fn(
-            "Se escrever s, o arquivo vai para a pasta Downloads do seu computador. "
-            "Se escrever n, ele fica na nuvem por enquanto."
-        )
-
     csv = Path(caminho_csv)
     origem = csv.with_name(f"{csv.stem}.origem.json")
     arquivos = [csv]
@@ -1238,7 +1257,8 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
         output_fn("Não consegui enviar o arquivo. Aperte o ▶ do passo 3 para levar ao computador.")
         return None
     output_fn(
-        "Pronto: o navegador vai baixar um arquivo .zip. Procure na pasta Downloads do seu computador."
+        f"Pronto: o navegador vai baixar o arquivo {csv.stem}.zip. "
+        "Procure na pasta Downloads do seu computador."
     )
     output_fn("Se quiser outro dado, aperte o ▶ do passo 2 de novo.")
     return "entregue"
