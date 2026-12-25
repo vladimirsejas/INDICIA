@@ -148,7 +148,7 @@ class DataStore:
             marker in source_id for marker in ("/", "\\", "..")
         ):
             raise DataValidationError("Cache source_id must be a non-empty path-safe identifier.")
-        if not isinstance(suffix, str) or not re.fullmatch(r"\\.[A-Za-z0-9][A-Za-z0-9._-]{0,19}", suffix):
+        if not isinstance(suffix, str) or not re.fullmatch(r"\.[A-Za-z0-9][A-Za-z0-9._-]{0,19}", suffix):
             raise DataValidationError("Cache suffix must be a file extension without path separators.")
         key = self.cache_key(source_id, params, url)
         path = self.root / "raw" / source_id / f"{key}{suffix}"
