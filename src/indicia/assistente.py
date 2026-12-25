@@ -108,7 +108,7 @@ SINONIMOS = {
 
 PEDIDOS_FORA_ESCOPO = {
     "bairro", "bairros", "cpf", "nomes", "previsao", "prever",
-    "identificar", "reidentificar", "pessoa", "pessoas",
+    "identificar", "reidentificar",
 }
 
 PALAVRAS_SAIR = {"sair", "fim", "parar", "encerrar", "tchau"}
@@ -202,8 +202,8 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
     cidades = None
     while True:
         resposta = input_fn(
-            f"Quer saber quantos {o_que} houve em uma cidade? Escreva o nome dela e "
-            "aperte Enter. Para pular, só aperte Enter: "
+            f"Quer saber quantos {o_que} houve em uma cidade? Escreva o nome dela, por exemplo Rio Claro, "
+            "e aperte Enter. Para pular, só aperte Enter: "
         )
         procurado = _comando(resposta)
         if procurado == "sair":
@@ -424,7 +424,7 @@ def assistente(
                         )
                         continue
                     if not query or _comando(query) == "ajuda":
-                        output_fn("Digite o número de uma das opções ou uma palavra.")
+                        output_fn("Digite o número de uma das opções, por exemplo 1, ou uma palavra como mortes.")
                         continue
                     query = _numero(query)
                     if query.isdigit():
@@ -567,7 +567,7 @@ def assistente(
 
 def _selecionar_resultado(results, input_fn, output_fn):
     while True:
-        choice = input_fn("Escolha o número do item (ou 'voltar'/'sair'): ").strip()
+        choice = input_fn("Escolha o número do item, por exemplo 1 (ou 'voltar'/'sair'): ").strip()
         if _comando(choice) == "sair":
             output_fn("Assistente encerrado.")
             return "sair"
