@@ -466,7 +466,7 @@ def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
     import indicia.assistente as assistant_module
 
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
-    csv_path.write_text("SEXO\\n1\\n", encoding="utf-8")
+    csv_path.write_text("SEXO\n1\n", encoding="utf-8")
     metadata_path = tmp_path / "datasus_sim_AC_2022.origem.json"
     metadata_path.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(
