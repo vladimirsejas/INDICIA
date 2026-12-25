@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 
 from .discovery import robust_outliers
+from .history import record
 from .package import build_reproducibility_package
 from .scan import association_scan
 from .research import build_research_report, run_ols_scenarios, save_report
@@ -53,5 +54,6 @@ def run_study(frame: pd.DataFrame, *, id_column: str, source_metadata: list[dict
         include_files=included_files, omitted_files=omitted_files,
         data_doi=data_doi, code_url=code_url,
     )
+    record("estudo", inputs=input_paths, outputs=[package], parameters={"id_column": id_column, "k": k, "scan": scan})
     return {"report": report, "outliers": outliers, "scan": scan_result, "json_report": json_path,
             "markdown_report": markdown_path, "package": package}

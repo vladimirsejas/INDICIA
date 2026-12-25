@@ -124,4 +124,5 @@ def test_assistente_combina_fontes_consulta_cidade_e_entrega_csv_com_comprovante
         "ibge_sidra_population_gdp_2022.csv",
         "ibge_sidra_population_gdp_2022.origem.json",
         "ibge_sidra_population_gdp_2022.perfil.txt",
+        "ibge_sidra_population_gdp_2022.csv.historico.json",
     ]

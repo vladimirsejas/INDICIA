@@ -7,7 +7,7 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 |---|---|---|
 | 1 | Entender qualquer arquivo | feita (`feature/rio-1-perfil`) |
 | 2 | Dicionários versionados | feita (`feature/rio-2-dicionarios`) |
-| 3 | Identidade e histórico | falta |
+| 3 | Identidade e histórico | feita (`feature/rio-3-historico`) |
 | 4 | Aquisição coerente | falta |
 | 5 | Juntar com segurança | falta |
 | 6 | O que mudou | falta |
@@ -32,3 +32,11 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - IBGE, Banco Central e IPEA: só as séries do catálogo, pelos metadados oficiais lidos em 25/12/2026.
 - `pib_por_pessoa_reais` é cálculo do INDICIA e não tem verbete; a fórmula está no `.origem.json`.
 - A definição depende do conjunto registrado no `.origem.json`. Arquivo sem origem não ganha significado pelo nome da coluna.
+
+### Fase 3
+- `src/indicia/history.py`: contrato tipado, `schema_version` 1, em `<arquivo com extensão>.historico.json`. O `.origem.json` não mudou.
+- Registram: downloads (conectores e `indicia download`), conversão, junção de população e PIB, perfil e estudo. A junção genérica entra na Fase 5.
+- Só nomes de arquivo, hashes e parâmetros; nunca pastas nem valores.
+- Falha ao gravar o histórico não desfaz o download nem a conversão.
+- `indicia historico ARQUIVO` mostra o histórico em frases e avisa se o arquivo mudou.
+- O ZIP do Colab passa a levar o histórico; os três testes que listam o ZIP mudaram só nisso.

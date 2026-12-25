@@ -13,6 +13,7 @@ from typing import Callable
 from .acquisition import AcquisitionError
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
 from .connectors.datasus import PySUSSimConnector, PySUSSinascConnector, validate_request
+from .history import record
 from .data import DataValidationError, merge_explicit, transformations_to_dict
 from .sources import DataStore
 
@@ -45,7 +46,8 @@ def _publish_no_replace(source: Path, destination: Path) -> None:
         _copy_exclusive(source, destination)
 
 
-def save_connector_result(result, folder: str | Path) -> dict:
+def save_connector_result(result, folder: str | Path, *,
+                          kind: str = "download", inputs: list = ()) -> dict:
     """Grava CSV + proveniência sem sobrescrever saídas existentes.
 
     Os dois arquivos são preparados em temporários no diretório de destino.
@@ -118,6 +120,8 @@ def save_connector_result(result, folder: str | Path) -> dict:
         temporary_csv.unlink(missing_ok=True)
         temporary_json.unlink(missing_ok=True)
 
+    record(kind, inputs=list(inputs), outputs=[csv_path],
+           parameters={"source_url": result.source_url, **dict(result.parameters)})
     return {
         "csv": str(csv_path.resolve()),
         "provenance": str(metadata_path.resolve()),
@@ -218,7 +222,8 @@ def build_city_population_gdp_2022(population_csv: str | Path, gdp_csv: str | Pa
             "note": "PIB por pessoa é uma razão descritiva do PIB municipal pelo total de residentes; não representa renda individual.",
         },
     )
-    receipt = save_connector_result(result, destination)
+    receipt = save_connector_result(result, destination, kind="juncao",
+                                    inputs=[population_path, gdp_path])
     receipt["unmatched_municipalities"] = unmatched
     receipt["already_exists"] = False
     return receipt
