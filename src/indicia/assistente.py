@@ -18,6 +18,18 @@ PRIVACY_NOTICE = (
 )
 
 
+NOMES_SIMPLES = {
+    "datasus_sim_uf_ano": "Mortes (óbitos), por estado e ano (SIM)",
+    "datasus_sinasc_uf_ano": "Nascimentos, por estado e ano (SINASC)",
+}
+
+
+def _listar_opcoes(records, output_fn: Callable[[str], None], tema: str) -> None:
+    output_fn(f"\nOpções em {tema}:")
+    for number, record in enumerate(records, start=1):
+        output_fn(f"{number}. {NOMES_SIMPLES.get(record.dataset_id, record.name)}")
+
+
 def _exibir_resultados(records, output_fn: Callable[[str], None], titulo: str) -> None:
     output_fn(f"\nResultados {titulo}:")
     for number, record in enumerate(records, start=1):
@@ -46,7 +58,7 @@ def _confirmar(input_fn, output_fn, prompt: str) -> str:
 
 def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
     while True:
-        uf = input_fn("Informe a UF (duas letras; ou 'voltar'/'sair'): ").strip()
+        uf = input_fn("Digite a sigla do estado, por exemplo SP, RJ ou AC (ou 'voltar'/'sair'): ").strip()
         if uf.casefold() == "sair":
             return "sair"
         if uf.casefold() == "voltar":
@@ -59,7 +71,7 @@ def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
         break
 
     while True:
-        raw_year = input_fn("Informe o ano (ou 'voltar'/'sair'): ").strip()
+        raw_year = input_fn("Digite o ano, por exemplo 2022 (ou 'voltar'/'sair'): ").strip()
         if raw_year.casefold() == "sair":
             return "sair"
         if raw_year.casefold() == "voltar":
@@ -109,8 +121,10 @@ def assistente(
                 theme = available_themes[int(theme_choice) - 1]
 
                 while True:
+                    _listar_opcoes(themes[theme], output_fn, theme)
                     query = input_fn(
-                        f"\nO que você procura em {theme}? (digite 'voltar' ou 'sair'): "
+                        "Digite o número da opção, ou uma palavra para procurar "
+                        "(ou 'voltar'/'sair'): "
                     ).strip()
                     if query.casefold() == "sair":
                         output_fn("Assistente encerrado.")
@@ -118,8 +132,14 @@ def assistente(
                     if query.casefold() == "voltar":
                         break
                     if not query:
-                        output_fn("Digite um termo para pesquisar.")
+                        output_fn("Digite o número de uma das opções ou uma palavra.")
                         continue
+                    if query.isdigit():
+                        if not 1 <= int(query) <= len(themes[theme]):
+                            output_fn("Não existe essa opção. Digite um dos números da lista.")
+                            continue
+                        selected_record = themes[theme][int(query) - 1]
+                        break
                     results = search_catalog(themes[theme], query)
                     if not results:
                         output_fn("Nenhum resultado encontrado neste tema. Tente outras palavras.")
@@ -179,7 +199,10 @@ def assistente(
                 "--pasta", str(destination),
             ]
             output_fn(PRIVACY_NOTICE)
-            output_fn(f"Sistema: {dataset.upper()} | UF: {state} | Ano: {year} | Destino: {destination}")
+            output_fn(
+                f"Sistema: {dataset.upper()} | Estado: {state} | Ano: {year} | "
+                f"Pasta: {destination.resolve()}"
+            )
         elif pasta is not None:
             option = "--pasta" if "--pasta" in arguments else "--output"
             if option in arguments:
@@ -188,7 +211,7 @@ def assistente(
 
         confirmation = _confirmar(
             input_fn, output_fn,
-            "Confirma o download? [s/N] (ou 'voltar'/'sair'): ",
+            "Posso baixar? Digite s para sim ou n para não (ou 'voltar'/'sair'): ",
         )
         if confirmation == "sair":
             return
@@ -198,6 +221,7 @@ def assistente(
         if confirmation == "nao":
             continue
 
+        output_fn("Baixando... pode demorar alguns minutos. Não feche esta janela.")
         try:
             from .cli import main
 

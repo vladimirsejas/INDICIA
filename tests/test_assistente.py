@@ -248,6 +248,17 @@ def test_assistente_sinasc_asks_and_uses_selected_uf_and_year(tmp_path, monkeypa
     )
 
     assert calls == [("RJ", 2020, False, False), ("RJ", 2020, True, True)]
-    assert any("SINASC | UF: RJ | Ano: 2020" in message for message in messages)
+    assert any("SINASC | Estado: RJ | Ano: 2020" in message for message in messages)
     assert (tmp_path / "datasus_sinasc_RJ_2020.csv").exists()
     assert messages[-1] == "Assistente encerrado."
+
+
+def test_assistente_lists_theme_options_and_accepts_the_number_directly():
+    responses = iter(["1", "7", "2", "sair"])
+    saida = []
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=saida.append)
+
+    texto = "\n".join(saida)
+    assert "1. Mortes (óbitos), por estado e ano (SIM)" in texto
+    assert "2. Nascimentos, por estado e ano (SINASC)" in texto
+    assert "Não existe essa opção" in texto
