@@ -15,7 +15,9 @@ from .fluxo import acquire_dataset, save_connector_result
 _save_connector_result = save_connector_result
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .history import describe, record as registrar
-from .perfil import perfil_do_arquivo, salvar_perfil, telas
+from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_de_saida,
+                     sugerir, telas_da_juncao)
+from .perfil import ler_como_texto, perfil_do_arquivo, salvar_perfil, telas
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -66,6 +68,11 @@ def _parser() -> argparse.ArgumentParser:
     profile.add_argument("--sem-relatorio", action="store_true", help="Só mostrar na tela, sem gravar o .txt.")
     past = commands.add_parser("historico", help="Ver o que já foi feito com um arquivo.")
     past.add_argument("path", type=Path)
+    join = commands.add_parser("juntar", help="Ver se dois arquivos podem ser juntados; só junta com o seu sim.")
+    join.add_argument("primeiro", type=Path); join.add_argument("segundo", type=Path)
+    join.add_argument("--chave", help="Coluna(s) do primeiro arquivo, separadas por vírgula.")
+    join.add_argument("--chave-segundo", help="Nome(s) no segundo arquivo, se forem diferentes.")
+    join.add_argument("--saida", type=Path)
     convert = commands.add_parser("converter", help="Converter entre CSV e Parquet sem sobrescrever.")
     convert.add_argument("origem", type=Path); convert.add_argument("--para", required=True, choices=["csv", "parquet"])
     convert.add_argument("--saida", type=Path)
@@ -96,6 +103,38 @@ def _inspect(path: Path, key: str | None, separator: str | None = None,
             "ausentes_por_coluna": audit["missing_by_column"],
         }
     return result
+
+
+def _juntar(args, input_fn) -> int:
+    a, b = ler_como_texto(args.primeiro), ler_como_texto(args.segundo)
+    if args.chave:
+        primeiro = tuple(c.strip() for c in args.chave.split(",") if c.strip())
+        segundo = tuple(c.strip() for c in (args.chave_segundo or args.chave).split(",") if c.strip())
+        if not primeiro or len(primeiro) != len(segundo):
+            raise DataValidationError("Informe a mesma quantidade de colunas nos dois arquivos.")
+        opcoes = [c for c in chaves_candidatas(a, b) if (c.primeiro, c.segundo) == (primeiro, segundo)]
+        diagnostico = diagnosticar(a, b, opcoes[0] if opcoes else Chave(primeiro, segundo))
+    else:
+        boas = [d for d in sugerir(a, b) if d["linhas_com_par"]]
+        if not boas:
+            print("Não achei coluna em comum. Não junte, ou indique as colunas com --chave e --chave-segundo.")
+            return 1
+        possiveis = [d for d in boas if d["veredito"] != NAO]
+        if len(possiveis) > 1:
+            print("Há mais de um jeito de ligar os arquivos. Escolha com --chave e --chave-segundo:")
+            for d in possiveis:
+                print(f"  --chave {','.join(d['chave'].primeiro)} --chave-segundo {','.join(d['chave'].segundo)}")
+            return 1
+        diagnostico = (possiveis or boas)[0]
+    print("\n".join(telas_da_juncao(diagnostico)))
+    if diagnostico["veredito"] == NAO:
+        return 1
+    if not _confirm("Juntar? [s/N] ", input_fn):
+        return 1
+    feito = juntar(args.primeiro, args.segundo, args.saida or nome_de_saida(args.primeiro),
+                   diagnostico["chave"])
+    print(f"Arquivo criado: {feito['saida']} ({feito['linhas']} linhas). Os originais não mudaram.")
+    return 0
 
 
 def _convert(source: Path, target_format: str, output: Path | None,
@@ -268,6 +307,8 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
     if args.command == "historico":
         print("\n".join(describe(args.path)))
         return 0
+    if args.command == "juntar":
+        return _juntar(args, input_fn)
     if args.command == "converter":
         print(json.dumps(_convert(args.origem, args.para, args.saida, args.separador, args.decimal),
                          ensure_ascii=False, indent=2)); return 0

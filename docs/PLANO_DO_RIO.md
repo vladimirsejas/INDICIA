@@ -9,7 +9,7 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 | 2 | Dicionários versionados | feita (`feature/rio-2-dicionarios`) |
 | 3 | Identidade e histórico | feita (`feature/rio-3-historico`) |
 | 4 | Aquisição coerente | feita (`feature/rio-4-aquisicao`) |
-| 5 | Juntar com segurança | falta |
+| 5 | Juntar com segurança | feita (`feature/rio-5-juntar`) |
 | 6 | O que mudou | falta |
 | 7 | Catálogo como porta de entrada | falta |
 | 8 | Investigar e reproduzir | falta |
@@ -46,3 +46,11 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - Cada conector declara `capabilities` (parâmetros, colunas, dependência opcional, cache).
 - O cache trava por consulta (threads e processos): a segunda execução espera e usa o que a primeira baixou. Os arquivos `.lock` ficam no cache.
 - Não mudou: se duas execuções gravarem na mesma pasta, a segunda continua recusando sobrescrever a tabela.
+
+### Fase 5
+- Uma só junção: ficam todas as linhas do primeiro arquivo e o segundo precisa ter uma linha por código. Assim nada é multiplicado; nos outros casos a resposta é "não junte", com o motivo, e não há como forçar.
+- "Não junte" também quando nenhum código casa ou quando os períodos não se cruzam. Datas de nascimento não contam como período.
+- Códigos de 6 e 7 dígitos: comparam-se os 6 primeiros, com aviso. As colunas originais não são alteradas.
+- Havendo mais de uma ligação possível (residência ou ocorrência, por exemplo), a pessoa escolhe; o programa não decide.
+- Não resume o segundo arquivo (agregar) sozinho: isso mudaria o significado dos números.
+- A detecção de município (Fase 1) passou a tolerar até 30% de códigos fora das UFs, como 999999.

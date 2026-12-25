@@ -107,7 +107,8 @@ def parece_municipio(nome: str, valores: pd.Series) -> bool:
     codigos = valores.str.fullmatch(r"[0-9]{6,7}")
     if codigos.mean() < 0.95:
         return False
-    conhecidos = valores[codigos].str[:2].astype(int).isin(IBGE_UF_CODES).mean() >= 0.95
+    # códigos como 999999 ("ignorado") são comuns; o nome e o formato já indicam município
+    conhecidos = valores[codigos].str[:2].astype(int).isin(IBGE_UF_CODES).mean() >= 0.7
     return bool(conhecidos and re.search(r"mun|ibge|cidade", nome, re.IGNORECASE))
 
 

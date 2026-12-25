@@ -15,7 +15,8 @@ from .acquisition import AcquisitionError
 from .data import DataValidationError
 from .fluxo import acquire_dataset, build_city_population_gdp_2022
 from .history import history_path
-from .perfil import salvar_perfil
+from .juncao import NAO, juntar, nome_de_saida, sugerir, telas_da_juncao
+from .perfil import ler_como_texto, salvar_perfil
 from .sim_explain import explain_sim_csv
 
 
@@ -668,7 +669,7 @@ def assistente(
         available_themes = list(themes)
         for number, theme in enumerate(available_themes, start=1):
             output_fn(f"{number}. {theme}")
-        output_fn("Já tem um arquivo? Escreva: arquivo")
+        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar")
 
         selected_record = None
         while selected_record is None:
@@ -681,6 +682,11 @@ def assistente(
                 return
             if _comando(theme_choice) in PEDIDOS_DE_ARQUIVO:
                 if _entender_arquivo(input_fn, output_fn, entregar, enviar) == "sair":
+                    output_fn("Assistente encerrado.")
+                    return
+                break
+            if _comando(theme_choice) in PEDIDOS_DE_JUNCAO:
+                if _juntar_arquivos(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
                 break
@@ -995,6 +1001,107 @@ def _entender_arquivo(input_fn, output_fn, entregar, enviar) -> str | None:
             except Exception:
                 output_fn("Não consegui enviar o relatório; ele está no caminho acima.")
         return None
+
+
+PEDIDOS_DE_JUNCAO = {"juntar", "juntar arquivos", "quero juntar", "juntar dois arquivos"}
+
+
+def _pedir_arquivo(qual: str, input_fn, output_fn, enviar):
+    """Devolve (caminho, tabela), ou "sair"/None quando a pessoa desiste."""
+    while True:
+        if enviar is not None:
+            resposta = _comando(input_fn(
+                f"Aperte Enter para escolher o {qual} arquivo (ou 'voltar'/'sair'): "))
+        else:
+            bruto = input_fn(f"Cole o caminho do {qual} arquivo (ou 'voltar'/'sair'): ")
+            resposta = _comando(bruto)
+        if resposta == "sair":
+            return "sair"
+        if resposta == "voltar" or resposta in PALAVRAS_NAO:
+            return None
+        try:
+            if enviar is not None:
+                caminho = enviar()
+                if not caminho:
+                    output_fn("Nenhum arquivo foi escolhido.")
+                    continue
+            else:
+                if resposta == "ajuda" or not bruto.strip():
+                    output_fn("Clique no arquivo com o botão direito, escolha \"Copiar como "
+                              "caminho\" e cole aqui. Ou escreva voltar.")
+                    continue
+                caminho = _caminho_digitado(bruto)
+            tabela = ler_como_texto(caminho)
+            tabela.columns = tabela.columns.map(str)
+            return caminho, tabela
+        except Exception as exc:
+            output_fn(str(exc) or "O envio não funcionou.")
+            output_fn("Tente outro arquivo, ou escreva voltar.")
+
+
+def _juntar_arquivos(input_fn, output_fn, entregar, enviar) -> str | None:
+    output_fn("Vou juntar dois arquivos: ficam todas as linhas do primeiro e entram as colunas "
+              "do segundo. Antes, mostro o que vai acontecer.")
+    escolhidos = []
+    for qual in ("primeiro", "segundo"):
+        escolhido = _pedir_arquivo(qual, input_fn, output_fn, enviar)
+        if escolhido in (None, "sair"):
+            return escolhido
+        escolhidos.append(escolhido)
+    (caminho_a, a), (caminho_b, b) = escolhidos
+    try:
+        boas = [d for d in sugerir(a, b) if d["linhas_com_par"]]
+    except DataValidationError as exc:
+        output_fn(str(exc))
+        return None
+    if not boas:
+        output_fn("Não junte estes arquivos: não achei um código que apareça nos dois.")
+        return None
+    possiveis = [d for d in boas if d["veredito"] != NAO] or boas[:1]
+    diagnostico = possiveis[0]
+    if len(possiveis) > 1:
+        output_fn("Há mais de um jeito de ligar os arquivos, e o resultado muda:")
+        for numero, d in enumerate(possiveis, start=1):
+            output_fn(f"{numero}. {d['chave'].descricao()}")
+        while True:
+            resposta = _comando(input_fn("Qual número? (ou 'voltar'/'sair'): "))
+            if resposta in {"sair", "voltar"}:
+                return "sair" if resposta == "sair" else None
+            resposta = _numero(resposta)
+            if resposta.isdigit() and 1 <= int(resposta) <= len(possiveis):
+                diagnostico = possiveis[int(resposta) - 1]
+                break
+            output_fn("Escreva o número que está antes da opção, ou voltar.")
+    for linha in telas_da_juncao(diagnostico):
+        output_fn(linha)
+    if diagnostico["veredito"] == NAO:
+        output_fn("Não vou juntar: o resultado ficaria errado.")
+        return None
+    while True:
+        resposta = _comando(input_fn("Posso juntar? Escreva s (sim) ou n (não): "))
+        if resposta == "sair":
+            return "sair"
+        if resposta == "voltar" or resposta in PALAVRAS_NAO:
+            output_fn("Tudo bem, não juntei nada.")
+            return None
+        if resposta in PALAVRAS_SIM:
+            break
+        output_fn("Só junto se você escrever s. Para não juntar, escreva n.")
+    try:
+        feito = juntar(caminho_a, caminho_b, nome_de_saida(caminho_a), diagnostico["chave"])
+    except (DataValidationError, OSError) as exc:
+        output_fn(str(exc))
+        return None
+    output_fn(f"Arquivo criado: {feito['saida']} ({feito['linhas']} linhas). "
+              "Os originais não mudaram.")
+    if entregar is not None:
+        try:
+            saida = Path(feito["saida"])
+            entregar([saida, *([history_path(saida)] if history_path(saida).exists() else [])])
+            output_fn("O navegador vai baixar um .zip com o resultado.")
+        except Exception:
+            output_fn("Não consegui enviar o arquivo; ele está no caminho acima.")
+    return None
 
 
 def _resumir_download(caminho_csv: str, output_fn) -> None:
