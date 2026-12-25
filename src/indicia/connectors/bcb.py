@@ -5,6 +5,12 @@ from ..data import DataValidationError
 from ..sources import DataStore, _http_get
 from .base import Capabilities, ConnectorResult
 
+def _conferir(data: bytes) -> None:
+    payload = json.loads(data.decode('utf-8'))
+    if not isinstance(payload, list) or not payload or not all('data' in i and 'valor' in i for i in payload):
+        raise ValueError('resposta SGS sem dados')
+
+
 class BcbSgsConnector:
     '''Conector SGS via JSON legado; revalidar com OData oficial antes de 15/01/2027.'''
     institution = 'Banco Central do Brasil'
@@ -16,7 +22,7 @@ class BcbSgsConnector:
         if not isinstance(code, int) or code <= 0: raise DataValidationError('O código SGS deve ser inteiro positivo.')
         url = f'{self.endpoint.format(code=code)}?formato=json&dataInicial={start}&dataFinal={end}'
         params = {'code': code, 'start': start, 'end': end}
-        cached = self.store.get(f'bcb_sgs_{code}', url=url, params=params, fetcher=lambda: self.http_get(url, 90))
+        cached = self.store.get(f'bcb_sgs_{code}', url=url, params=params, fetcher=lambda: self.http_get(url, 90), validar=_conferir)
         try: payload = json.loads(cached.path.read_text(encoding='utf-8'))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc: raise DataValidationError('Resposta SGS não é JSON válido.') from exc
         if not isinstance(payload, list) or not payload: raise DataValidationError('Série SGS vazia ou inválida.')
