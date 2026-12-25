@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 
+import pytest
+
 from indicia.acquisition import AcquisitionError
 from indicia.assistente import assistente
 from indicia.catalog import default_catalog, group_catalog_by_theme
@@ -426,7 +428,7 @@ def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path
     report = tmp_path / "datasus_sim_AC_2022.entenda.txt"
     assert report.exists()
     assert any("Entenda seus dados do SIM: 2 linhas e 4 colunas" in message for message in messages)
-    assert any("Relatório completo salvo ao lado do CSV" in message for message in messages)
+    assert any("Explicação completa salva em texto" in message for message in messages)
     assert hashlib.sha256(csv_path.read_bytes()).hexdigest() == original_hash
 
 
@@ -445,7 +447,6 @@ def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path
 def test_entenda_sim_interprets_real_world_answers_without_reversing_them(
     responses, expected
 ):
-    import pytest
     from indicia.assistente import _perguntar_entenda_sim
 
     queue = iter(responses)
