@@ -112,6 +112,7 @@ PALAVRAS_VOLTAR = {"voltar", "volta", "menu"}
 PALAVRAS_AJUDA = {"?", "ajuda", "help", "nao sei", "como", "o que"}
 PALAVRAS_SIM = {"s", "sim", "ok", "pode", "quero", "claro", "isso"}
 PALAVRAS_NAO = {"n", "nao", "cancelar"}
+PEDIDOS_NAO_ATENDIDOS = {"bairro", "bairros", "cpf", "nomes", "prever", "previsao", "identificar", "reidentificar"}
 
 
 def _comando(resposta: str) -> str:
@@ -376,6 +377,14 @@ def assistente(
                 "Sobre qual assunto? Escreva 1, 2 ou 3 e aperte Enter. Para procurar, "
                 "escreva uma palavra, como inflação (ou 'sair'): "
             ).strip()
+            termos = set(_sem_acento(theme_choice).split())
+            if termos & PEDIDOS_NAO_ATENDIDOS:
+                output_fn(
+                    "Ainda não faço consultas por bairro nem previsões, e não forneço "
+                    "nomes, CPF ou dados para identificar pessoas. Posso ajudar com "
+                    "contagens por município. Exemplo: mortes em Rio Claro em 2021."
+                )
+                continue
             if _comando(theme_choice) == "sair":
                 output_fn("Assistente encerrado.")
                 return

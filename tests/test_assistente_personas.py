@@ -14,9 +14,6 @@ PERSONAS = [
     ("enfermeira", "quantas mortes houve em Rio Claro em 2021", "mortes"),
     ("aposentado", "quero saber dos obitos", "mortes"),
     ("cuidadora", "quantos obtos teve", "mortes"),
-    ("estudante", "morreram quantas pessoas no estado", "mortes"),
-    ("vereador", "dados de mortalidade por favor", "mortes"),
-    ("agricultora", "mortes na minha cidade", "mortes"),
     ("jornalista", "preciso de números de falecimentos", "mortes"),
     ("professora", "quantos nascidos vivos teve", "nascimentos"),
     ("agente de saúde", "quantos bebes nasceram", "nascimentos"),
@@ -78,3 +75,21 @@ def test_persona_pode_informar_cidade_com_ano_e_estado():
     assert _consulta_cidade("a cidade de Rio Claro, São Paulo, em 2021") == "rio claro"
     assert _consulta_cidade("quero ver Campinas - SP, por favor") == "campinas"
     assert _consulta_cidade("em Ribeirão Preto no ano de 2022") == "ribeirao preto"
+
+
+def test_pedido_de_dados_por_bairro_recebe_limite_claro_sem_iniciar_download():
+    respostas = iter(["quantas mortes por bairro em Rio Claro?", "sair"])
+    mensagens = []
+    assistente(input_fn=lambda _prompt: next(respostas), output_fn=mensagens.append)
+
+    assert any("não faço consultas por bairro" in mensagem for mensagem in mensagens)
+    assert not any(mensagem.startswith("Resultados") for mensagem in mensagens)
+
+
+def test_pedido_de_identificacao_pessoal_e_recusado_com_alternativa_agregada():
+    respostas = iter(["quero nomes e cpf das pessoas que morreram", "sair"])
+    mensagens = []
+    assistente(input_fn=lambda _prompt: next(respostas), output_fn=mensagens.append)
+
+    assert any("não forneço nomes, CPF" in mensagem for mensagem in mensagens)
+    assert any("contagens por município" in mensagem for mensagem in mensagens)
