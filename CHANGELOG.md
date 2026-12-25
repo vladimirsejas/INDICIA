@@ -7,3 +7,4 @@
 - Assistente em português, com temas e opções numeradas em linguagem comum.
 - Comandos para inspecionar arquivos e converter CSV e Parquet.
 - Notebook para usar no Google Colab, ainda não testado no Colab.
+- `indicia perfil` e a opção "arquivo" do assistente: resumo de CSV, TSV, Parquet, JSON, XLSX ou ZIP (linhas, colunas, vazios, colunas constantes, linhas repetidas, colunas que parecem município, ano ou data), com detalhes em `.perfil.txt`. Os arquivos baixados pelo assistente ganham o mesmo resumo.
