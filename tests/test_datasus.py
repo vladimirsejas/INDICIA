@@ -184,7 +184,6 @@ def test_sim_cli_writes_csv_provenance_and_refuses_overwrite(tmp_path, capsys, m
     monkeypatch.setattr("indicia.connectors.datasus.metadata.version", lambda name: "2.12.4")
     args = ["baixar", "datasus", "sim", "--uf", "AC", "--ano", "2022", "--pasta", str(tmp_path)]
     assert main(args, input_fn=lambda _prompt: "sim") == 0
-    output = json.loads(capsys.readouterr().out.splitlines()[-1]) if False else None
     captured = capsys.readouterr()
     assert "microdados" in captured.out.lower()
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
@@ -253,3 +252,16 @@ def test_generic_cli_confirmation_accepts_aliases_and_sair(tmp_path, capsys):
                 input_fn=lambda _prompt: next(answers)) == 1
     assert "Resposta inválida" in capsys.readouterr().out
     assert calls == []
+
+
+@pytest.mark.parametrize("answer", ["n", "não", "nao", "sair"])
+def test_generic_cli_confirmation_accepts_all_negative_aliases(tmp_path, capsys, answer):
+    from indicia.cli import main
+
+    calls = []
+    args = ["baixar", "bcb", "--codigo", "4390", "--inicio", "01/01/2020",
+            "--fim", "31/12/2020", "--pasta", str(tmp_path)]
+    assert main(args, http_get=lambda url, timeout: calls.append(url),
+                input_fn=lambda _prompt: answer) == 1
+    assert calls == []
+    assert "Operação" in capsys.readouterr().out
