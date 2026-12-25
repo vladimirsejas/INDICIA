@@ -1,5 +1,9 @@
 # INDICIA
-## Descoberta, aquisição e preparação de dados públicos
+## Dados públicos do Brasil, sem complicação
+
+Precisa de dados do IBGE, do Banco Central, do Ipea ou do DATASUS e não sabe por onde começar? O INDICIA pergunta o que você quer, baixa o arquivo e guarda um comprovante de onde ele veio.
+
+É para estudantes, pesquisadores e qualquer pessoa curiosa. Por exemplo: escolha **Saúde**, depois **Mortes**, informe o estado e o ano, e receba uma tabela `.csv`.
 
 INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes públicas, baixar dados sob demanda, guardar respostas em cache e registrar a origem dos arquivos. A aquisição pela CLI exige confirmação antes de consultar a instituição.
 

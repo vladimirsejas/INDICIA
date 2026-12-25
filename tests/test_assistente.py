@@ -262,3 +262,24 @@ def test_assistente_lists_theme_options_and_accepts_the_number_directly():
     assert "1. Mortes (óbitos), por estado e ano (SIM)" in texto
     assert "2. Nascimentos, por estado e ano (SINASC)" in texto
     assert "Não existe essa opção" in texto
+
+
+def test_assistente_does_not_search_when_s_is_typed_at_theme_menu():
+    responses = iter(["s", "sair"])
+    saida = []
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=saida.append)
+
+    texto = "\n".join(saida)
+    assert "Aqui é para escolher o tema" in texto
+    assert "Resultados no catálogo inteiro" not in texto
+
+
+def test_assistente_uses_plain_names_for_every_theme():
+    responses = iter(["2", "voltar", "3", "voltar", "sair"])
+    saida = []
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=saida.append)
+
+    texto = "\n".join(saida)
+    assert "Quantas pessoas moram em cada cidade" in texto
+    assert "Juros Selic, mês a mês" in texto
+    assert "SIDRA" not in texto
