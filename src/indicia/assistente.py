@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import difflib
 import re
-import shlex
 import unicodedata
 from pathlib import Path
 from typing import Callable
@@ -508,7 +507,7 @@ def assistente(
             continue
 
         record = selected_record
-        if not record.download_command:
+        if not record.source:
             output_fn(
                 "Esta opção ainda não baixa arquivo. "
                 f"Consulte o site oficial: {record.official_url}"
@@ -521,9 +520,9 @@ def assistente(
                 "de código. Depois de baixar, eu pergunto qual cidade você quer ver."
             )
 
-        arguments = shlex.split(record.download_command)
-        if arguments and arguments[0] == "indicia":
-            arguments = arguments[1:]
+        arguments = ["baixar", *record.source.split()]
+        for parameter, value in record.parameters:
+            arguments.extend([f"--{parameter}", str(value)])
 
         if record.dataset_id.startswith("datasus_sim_") or record.dataset_id.startswith("datasus_sinasc_"):
             dataset = "sim" if record.dataset_id.startswith("datasus_sim_") else "sinasc"
