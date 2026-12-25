@@ -1,48 +1,103 @@
 # INDICIA — desenho do motor de dados e evidências
 
-Este documento descreve o que existe e o que ainda não está implementado nesta linha. Um recurso só é tratado como implementado quando há teste automatizado; testes com respostas simuladas não equivalem a validação ao vivo na instituição.
+Este documento descreve a implementação existente nesta branch. Um recurso só é tratado como implementado quando existe código correspondente; testes com respostas simuladas não equivalem a validação ao vivo na instituição.
 
-## Objetivo
+## Objetivo e interfaces atuais
 
-INDICIA é uma biblioteca Python e uma ferramenta local para consultar fontes públicas, armazenar respostas em cache, salvar arquivos com proveniência e apoiar inspeção e análise de robustez. A aquisição pela CLI exige confirmação explícita.
+INDICIA é uma biblioteca Python e uma ferramenta local para descobrir itens de um catálogo curado, adquirir dados públicos, inspecionar arquivos locais e preparar tabelas para análise.
+
+As interfaces implementadas são:
+- CLI;
+- assistente interativo em terminal;
+- API Python importável.
+
+Não existe ainda interface gráfica desktop nem aplicação web.
+
+## Fluxos implementados
+
+### Aquisição institucional
+
+O CLI e o assistente usam `fluxo.acquire_dataset()`. O serviço escolhe o conector institucional, que consulta a fonte e usa `DataStore` para cachear a resposta bruta. Depois, `save_connector_result()` publica um CSV e seu arquivo `.origem.json`.
+
+O assistente não chama `cli.main()`, não redireciona stdout/stderr e não interpreta JSON impresso pelo CLI.
+
+### Download genérico
+
+O comando `indicia download` usa diretamente `DownloadManager`, em `acquisition.py`. O downloader transfere HTTP(S) em blocos, aplica timeout e limite de tamanho, verifica SHA-256 esperado quando fornecido e publica um único arquivo por operação atômica. Não oferece retomada de transferência nem extração de arquivos compactados.
+
+Esse caminho é separado do fluxo de conectores institucionais. Os dois compartilham o helper de transporte `fetch_url_bytes()`, mas os conectores usam `DataStore` e o serviço `fluxo.py` para cache e publicação tabular.
+
+### Inspeção e preparação local
+
+O CLI usa funções de `data.py` para ler arquivos, inspecionar colunas e ausências, auditar chaves e converter CSV/Parquet. O leitor aceita CSV, TSV, Parquet, JSON, XLSX e ZIP com exatamente um membro de dados suportado. O ZIP é lido sem extração para o disco.
 
 ## Componentes existentes
 
-- **Catálogo** (`catalog.py`): catálogo curado inicial de fontes, com instituição, endereço, cobertura, unidade de observação e limitações.
-- **Cache e fontes** (`sources.py`): `DataStore` armazena resposta bruta, URL, parâmetros, data de aquisição e SHA-256. `offline=True` impede novas consultas e recusa arquivos alterados. `SidraQuery` e `fetch_sidra` validam respostas do SIDRA.
-- **Conectores** (`connectors/`): contrato comum `Connector` e retorno `ConnectorResult`. `SidraConnector` consulta tabelas, variáveis, períodos e recortes do IBGE SIDRA; `BcbSgsConnector` consulta séries do SGS; `IpeadataConnector` consulta metadados e valores numéricos pela API OData v4 do Ipeadata e segue links de paginação do mesmo serviço. Os testes usam payloads locais falsos.
-- **Aquisição de arquivos** (`acquisition.py`): download HTTP(S) explícito, com limite de tamanho, hash, publicação atômica e proteção contra sobrescrita. Não implementa retomada de transferência nem extração ZIP.
-- **CLI** (`cli.py`): `indicia baixar ibge`, `indicia baixar bcb` e `indicia baixar ipea` solicitam confirmação, gravam CSV na pasta escolhida e criam um arquivo `.origem.json` com endereço, parâmetros, data e hashes. `indicia catalog list` lista o catálogo e `indicia inspect` inspeciona CSV/Parquet. O comando genérico `download` também é mantido.
-- **Inspeção e validação** (`data.py`, `validation.py`): leitura e auditoria de tabelas locais, validação de esquemas, chaves e junções declaradas.
-- **Proveniência** (`provenance.py`): serialização canônica, impressões digitais de conteúdo e manifesto de execução.
-- **Evidência e robustez** (`discovery.py`, `scan.py`, `comparison.py`, `decisions.py`, `study.py`, `reporting.py`): análise de estabilidade, comparação de cenários, varredura exploratória e relatórios. Associação não é causalidade.
+- **Catálogo** (`catalog.py`): `DatasetRecord` tipado, registros curados, temas e busca textual local. Os campos `source` e `parameters` são estruturados; `download_command` é gerado como campo de compatibilidade. Não há descoberta remota genérica.
+- **Conectores** (`connectors/`): contrato `Connector` e retorno `ConnectorResult`. Existem adaptadores para IBGE SIDRA, Banco Central SGS, Ipeadata OData v4 e DATASUS SIM/SINASC via dependência opcional PySUS. Cada conector valida e interpreta a resposta da instituição e atualmente depende diretamente de `DataStore`.
+- **Serviço de aquisição** (`fluxo.py`): `acquire_dataset()` coordena os conectores suportados; `save_connector_result()` escreve CSV e comprovante de proveniência para o destino escolhido.
+- **Transporte genérico** (`acquisition.py`): `DownloadManager`, `DownloadRequest`, `DownloadReceipt` e `fetch_url_bytes()`. O downloader genérico não substitui o cache dos conectores.
+- **Cache e fontes** (`sources.py`): `DataStore` guarda bytes brutos em `raw/<fonte>/`, mantém `manifest.json`, suporta `offline=True` e confere SHA-256. O mesmo módulo ainda contém `SidraQuery`, montagem de URL, leitura do payload e funções SIDRA legadas.
+- **Inspeção e preparação** (`data.py`): leitura de formatos, validação de esquema, validação de códigos municipais IBGE, auditoria de ausências/duplicidades e junções explícitas com cardinalidade declarada. Essas responsabilidades ainda compartilham um módulo.
+- **Proveniência** (`provenance.py`): serialização JSON canônica, impressão digital de metadados e manifesto de execução. A proveniência de aquisição também é montada pelos conectores e consolidada no sidecar por `fluxo.py`; ainda não existe um serviço tipado único para todas as operações.
+- **Evidência e robustez** (`discovery.py`, `scan.py`, `comparison.py`, `decisions.py`, `study.py`, `reporting.py`, `research.py`, `manuscript.py`, `validation.py`): comparação de cenários, estabilidade de decisões, varreduras exploratórias e relatórios. Associação não é causalidade.
 
-## Endereços oficiais dos conectores
-
-- **IBGE SIDRA:** API de consulta em `https://apisidra.ibge.gov.br/values/`; documentação institucional em [serviços e APIs do IBGE](https://servicodados.ibge.gov.br/api/docs/).
-- **Banco Central SGS:** rota JSON usada pelo conector em `https://api.bcb.gov.br/dados/serie/`; documentação institucional do serviço em [SGS — API OData](https://www3.bcb.gov.br/sgspub/rest/odata-docs). A rota JSON usada pelo conector ainda precisa de revalidação ao vivo.
-- **IPEA / Ipeadata:** API OData v4 documentada em [ipeadata.gov.br/api](https://www.ipeadata.gov.br/api/), com raiz documentada `http://www.ipeadata.gov.br/api/odata4/` e entidades `Metadados` e `Valores`. O conector consulta séries numéricas, combina metadados e observações e segue paginação dentro do domínio oficial. Não testado ao vivo.
-
-## Exemplos de aquisição
-
-Os comandos solicitam confirmação antes de consultar a fonte e gravar os arquivos:
+## Direção real das dependências
 
 ```text
-indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta ./dados
-indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta ./dados
-indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados
+CLI ───────────────┐
+                   ├──> fluxo.acquire_dataset()
+Assistente ────────┘             │
+                                 v
+                         conector institucional
+                                 │
+                                 v
+                         DataStore (sources.py)
+                                 │
+                                 v
+                         cache bruto + manifesto
+
+fluxo.save_connector_result()
+          ├──> CSV no destino escolhido
+          └──> arquivo .origem.json
+
+CLI download ──────> DownloadManager (acquisition.py)
+CLI inspect/convert > data.py
+Módulos científicos > tabelas e metadados
 ```
 
-Cada aquisição cria um CSV e um arquivo JSON `.origem.json` com endereço, parâmetros, data de aquisição, hash SHA-256 do arquivo bruto e hash SHA-256 do CSV. O cache bruto fica em `.indicia-cache/` dentro da pasta escolhida. Arquivos de saída existentes não são sobrescritos.
+A arquitetura atual é um monólito modular. Não há microsserviços, filas, backend remoto ou servidor de banco de dados.
 
-## Limites declarados
+## Particularidades por fonte
 
-- IPEA: séries numéricas; séries alfanuméricas não são suportadas. Paginação OData implementada com limite de 1.000 páginas. Consulta ao vivo não testada.
-- DATASUS/PySUS e INEP ainda não têm conectores nesta versão.
-- Os testes de conectores e CLI usam respostas falsas locais; não dependem de chamadas às instituições.
-- A implementação atual não declara suporte a retomada de downloads ou descompactação ZIP segura.
-- A interface gráfica Tkinter não está implementada.
-- A inspeção local cobre CSV e Parquet; XLSX, JSON e ZIP ainda não estão suportados.
+- **IBGE SIDRA:** `SidraConnector` delega montagem da consulta, cache e interpretação do payload às funções SIDRA em `sources.py`.
+- **Banco Central:** `BcbSgsConnector` usa atualmente a rota JSON do SGS. Testes ao vivo documentados no README se aplicam apenas às séries e períodos explicitamente listados; não validam toda a API ou todas as séries.
+- **IPEA:** `IpeadataConnector` consulta a API OData v4, combina metadados e observações numéricas e segue paginação apenas dentro do host oficial. Séries alfanuméricas não são suportadas.
+- **DATASUS:** SIM e SINASC usam PySUS opcional. A entrega efetiva é pelo catálogo PySUS DuckLake e espelho S3; o endereço FTP é registrado como origem institucional, não como caminho direto de transporte do INDICIA.
+
+## Integridade e proveniência
+
+- A chave do cache considera identificador, parâmetros e URL do endpoint. Entradas legadas só são reutilizadas quando URL e parâmetros registrados correspondem ao pedido atual.
+- O sufixo usado para formar o caminho de cache é validado e não aceita separadores de diretório.
+- O cache confere o hash do conteúdo com o manifesto antes de devolver uma resposta armazenada.
+- O sidecar `.origem.json` registra instituição, endereço, parâmetros, metadados de aquisição e SHA-256 do CSV publicado.
+- A publicação do CSV e do sidecar usa arquivos temporários e não substitui destinos existentes. Se a publicação do sidecar falhar depois da criação do CSV, o CSV é removido. Isso não é uma transação multi-arquivo resistente a encerramento abrupto do processo.
+- `provenance.py` gera fingerprints de JSON e manifestos de execução. Não calcula automaticamente hashes de quaisquer arquivos de entrada nem congela dependências.
+
+## Limitações e dívida arquitetural conhecida
+
+1. `sources.py` mistura armazenamento/cache genérico com consultas e parsing específicos do SIDRA.
+2. Conectores dependem diretamente de `DataStore`; cache e transporte ainda não são abstrações substituíveis por contrato independente.
+3. `data.py` combina leitura de arquivos, validação, auditoria e operações de preparação.
+4. A proveniência é representada por dicionários e sidecars compatíveis, mas não por um contrato tipado e versionado comum a todos os fluxos.
+5. O acesso ao cache e a publicação do manifesto não estão serializados por chave de dataset durante toda a operação de busca/gravação; concorrência simultânea para a mesma chave ainda merece endurecimento.
+6. O downloader genérico e a aquisição por conectores são caminhos separados.
+7. O assistente é uma interface de terminal; GUI desktop permanece futura.
+8. O leitor carrega arquivos em memória; não é adequado afirmar suporte a inspeção streaming de arquivos muito grandes.
+
+## Validação
+
+A suíte automatizada usa respostas locais controladas para a maior parte dos conectores e não depende de disponibilidade de rede. O README registra consultas específicas que foram testadas ao vivo; essas evidências não devem ser generalizadas para outros códigos, períodos, parâmetros ou endpoints.
 
 ## Integração com outros projetos
 
