@@ -62,7 +62,7 @@ fluxo.save_connector_result()
           └──> arquivo .origem.json
 
 CLI download ──────> DownloadManager (acquisition.py)
-CLI inspect/convert > data.py
+CLI inspect/convert ──> data.py
 Módulos científicos > tabelas e metadados
 ```
 
