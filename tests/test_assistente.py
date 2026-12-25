@@ -297,7 +297,7 @@ def test_assistente_finds_city_by_name_without_code(tmp_path):
         {"NC": "6", "V": "5000", "D1C": "4204103", "D1N": "Campo Alegre - SC", "D2C": "93"},
         {"NC": "6", "V": "200000", "D1C": "3543907", "D1N": "Rio Claro (SP)", "D2C": "93"},
     ]).encode("utf-8")
-    responses = iter(["2", "1", "s", "campinas", "rio claro", "xyz", "", "sair"])
+    responses = iter(["2", "1", "s", "xyz", "rio claro", "sair"])
     saida = []
     assistente(
         input_fn=lambda _prompt: next(responses),
@@ -306,10 +306,9 @@ def test_assistente_finds_city_by_name_without_code(tmp_path):
         http_get=lambda url, timeout: payload,
     )
 
-    assert "Campinas - SP: 1.139.047 moradores" in saida
     assert "Rio Claro (SP): 200.000 moradores" in saida
     assert any("Não achei essa cidade" in message for message in saida)
-    assert any("não precisa" in message for message in saida)
+    assert any("Não precisa" in message or "não precisa" in message for message in saida)
 
 
 def test_assistente_accepts_state_name_and_every_question_gives_example():
@@ -366,7 +365,7 @@ def test_assistente_counts_deaths_in_a_city_and_reuses_existing_file(tmp_path, m
          "D2C": "Variável (Código)"},
         {"NC": "6", "V": "1139047", "D1C": "3509502", "D1N": "Campinas - SP", "D2C": "93"},
     ]).encode("utf-8")
-    fila = iter(["1", "1", "SP", "2021", "s", "n", "campinas", "",
+    fila = iter(["1", "1", "SP", "2021", "s", "n", "campinas", "", "",
                  "1", "1", "SP", "2021", "s", "n", "", "sair"])
     saida = []
     assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append,

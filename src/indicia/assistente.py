@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import difflib
+import hashlib
+import json
 import re
 import sys
 import textwrap
@@ -451,9 +453,81 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
                     "de saúde é melhor."
                 )
 
+        if len(achadas) == 1:
+            linha = achadas.iloc[0]
+            codigo_municipio = str(linha["municipality_code"])[:6]
+            if (codigos == codigo_municipio).any():
+                pergunta = "só com as mortes" if sistema == "sim" else "só com os nascimentos"
+                quer = _comando(input_fn(
+                    f"Quer um arquivo {pergunta} de {linha['municipality_name']}? Escreva s e "
+                    "aperte Enter. Para continuar sem isso, só aperte Enter: "
+                ))
+                if quer == "sair":
+                    return "sair"
+                if quer in PALAVRAS_SIM:
+                    completo = ler_como_texto(Path(caminho_csv))
+                    so_da_cidade = completo[
+                        completo["CODMUNRES"].fillna("").str.slice(0, 6) == codigo_municipio
+                    ]
+                    recorte = _salvar_recorte(
+                        caminho_csv, so_da_cidade, str(linha["municipality_name"]), codigo_municipio
+                    )
+                    output_fn(f"Separei um arquivo só com essa cidade: {Path(recorte).name}")
+                    return recorte
 
-def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
-    """Mostra o valor de uma cidade pelo nome; não exige código."""
+
+def _salvar_recorte(caminho_csv: str, linhas, cidade: str, codigo: str) -> str:
+    """Grava um CSV só com as linhas da cidade, com o comprovante de origem.
+
+    O arquivo completo continua onde está; o recorte ganha um nome próprio.
+    """
+    original = Path(caminho_csv)
+    apelido = re.sub(r"[^a-z0-9]+", "-", _sem_acento(cidade)).strip("-")
+    novo = original.with_name(f"{original.stem}_{apelido}.csv")
+    linhas.to_csv(novo, index=False, encoding="utf-8")
+    origem = original.with_name(f"{original.stem}.origem.json")
+    comprovante = {
+        "arquivo": novo.name,
+        "recorte_de": original.name,
+        "cidade": cidade,
+        "codigo_municipio": codigo,
+        "linhas": int(len(linhas)),
+        "sha256": hashlib.sha256(novo.read_bytes()).hexdigest(),
+        "origem_do_arquivo_completo": (
+            json.loads(origem.read_text(encoding="utf-8")) if origem.exists() else None
+        ),
+    }
+    novo.with_name(f"{novo.stem}.origem.json").write_text(
+        json.dumps(comprovante, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    for texto in original.parent.glob(f"{original.stem}.entenda*.txt"):
+        destino = novo.with_name(novo.stem + texto.name[len(original.stem):])
+        destino.write_bytes(texto.read_bytes())
+    return str(novo)
+
+
+def _escolher_cidade(achadas, input_fn, output_fn):
+    """Nomes repetidos em estados diferentes: a pessoa escolhe pelo número."""
+    nomes = [str(nome) for nome in achadas["municipality_name"]]
+    output_fn("Encontrei mais de uma cidade:")
+    for numero, nome in enumerate(nomes, start=1):
+        output_fn(f"{numero}. {nome}")
+    while True:
+        resposta = _comando(input_fn(
+            "Qual delas? Escreva o número e aperte Enter (ou 'voltar'/'sair'): "
+        ))
+        if resposta in {"sair", "voltar"}:
+            return resposta
+        if resposta.isdigit() and 1 <= int(resposta) <= len(nomes):
+            return achadas.iloc[[int(resposta) - 1]]
+        output_fn(f"Escreva um número de 1 a {len(nomes)}.")
+
+
+def _consultar_cidades(caminho_csv: str, input_fn, output_fn):
+    """Deixa a pessoa ficar só com a cidade dela, escrevendo o nome; não exige código.
+
+    Devolve o caminho do arquivo da cidade, "sair" ou None (Brasil inteiro).
+    """
     import pandas as pd
 
     tabela = pd.read_csv(caminho_csv, dtype={"municipality_code": str})
@@ -468,8 +542,8 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
     cidades = completos.str.replace(r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True)
     while True:
         resposta = input_fn(
-            "Quer ver uma cidade agora? Escreva o nome dela (exemplo: Campinas) "
-            "e aperte Enter. Para pular, só aperte Enter: "
+            "Quer o arquivo de uma cidade só? Escreva o nome dela (exemplo: Campinas) "
+            "e aperte Enter. Para ficar com o Brasil inteiro, só aperte Enter: "
         )
         procurado = _comando(resposta)
         if procurado == "sair":
@@ -487,7 +561,16 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
         if achadas.empty:
             output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
             continue
-        for _, linha in achadas.head(15).iterrows():
+        if len(achadas) > 15:
+            output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
+            continue
+        if len(achadas) > 1:
+            achadas = _escolher_cidade(achadas, input_fn, output_fn)
+            if isinstance(achadas, str):
+                if achadas == "sair":
+                    return "sair"
+                continue
+        for _, linha in achadas.iterrows():
             if "populacao" in tabela.columns and "pib" in tabela.columns:
                 def formatar(valor, casas=0):
                     if pd.isna(valor):
@@ -501,8 +584,12 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
             else:
                 numero = f"{linha[coluna]:,.0f}".replace(",", ".")
                 output_fn(f"{linha['municipality_name']}: {numero} {UNIDADES_CIDADE[coluna]}")
-        if len(achadas) > 15:
-            output_fn("Há mais cidades com esse pedaço de nome. Escreva o nome inteiro.")
+        linha = achadas.iloc[0]
+        recorte = _salvar_recorte(
+            caminho_csv, achadas, str(linha["municipality_name"]), str(linha["municipality_code"])
+        )
+        output_fn(f"Separei um arquivo só com essa cidade: {Path(recorte).name}")
+        return recorte
 
 
 def _listar_opcoes(records, output_fn: Callable[[str], None], tema: str) -> None:
@@ -806,8 +893,8 @@ def assistente(
         output_fn("\n" + "\n".join(linhas_da_ficha(record)))
         if record.dataset_id in TABELAS_POR_CIDADE:
             output_fn(
-                "\nVem o Brasil inteiro, com o nome de cada cidade. Você não precisa "
-                "de código. Depois de baixar, eu pergunto qual cidade você quer ver."
+                "\nVocê pode ficar só com a sua cidade ou com o Brasil inteiro. Não precisa "
+                "de código: depois de baixar, eu pergunto o nome da cidade."
             )
 
         arguments = ["baixar", *record.source.split()]
@@ -954,8 +1041,14 @@ def assistente(
                 depois = _consultar_cidades(receipt["csv"], input_fn, output_fn)
             else:
                 depois = None
+            # "depois" é o arquivo da cidade, quando a pessoa pediu um
+            escolhido = receipt["csv"]
+            if depois not in {None, "sair", "voltar"}:
+                escolhido = depois
+                if entregar is None:
+                    output_fn(f"Ele está em: {escolhido}")
             if guardar == "computador":
-                _levar_para_o_computador(receipt["csv"], entregar, output_fn)
+                _levar_para_o_computador(escolhido, entregar, output_fn)
                 return
             if guardar == "nuvem":
                 output_fn("Para levar ao computador depois, aperte o ▶ do passo 3.")

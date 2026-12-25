@@ -121,8 +121,6 @@ def test_assistente_combina_fontes_consulta_cidade_e_entrega_csv_com_comprovante
     assert "Escreva o nome de uma cidade" in text
     assert "Rio Claro: população 100 moradores; PIB 2.000,0 mil reais; PIB por pessoa 20.000,00 reais." in text
     assert [path.name for path in delivered] == [
-        "ibge_sidra_population_gdp_2022.csv",
-        "ibge_sidra_population_gdp_2022.origem.json",
-        "ibge_sidra_population_gdp_2022.perfil.txt",
-        "ibge_sidra_population_gdp_2022.csv.historico.json",
+        "ibge_sidra_population_gdp_2022_rio-claro.csv",
+        "ibge_sidra_population_gdp_2022_rio-claro.origem.json",
     ]
