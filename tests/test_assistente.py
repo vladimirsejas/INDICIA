@@ -94,6 +94,7 @@ def test_catalog_groups_only_populated_themes_and_excludes_datasus():
     assert all(record.theme == "População" for record in grouped["População"])
     assert all(record.theme == "Economia" for record in grouped["Economia"])
     assert any(record.dataset_id == "datasus_sim_uf_ano" and record.theme == "Saúde" and not record.live_tested for record in records)
+    assert any(record.dataset_id == "datasus_sinasc_uf_ano" and record.theme == "Saúde" and not record.live_tested for record in records)
     assert "Saúde" in grouped
 
 
