@@ -13,7 +13,7 @@ authors = [{ name = "INDICIA contributors" }]
 dependencies = ["pandas>=2.0", "pyarrow>=15.0", "openpyxl>=3.1", "statsmodels>=0.14"]
 
 [project.optional-dependencies]
-test = ["pytest>=8.0"]
+test = ["pytest>=8.0", "ruff>=0.9"]
 
 [project.scripts]
 indicia = "indicia.cli:main"
