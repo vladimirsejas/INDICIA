@@ -140,3 +140,21 @@ def test_assistente_retries_global_search_when_no_match_is_found():
 
     assert any("Nenhum resultado encontrado" in message for message in messages)
     assert any("Taxa de juros Selic acumulada no mês" in message for message in messages)
+
+
+
+def test_assistente_confirmation_accepts_only_s_or_n_and_reprompts(tmp_path):
+    responses = iter(["1", "SIM", "1", "sim", "x", "n", "sair"])
+    messages = []
+
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    invalid = [message for message in messages if "Resposta inválida" in message]
+    assert len(invalid) == 2
+    assert "Download cancelado." in messages
+    assert messages[-1] == "Assistente encerrado."
+    assert not list(tmp_path.glob("*.csv"))
