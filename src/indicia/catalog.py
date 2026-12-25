@@ -110,8 +110,8 @@ def default_catalog() -> list[DatasetRecord]:
         ),
         DatasetRecord(
             "bcb_sgs_4390_2020_2024", "Banco Central do Brasil",
-            "Série SGS 4390 — consulta de 2020 a 2024",
-            "Série temporal consultada na API SGS, código 4390, entre 01/01/2020 e 31/12/2024.",
+            "Taxa de juros Selic acumulada no mês (% a.m.) — SGS 4390",
+            "Taxa de juros Selic acumulada no mês, em percentual ao mês (% a.m.), série SGS 4390; consulta de 01/01/2020 a 31/12/2024.",
             "https://api.bcb.gov.br/dados/serie/bcdata.sgs.4390/dados?formato=json&dataInicial=01/01/2020&dataFinal=31/12/2024",
             "2020–2024", "Brasil", "série temporal", "24/12/2026",
             "SGS código 4390 / 2020–2024", "BCB:SGS:4390:2020-2024",
