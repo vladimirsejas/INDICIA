@@ -178,7 +178,7 @@ class DownloadManager:
         *,
         opener: Callable = urlopen,
         chunk_size: int = 1024 * 1024,
-        user_agent: str = "INDICIA/0.4 (aquisição de dados científicos)",
+        user_agent: str = USER_AGENT,
         sleeper: Callable[[float], None] = time.sleep,
         backoff_seconds: float = 1.0,
     ):
