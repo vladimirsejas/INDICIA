@@ -921,12 +921,10 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
 
     csv = Path(caminho_csv)
     origem = csv.with_name(f"{csv.stem}.origem.json")
-    explicacao = csv.with_name(f"{csv.stem}.entenda.md")
     arquivos = [csv]
     if origem.exists():
         arquivos.append(origem)
-    if explicacao.exists():
-        arquivos.append(explicacao)
+    arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.entenda*.md")))
     try:
         entregar(arquivos)
     except Exception:
