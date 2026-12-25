@@ -103,14 +103,7 @@ def explain_sim_csv(csv_file: str | Path) -> dict:
     unexplained = []
     screen_lines = [f"Entenda seus dados do SIM: {len(frame)} linhas e {len(frame.columns)} colunas."]
     document = load_sim_dictionary()["document"]
-    report_lines = [
-        "ENTENDA SEUS DADOS — SIM",
-        "",
-        f"Documento de referência: {document['title']}, versão {document['version']}.",
-        f"Endereço oficial: {document['official_url']}.",
-        document["access_note"],
-        "",
-    ]
+    report_lines = ["ENTENDA SEUS DADOS — SIM", ""]
 
     for column in frame.columns:
         canonical = str(column).strip().upper()
@@ -140,6 +133,10 @@ def explain_sim_csv(csv_file: str | Path) -> dict:
         "",
         "ORIGEM DOS DADOS",
         *_origin_sentences(csv_path),
+        "",
+        f"Documento de referência: {document['title']}, versão {document['version']}.",
+        f"Endereço oficial: {document['official_url']}.",
+        document["access_note"],
         "",
         "O CSV original foi apenas lido. Nenhum valor foi alterado, recodificado ou salvo em outra cópia.",
     ])
