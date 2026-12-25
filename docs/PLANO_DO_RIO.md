@@ -10,7 +10,7 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 | 3 | Identidade e histórico | feita (`feature/rio-3-historico`) |
 | 4 | Aquisição coerente | feita (`feature/rio-4-aquisicao`) |
 | 5 | Juntar com segurança | feita (`feature/rio-5-juntar`) |
-| 6 | O que mudou | falta |
+| 6 | O que mudou | feita (`feature/rio-6-mudou`) |
 | 7 | Catálogo como porta de entrada | falta |
 | 8 | Investigar e reproduzir | falta |
 
@@ -54,3 +54,8 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - Havendo mais de uma ligação possível (residência ou ocorrência, por exemplo), a pessoa escolhe; o programa não decide.
 - Não resume o segundo arquivo (agregar) sozinho: isso mudaria o significado dos números.
 - A detecção de município (Fase 1) passou a tolerar até 30% de códigos fora das UFs, como 999999.
+
+### Fase 6
+- `indicia comparar ANTIGO NOVO` e a palavra `comparar` no assistente. Ordem de linhas e colunas não conta; "7" e "7.0" são o mesmo número; "007" e "7" não.
+- Linhas são comparadas pelas colunas que existem nas duas versões. Sem chave declarada, uma linha alterada aparece como uma saída e uma entrada, e a tela diz isso.
+- Nenhum valor é mostrado, só contagens e nomes de colunas.

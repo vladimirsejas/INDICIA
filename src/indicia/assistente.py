@@ -16,6 +16,7 @@ from .data import DataValidationError
 from .fluxo import acquire_dataset, build_city_population_gdp_2022
 from .history import history_path
 from .juncao import NAO, juntar, nome_de_saida, sugerir, telas_da_juncao
+from .mudancas import salvar_comparacao
 from .perfil import ler_como_texto, salvar_perfil
 from .sim_explain import explain_sim_csv
 
@@ -669,7 +670,7 @@ def assistente(
         available_themes = list(themes)
         for number, theme in enumerate(available_themes, start=1):
             output_fn(f"{number}. {theme}")
-        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar")
+        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar. Para ver o que mudou: comparar")
 
         selected_record = None
         while selected_record is None:
@@ -687,6 +688,11 @@ def assistente(
                 break
             if _comando(theme_choice) in PEDIDOS_DE_JUNCAO:
                 if _juntar_arquivos(input_fn, output_fn, entregar, enviar) == "sair":
+                    output_fn("Assistente encerrado.")
+                    return
+                break
+            if _comando(theme_choice) in PEDIDOS_DE_COMPARACAO:
+                if _comparar_arquivos(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
                 break
@@ -1101,6 +1107,33 @@ def _juntar_arquivos(input_fn, output_fn, entregar, enviar) -> str | None:
             output_fn("O navegador vai baixar um .zip com o resultado.")
         except Exception:
             output_fn("Não consegui enviar o arquivo; ele está no caminho acima.")
+    return None
+
+
+PEDIDOS_DE_COMPARACAO = {"comparar", "quero comparar", "o que mudou", "comparar arquivos"}
+
+
+def _comparar_arquivos(input_fn, output_fn, entregar, enviar) -> str | None:
+    output_fn("Vou dizer o que mudou entre duas versões. Primeiro a antiga, depois a nova.")
+    caminhos = []
+    for qual in ("primeiro", "segundo"):
+        escolhido = _pedir_arquivo(qual, input_fn, output_fn, enviar)
+        if escolhido in (None, "sair"):
+            return escolhido
+        caminhos.append(escolhido[0])
+    try:
+        resultado = salvar_comparacao(*caminhos)
+    except (DataValidationError, OSError) as exc:
+        output_fn(str(exc))
+        return None
+    for linha in resultado["tela"]:
+        output_fn(linha)
+    output_fn(f"Detalhes salvos em: {resultado['relatorio']}")
+    if entregar is not None:
+        try:
+            entregar([Path(resultado["relatorio"])])
+        except Exception:
+            output_fn("Não consegui enviar o relatório; ele está no caminho acima.")
     return None
 
 
