@@ -4,7 +4,9 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import shlex
+import unicodedata
 from pathlib import Path
 from typing import Callable
 
@@ -30,10 +32,208 @@ NOMES_SIMPLES = {
 }
 
 
+TABELAS_POR_CIDADE = {"ibge_sidra_population_2022", "ibge_sidra_gdp_2022"}
+
+
 AJUDA_ERRO = (
-    "O que fazer: confira a internet, o estado e o ano, e tente de novo. "
-    "Se o arquivo já existe na pasta, ele não é substituído."
+    "O que fazer: confira a internet e tente de novo. Se for mortes ou nascimentos, "
+    "tente um ano anterior, porque o ano pedido pode não estar publicado."
 )
+
+
+ESTADOS = {
+    "AC": "Acre", "AL": "Alagoas", "AP": "Amapá", "AM": "Amazonas", "BA": "Bahia",
+    "CE": "Ceará", "DF": "Distrito Federal", "ES": "Espírito Santo", "GO": "Goiás",
+    "MA": "Maranhão", "MT": "Mato Grosso", "MS": "Mato Grosso do Sul",
+    "MG": "Minas Gerais", "PA": "Pará", "PB": "Paraíba", "PR": "Paraná",
+    "PE": "Pernambuco", "PI": "Piauí", "RJ": "Rio de Janeiro",
+    "RN": "Rio Grande do Norte", "RS": "Rio Grande do Sul", "RO": "Rondônia",
+    "RR": "Roraima", "SC": "Santa Catarina", "SP": "São Paulo", "SE": "Sergipe",
+    "TO": "Tocantins",
+}
+
+# coluna de valor -> como mostrar o número de uma cidade
+UNIDADES_CIDADE = {"populacao": "moradores", "pib": "mil reais (PIB)"}
+
+
+def _sem_acento(texto: str) -> str:
+    decomposto = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in decomposto if not unicodedata.combining(c)).casefold().strip()
+
+
+def _sigla_do_estado(resposta: str) -> str:
+    """Aceita a sigla ou o nome do estado, com ou sem acento."""
+    procurado = _sem_acento(resposta)
+    procurado = re.sub(r"^(estado|de|do|da)\s+", "", procurado)
+    for sigla, nome in sorted(ESTADOS.items(), key=lambda par: -len(par[1])):
+        if re.match(rf"{_sem_acento(nome)}(\b|$)", procurado):
+            return sigla
+    return resposta
+
+
+SINONIMOS = {
+    "datasus_sim_uf_ano": "morte mortes morreu morreram obito obitos mortalidade falecimento",
+    "datasus_sinasc_uf_ano": "nascimento nascimentos nascidos nasceu nasceram bebe bebes natalidade parto partos",
+    "ibge_sidra_population_2022": "populacao habitantes moradores pessoas gente censo cidade cidades municipio",
+    "ibge_sidra_gdp_2022": "pib riqueza",
+    "bcb_sgs_4390_2020_2024": "juros juro selic",
+    "ipea_precos12_ipca12": "precos preco ipca",
+    "ipea_precos12_ipcag12": "inflacao ipca",
+}
+
+PALAVRAS_SAIR = {"sair", "fim", "parar", "encerrar", "tchau"}
+PALAVRAS_VOLTAR = {"voltar", "volta", "menu"}
+PALAVRAS_AJUDA = {"?", "ajuda", "help", "nao sei", "como", "o que"}
+PALAVRAS_SIM = {"s", "sim", "ok", "pode", "quero", "claro", "isso"}
+PALAVRAS_NAO = {"n", "nao", "cancelar"}
+
+
+def _comando(resposta: str) -> str:
+    """Devolve 'sair', 'voltar', 'ajuda' ou a própria resposta simplificada."""
+    texto = _sem_acento(resposta).rstrip(".! ")
+    if texto in PALAVRAS_SAIR:
+        return "sair"
+    if texto in PALAVRAS_VOLTAR:
+        return "voltar"
+    if texto in PALAVRAS_AJUDA:
+        return "ajuda"
+    return texto
+
+
+NUMEROS = {
+    "um": "1", "uma": "1", "primeiro": "1", "primeira": "1", "dois": "2", "duas": "2",
+    "segundo": "2", "segunda": "2", "tres": "3", "terceiro": "3", "terceira": "3",
+    "quatro": "4", "cinco": "5",
+}
+
+
+def _numero(resposta: str) -> str:
+    """Transforma 'um', '1.', '1)' ou 'opção 1' em '1'; o resto volta igual."""
+    texto = re.sub(r"^(opcao|numero|o|a|n\.?)\s+", "", _comando(resposta))
+    texto = texto.rstrip(".)º° ")
+    texto = NUMEROS.get(texto, texto)
+    return texto if texto.isdigit() else resposta
+
+
+def _procurar(records, consulta: str):
+    """Busca no catálogo; se não achar, tenta palavras do dia a dia."""
+    achados = search_catalog(records, consulta)
+    if achados:
+        return achados
+    palavras = set(_sem_acento(consulta).split())
+    return [r for r in records if palavras & set(SINONIMOS.get(r.dataset_id, "").split())]
+
+
+def _baixar(arguments, http_get):
+    """Executa o download. Devolve (comprovante, ja_existia, erro)."""
+    from .cli import main
+
+    captured_out, captured_err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(captured_err):
+        status = main(arguments, http_get=http_get, input_fn=lambda _prompt: "s")
+    saida, erro = captured_out.getvalue(), captured_err.getvalue().strip()
+    if status != 0:
+        mensagem = erro or saida.strip() or "Não foi possível concluir o download."
+        repetido = re.search(r"Já existe arquivo de saída para (\S+): (.+)", mensagem)
+        if repetido:
+            seguro = re.sub(r"[^A-Za-z0-9_.-]", "_", repetido.group(1))
+            caminho = Path(repetido.group(2).strip()) / f"{seguro}.csv"
+            if caminho.exists():
+                return {"csv": str(caminho)}, True, None
+        return None, False, mensagem
+    inicio = saida.find("{")
+    if inicio < 0:
+        return None, False, erro or "A CLI não retornou o comprovante do download."
+    return json.loads(saida[inicio:]), False, None
+
+
+def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output_fn, http_get):
+    """Conta, no arquivo do estado, os registros de quem morava numa cidade."""
+    import pandas as pd
+
+    o_que = "mortes" if sistema == "sim" else "nascimentos"
+    cidades = None
+    while True:
+        resposta = input_fn(
+            f"Quer saber quantos {o_que} houve em uma cidade? Escreva o nome dela e "
+            "aperte Enter. Para pular, só aperte Enter: "
+        )
+        procurado = _comando(resposta)
+        if procurado == "sair":
+            return "sair"
+        if procurado in {"", "voltar"} | PALAVRAS_NAO:
+            return None
+        if cidades is None:
+            tabela = pd.read_csv(caminho_csv, dtype=str, usecols=lambda c: c == "CODMUNRES")
+            if "CODMUNRES" not in tabela.columns:
+                output_fn("Este arquivo não traz a cidade de moradia; não consigo contar.")
+                return None
+            codigos = tabela["CODMUNRES"].fillna("").str.slice(0, 6)
+            recibo, _, erro = _baixar(
+                ["baixar", "ibge", "--tabela", "4709", "--variavel", "93", "--periodo", "2022",
+                 "--coluna", "populacao", "--pasta", str(pasta)],
+                http_get,
+            )
+            if erro:
+                output_fn("Não consegui buscar os nomes das cidades no IBGE agora. "
+                          "O seu arquivo está salvo.")
+                return None
+            nomes = pd.read_csv(recibo["csv"], dtype={"municipality_code": str})
+            do_estado = nomes["municipality_name"].str.contains(
+                rf"(?:- {estado}|\({estado}\))$", regex=True)
+            cidades = nomes[do_estado]
+        limpos = cidades["municipality_name"].map(_sem_acento).str.replace(
+            r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True)
+        achadas = cidades[limpos == procurado]
+        if achadas.empty:
+            achadas = cidades[limpos.str.contains(procurado, regex=False)]
+        if achadas.empty:
+            output_fn(f"Não achei essa cidade em {ESTADOS[estado]}. Confira o nome.")
+            continue
+        if len(achadas) > 10:
+            output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
+            continue
+        for _, linha in achadas.iterrows():
+            total = int((codigos == str(linha["municipality_code"])[:6]).sum())
+            numero = f"{total:,}".replace(",", ".")
+            output_fn(f"{linha['municipality_name']}: {numero} {o_que} de moradores em {ano}")
+
+
+def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
+    """Mostra o valor de uma cidade pelo nome; não exige código."""
+    import pandas as pd
+
+    tabela = pd.read_csv(caminho_csv, dtype={"municipality_code": str})
+    if "municipality_name" not in tabela.columns:
+        return
+    coluna = next((c for c in UNIDADES_CIDADE if c in tabela.columns), None)
+    if coluna is None:
+        return
+    nomes = tabela["municipality_name"].astype(str)
+    completos = nomes.map(_sem_acento)
+    # os nomes vêm como "Campinas - SP" ou "Campinas (SP)"
+    cidades = completos.str.replace(r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True)
+    while True:
+        resposta = input_fn(
+            "Quer ver uma cidade agora? Escreva o nome dela (exemplo: Campinas) "
+            "e aperte Enter. Para pular, só aperte Enter: "
+        )
+        procurado = _comando(resposta)
+        if procurado == "sair":
+            return "sair"
+        if procurado in {"", "voltar"} | PALAVRAS_NAO:
+            return None
+        achadas = tabela[(cidades == procurado) | (completos == procurado)]
+        if achadas.empty:
+            achadas = tabela[completos.str.contains(procurado, regex=False)]
+        if achadas.empty:
+            output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
+            continue
+        for _, linha in achadas.head(15).iterrows():
+            numero = f"{linha[coluna]:,.0f}".replace(",", ".")
+            output_fn(f"{linha['municipality_name']}: {numero} {UNIDADES_CIDADE[coluna]}")
+        if len(achadas) > 15:
+            output_fn("Há mais cidades com esse pedaço de nome. Escreva o nome inteiro.")
 
 
 def _listar_opcoes(records, output_fn: Callable[[str], None], tema: str) -> None:
@@ -50,10 +250,13 @@ def _exibir_resultados(records, output_fn: Callable[[str], None], titulo: str) -
 
 def _confirmar(input_fn, output_fn, prompt: str) -> str:
     while True:
-        answer = input_fn(prompt).strip().casefold()
-        if answer in {"s", "sim"}:
+        answer = _comando(input_fn(prompt))
+        primeira = re.split(r"[\s,.;!]+", answer)[0]
+        if primeira in PALAVRAS_SIM | PALAVRAS_NAO:
+            answer = primeira
+        if answer in PALAVRAS_SIM:
             return "sim"
-        if answer in {"n", "não", "nao"}:
+        if answer in PALAVRAS_NAO:
             output_fn("Download cancelado.")
             return "nao"
         if answer == "voltar":
@@ -61,29 +264,38 @@ def _confirmar(input_fn, output_fn, prompt: str) -> str:
         if answer == "sair":
             output_fn("Assistente encerrado.")
             return "sair"
-        output_fn("Resposta inválida. Digite s/sim, n/não/nao, voltar ou sair.")
+        output_fn(
+            "Resposta inválida. Aqui é só confirmar: escreva a letra s para baixar "
+            "ou n para não baixar."
+        )
 
 
 def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
     while True:
-        uf = input_fn("Digite a sigla do estado, por exemplo SP, RJ ou AC (ou 'voltar'/'sair'): ").strip()
-        if uf.casefold() == "sair":
-            return "sair"
-        if uf.casefold() == "voltar":
-            return "voltar"
+        uf = input_fn(
+            "De qual estado? Escreva as 2 letras ou o nome, por exemplo SP ou São Paulo "
+            "(ou 'voltar'/'sair'): "
+        ).strip()
+        if _comando(uf) in {"sair", "voltar"}:
+            return _comando(uf)
         try:
-            state, _ = validate_request(dataset, uf, 2000)
+            state, _ = validate_request(dataset, _sigla_do_estado(uf), 2000)
         except Exception as exc:
             output_fn(str(exc))
+            output_fn("Estes dados são por estado. A cidade eu pergunto depois de baixar. "
+                      "Escreva um destes:")
+            output_fn(", ".join(f"{sigla} {nome}" for sigla, nome in ESTADOS.items()))
             continue
         break
 
     while True:
-        raw_year = input_fn("Digite o ano, por exemplo 2022 (ou 'voltar'/'sair'): ").strip()
-        if raw_year.casefold() == "sair":
-            return "sair"
-        if raw_year.casefold() == "voltar":
-            return "voltar"
+        raw_year = input_fn(
+            "De qual ano? Escreva com 4 números, por exemplo 2021. Os anos mais "
+            "recentes podem ainda não estar publicados (ou 'voltar'/'sair'): "
+        ).strip()
+        if _comando(raw_year) in {"sair", "voltar"}:
+            return _comando(raw_year)
+        raw_year = re.sub(r"(?i)^ano\s+|[.\s]", "", raw_year)
         try:
             if not raw_year.isdigit():
                 raise ValueError("Informe o ano usando somente números.")
@@ -115,12 +327,21 @@ def assistente(
         selected_record = None
         while selected_record is None:
             theme_choice = input_fn(
-                "Escolha um tema pelo número ou digite um termo para buscar "
-                "no catálogo inteiro (ou 'sair'): "
+                "Sobre qual assunto? Escreva 1, 2 ou 3 e aperte Enter. Para procurar, "
+                "escreva uma palavra, como inflação (ou 'sair'): "
             ).strip()
-            if theme_choice.casefold() == "sair":
+            if _comando(theme_choice) == "sair":
                 output_fn("Assistente encerrado.")
                 return
+            if _comando(theme_choice) in {"ajuda", "voltar"}:
+                output_fn("Escreva 1 para Saúde (mortes e nascimentos), 2 para População "
+                          "(moradores) ou 3 para Economia (PIB, juros, preços).")
+                continue
+            for number, theme in enumerate(available_themes, start=1):
+                if _sem_acento(theme) == _comando(theme_choice):
+                    theme_choice = str(number)
+
+            theme_choice = _numero(theme_choice)
 
             if theme_choice.isdigit():
                 if not 1 <= int(theme_choice) <= len(available_themes):
@@ -131,26 +352,28 @@ def assistente(
                 while True:
                     _listar_opcoes(themes[theme], output_fn, theme)
                     query = input_fn(
-                        "Digite o número da opção, ou uma palavra para procurar "
-                        "(ou 'voltar'/'sair'): "
+                        "Qual você quer? Escreva o número que está antes dela e aperte "
+                        "Enter (ou 'voltar'/'sair'): "
                     ).strip()
-                    if query.casefold() == "sair":
+                    if _comando(query) == "sair":
                         output_fn("Assistente encerrado.")
                         return
-                    if query.casefold() == "voltar":
+                    if _comando(query) == "voltar":
                         break
-                    if not query:
+                    if not query or _comando(query) == "ajuda":
                         output_fn("Digite o número de uma das opções ou uma palavra.")
                         continue
+                    query = _numero(query)
                     if query.isdigit():
                         if not 1 <= int(query) <= len(themes[theme]):
                             output_fn("Não existe essa opção. Digite um dos números da lista.")
                             continue
                         selected_record = themes[theme][int(query) - 1]
                         break
-                    results = search_catalog(themes[theme], query)
+                    results = _procurar(themes[theme], query) or _procurar(catalog, query)
                     if not results:
-                        output_fn("Nenhum resultado encontrado neste tema. Tente outras palavras.")
+                        output_fn("Nenhum resultado encontrado. Escreva o número de uma das "
+                                  "opções da lista, ou 'voltar' para trocar de assunto.")
                         continue
                     _exibir_resultados(results, output_fn, f"em {theme}")
                     selected_record = _selecionar_resultado(results, input_fn, output_fn)
@@ -164,14 +387,15 @@ def assistente(
                 if not theme_choice:
                     output_fn("Digite um número de tema ou uma palavra para pesquisar.")
                     continue
-                if len(theme_choice) < 2 or theme_choice.casefold() in {"sim", "não", "nao"}:
+                if len(theme_choice) < 2 or _comando(theme_choice) in PALAVRAS_SIM | PALAVRAS_NAO:
                     output_fn("Aqui é para escolher o tema. Digite 1, 2 ou 3 (ou 'sair').")
                     continue
-                results = search_catalog(catalog, theme_choice)
+                results = _procurar(catalog, theme_choice)
                 if not results:
                     output_fn(
                         f"Nenhum resultado encontrado para '{theme_choice}' no catálogo inteiro. "
-                        "Tente outra palavra."
+                        "Se é o nome de uma cidade, escolha antes o assunto: 1 para mortes "
+                        "e nascimentos, 2 para moradores, 3 para PIB. A cidade eu pergunto depois."
                     )
                     continue
                 _exibir_resultados(results, output_fn, "no catálogo inteiro")
@@ -189,6 +413,12 @@ def assistente(
                 f"Consulte o site oficial: {record.official_url}"
             )
             continue
+
+        if record.dataset_id in TABELAS_POR_CIDADE:
+            output_fn(
+                "\nVem o Brasil inteiro, com o nome de cada cidade. Você não precisa "
+                "de código. Depois de baixar, eu pergunto qual cidade você quer ver."
+            )
 
         arguments = shlex.split(record.download_command)
         if arguments and arguments[0] == "indicia":
@@ -222,7 +452,8 @@ def assistente(
 
         confirmation = _confirmar(
             input_fn, output_fn,
-            "Posso baixar? Digite s para sim ou n para não (ou 'voltar'/'sair'): ",
+            "Posso baixar? Escreva a letra s (sim) ou n (não) e aperte Enter "
+            "(ou 'voltar'/'sair'): ",
         )
         if confirmation == "sair":
             return
@@ -234,26 +465,31 @@ def assistente(
 
         output_fn("Baixando... pode demorar alguns minutos. Não feche esta janela.")
         try:
-            from .cli import main
-
-            captured_out, captured_err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(captured_err):
-                status = main(arguments, http_get=http_get, input_fn=lambda _prompt: "s")
-            if status != 0:
-                message = captured_err.getvalue().strip() or captured_out.getvalue().strip()
-                output_fn(message or "Não foi possível concluir o download.")
+            receipt, ja_existia, erro = _baixar(arguments, http_get)
+            if erro:
+                output_fn(erro)
                 output_fn(AJUDA_ERRO)
                 continue
-
-            captured_text = captured_out.getvalue()
-            json_start = captured_text.find("{")
-            if json_start < 0:
-                raise ValueError(captured_err.getvalue().strip() or "A CLI não retornou o comprovante do download.")
-            receipt = json.loads(captured_text[json_start:])
-            output_fn(f"Arquivo salvo em: {receipt['csv']}")
-            output_fn(f"Linhas: {receipt['rows']}")
-            output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
-            output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
+            if ja_existia:
+                output_fn(f"Você já tinha baixado este arquivo: {receipt['csv']}")
+            else:
+                output_fn(f"Arquivo salvo em: {receipt['csv']}")
+                output_fn(f"Linhas: {receipt['rows']}")
+                output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
+                output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
+            if arguments[:2] == ["baixar", "datasus"]:
+                depois = _contar_na_cidade(
+                    receipt["csv"], dataset, state, year, destination,
+                    input_fn, output_fn, http_get,
+                )
+            elif record.dataset_id in TABELAS_POR_CIDADE:
+                depois = _consultar_cidades(receipt["csv"], input_fn, output_fn)
+            else:
+                depois = None
+            if depois == "sair":
+                output_fn("Assistente encerrado.")
+                return
+            output_fn("\nPronto. Quer mais alguma coisa? Escolha de novo ou escreva sair.")
         except Exception as exc:
             output_fn(str(exc) or exc.__class__.__name__)
             output_fn(AJUDA_ERRO)
@@ -262,11 +498,12 @@ def assistente(
 def _selecionar_resultado(results, input_fn, output_fn):
     while True:
         choice = input_fn("Escolha o número do item (ou 'voltar'/'sair'): ").strip()
-        if choice.casefold() == "sair":
+        if _comando(choice) == "sair":
             output_fn("Assistente encerrado.")
             return "sair"
-        if choice.casefold() == "voltar":
+        if _comando(choice) == "voltar":
             return None
+        choice = _numero(choice)
         if choice.isdigit() and 1 <= int(choice) <= len(results):
             return results[int(choice) - 1]
-        output_fn("Opção inválida. Informe um dos números da lista.")
+        output_fn("Opção inválida. Escreva o número que está antes do item, ou 'voltar'.")
