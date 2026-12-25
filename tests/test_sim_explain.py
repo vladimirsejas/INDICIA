@@ -142,6 +142,6 @@ def test_missing_sidecar_is_reported_without_inventing_origin(tmp_path):
     csv_path.write_text("DTOBITO,CAUSABAS\n01012022,I219\n", encoding="utf-8")
     result = explain_sim_csv(csv_path)
     report = open(result["report"], encoding="utf-8").read()
-    assert "Resumo da planilha: 1 linhas e 2 colunas." in report, report
+    assert "Resumo da planilha: 1 linha e 2 colunas." in report, report
     assert "Não encontrei o arquivo de origem .origem.json" in report
     assert "CODMUNRES" not in report
