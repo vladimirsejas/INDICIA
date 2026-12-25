@@ -13,7 +13,7 @@ def test_ipcag12_is_live_tested_with_563_rows_in_catalog():
 
 
 def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
-    responses = iter(["2", "PRECOS12_IPCAG12", "1", "s", "sair"])
+    responses = iter(["3", "PRECOS12_IPCAG12", "1", "s", "sair"])
     messages = []
     calls = []
 
@@ -48,7 +48,7 @@ def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
 
 
 def test_assistente_repeats_invalid_choice_and_respects_negative_confirmation(tmp_path):
-    responses = iter(["9", "2", "IPCA", "x", "1", "n", "sair"])
+    responses = iter(["9", "3", "IPCA", "x", "1", "n", "sair"])
     messages = []
     calls = []
 
