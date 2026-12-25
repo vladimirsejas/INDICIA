@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sys
 from typing import Callable
+from .conferencia import IGUAL, conferir
 from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
 from .catalog import default_catalog, group_catalog_by_theme, search_catalog
 from .connectors.datasus import validate_request
@@ -47,6 +48,8 @@ def _parser() -> argparse.ArgumentParser:
     legacy.add_argument("--output", required=True, type=Path); legacy.add_argument("--sha256")
     legacy.add_argument("--max-bytes", type=int, default=2_000_000_000)
     legacy.add_argument("--timeout", type=int, default=60); legacy.add_argument("--overwrite", action="store_true")
+    check = commands.add_parser("conferir", help="Ver se uma tabela baixada continua igual ao original.")
+    check.add_argument("arquivo", type=Path)
     commands.add_parser("assistente", help="Abrir o assistente interativo de busca e download.")
     catalog = commands.add_parser("catalog", aliases=["catalogo"], help="Listar fontes catalogadas.")
     catalog.add_argument("action", choices=["list"], nargs="?", default="list")
@@ -236,6 +239,11 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
                     print(f"  {record.institution} | {record.dataset_id} | {record.name}")
                     print(f"    {record.source_url}")
         return 0
+    if args.command == "conferir":
+        resultados = conferir(args.arquivo)
+        for resultado in resultados:
+            print(resultado.mensagem)
+        return 0 if all(r.situacao == IGUAL for r in resultados) else 1
     if args.command in {"inspect", "inspecionar"}:
         print(json.dumps(_inspect(args.path, args.key, args.separador, args.decimal),
                          ensure_ascii=False, indent=2, default=str)); return 0
