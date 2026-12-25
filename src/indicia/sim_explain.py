@@ -128,7 +128,7 @@ def explain_sim_csv(csv_file: str | Path) -> dict:
         report_lines.append("Colunas sem explicação: nenhuma.")
     report_lines.extend([
         "",
-        f"Resumo da planilha: {len(frame)} linhas e {len(frame.columns)} colunas.",
+        f"Resumo da planilha: {len(frame)} {row_label} e {len(frame.columns)} {column_label}.",
         f"Hash SHA-256 do CSV: {before_hash}.",
         "",
         "ORIGEM DOS DADOS",
