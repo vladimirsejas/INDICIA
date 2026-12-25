@@ -126,12 +126,12 @@ Esses pontos descrevem limites atuais. Não são, por si sós, defeitos bloquead
 
 A CI configurada em .github/workflows/ci.yml executa Ruff (regras F) e pytest em Ubuntu e Windows, com Python 3.10, 3.11, 3.12 e 3.13. Também possui um job separado para instalar/importar o PySUS opcional e executar os testes DATASUS, além de um job de smoke tests que consulta fontes institucionais reais.
 
-Na execução candidata observada (run 409, commit de branch df5a05b), os dez jobs terminaram com sucesso:
-- oito combinações de Windows/Ubuntu e Python 3.10–3.13; cada job aprovou 428 testes e a verificação Ruff terminou com “All checks passed”;
+Na execução atual da candidata (CI run 420, commit 031f46aa9b3ca8ebe9cf51c130faba6628893afb), os dez jobs terminaram com sucesso:
+- oito combinações de Windows/Ubuntu e Python 3.10–3.13; cada job aprovou 435 testes e a verificação Ruff terminou com “All checks passed”;
 - instalação do extra [test,datasus], PySUS 2.12.4 instalado e importável, com 23 testes DATASUS aprovados e um aviso;
 - quatro consultas reais concluídas: SIDRA 4709/93/2022 (5.570 linhas), SGS 4390/2020–2024 (60), Ipeadata PRECOS12_IPCA12 (564) e PRECOS12_IPCAG12 (563). O job confirmou quatro CSVs e quatro sidecars .origem.json.
 
-A suíte usa fixtures e respostas locais controladas para manter a maior parte dos testes determinística. Os smoke tests reais são separados e cobrem somente as consultas listadas; não validam todas as séries, períodos ou parâmetros. O README também registra execuções manuais do assistente para SIM AC/2013 e SINASC AC/2021, que não equivalem a uma validação geral de todas as combinações DATASUS. Uma tentativa posterior de smoke test (run 411) recebeu HTTP 403 do IBGE após as execuções bem-sucedidas 409 e 410; por depender de disponibilidade e políticas externas, o smoke test é informativo e não transforma uma negativa intermitente da fonte em defeito do código.
+A suíte usa fixtures e respostas locais controladas para manter a maior parte dos testes determinística. Os smoke tests reais são separados e cobrem somente as consultas listadas; não validam todas as séries, períodos ou parâmetros. O README também registra execuções manuais do assistente para SIM AC/2013 e SINASC AC/2021, que não equivalem a uma validação geral de todas as combinações DATASUS. Uma execução intermediária anterior recebeu HTTP 403 do IBGE; a execução atual (run 420) concluiu os quatro pedidos. Por depender de disponibilidade e políticas externas, o smoke test é informativo e não transforma uma negativa intermitente da fonte em defeito do código.
 
 ## 6. Segurança, privacidade e limites científicos
 
