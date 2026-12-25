@@ -8,13 +8,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
-from urllib.request import Request, urlopen
-
+import time
+from urllib.request import urlopen
 import pandas as pd
+
+from .acquisition import USER_AGENT, fetch_url_bytes
 
 from .data import DataValidationError
 from .provenance import canonical_json
@@ -44,6 +48,25 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _atomic_write(path: Path, data: bytes) -> None:
+    """Publica bytes no cache sem expor arquivos parcialmente gravados."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", prefix=f".{path.name}.", suffix=".part", dir=path.parent, delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(data)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.replace(temporary_path, path)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
 class DataStore:
     """Pasta de cache: ``raw/<fonte>/<chave>.<ext>`` mais ``manifest.json``."""
 
@@ -59,8 +82,8 @@ class DataStore:
 
     def _write_manifest(self, manifest: dict[str, Any]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
-        self._manifest_path.write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        payload = (json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+        _atomic_write(self._manifest_path, payload)
 
     @staticmethod
     def cache_key(source_id: str, params: dict[str, Any]) -> str:
@@ -83,8 +106,7 @@ class DataStore:
         data = fetcher()
         if not isinstance(data, (bytes, bytearray)) or not data:
             raise DataValidationError(f"Fetcher for {source_id} returned no bytes.")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(bytes(data))
+        _atomic_write(path, bytes(data))
         entry = {"source_id": source_id, "url": url, "params": params, "sha256": _sha256(bytes(data)),
                  "size_bytes": len(data),
                  "acquired_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -167,9 +189,14 @@ def parse_sidra_payload(payload: Any, query: SidraQuery, *, value_column: str) -
 
 
 def _http_get(url: str, timeout: int) -> bytes:
-    request = Request(url, headers={"User-Agent": "INDICIA/0.3 (research reproducibility)"})
-    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - URL fixa e documentada
-        return response.read()
+    """Obtém bytes usando a política compartilhada de repetição do downloader."""
+    return fetch_url_bytes(
+        url,
+        timeout,
+        user_agent=USER_AGENT,
+        opener=urlopen,
+        sleeper=time.sleep,
+    )
 
 
 def fetch_sidra(query: SidraQuery, store: DataStore, *, value_column: str, unit: str = "",

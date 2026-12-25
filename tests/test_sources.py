@@ -73,3 +73,16 @@ def test_local_source_records_hash_without_copying(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["x.csv"]
     with pytest.raises(DataValidationError):
         read_local_source(tmp_path / "nao_existe.csv", source_id="y", description="")
+
+
+def test_datastore_publishes_cache_and_manifest_without_partial_files(tmp_path):
+    store = DataStore(tmp_path / "cache")
+    result = store.get(
+        "source",
+        url="https://example.org/data.json",
+        params={"year": 2022},
+        fetcher=lambda: b'{"ok": true}',
+    )
+    assert result.path.read_bytes() == b'{"ok": true}'
+    assert (tmp_path / "cache" / "manifest.json").is_file()
+    assert not list((tmp_path / "cache").rglob("*.part"))
