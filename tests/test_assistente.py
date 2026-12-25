@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 from indicia.acquisition import AcquisitionError
 from indicia.assistente import assistente
-from indicia.catalog import default_catalog
+from indicia.catalog import default_catalog, group_catalog_by_theme
 
 
 def test_ipcag12_is_live_tested_with_563_rows_in_catalog():
@@ -13,7 +13,7 @@ def test_ipcag12_is_live_tested_with_563_rows_in_catalog():
 
 
 def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
-    responses = iter(["PRECOS12_IPCAG12", "1", "s", "sair"])
+    responses = iter(["2", "PRECOS12_IPCAG12", "1", "s", "sair"])
     messages = []
     calls = []
 
@@ -48,7 +48,7 @@ def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
 
 
 def test_assistente_repeats_invalid_choice_and_respects_negative_confirmation(tmp_path):
-    responses = iter(["IPCA", "x", "2", "n", "sair"])
+    responses = iter(["x", "2", "IPCA", "x", "1", "n", "sair"])
     messages = []
     calls = []
 
@@ -66,7 +66,7 @@ def test_assistente_repeats_invalid_choice_and_respects_negative_confirmation(tm
 
 
 def test_assistente_shows_network_error_without_traceback(tmp_path):
-    responses = iter(["PRECOS12_IPCAG12", "1", "s", "sair"])
+    responses = iter(["2", "PRECOS12_IPCAG12", "1", "s", "sair"])
     messages = []
 
     def failing_get(url, timeout):
@@ -82,3 +82,27 @@ def test_assistente_shows_network_error_without_traceback(tmp_path):
     assert "Falha de rede simulada." in messages
     assert all("Traceback" not in message for message in messages)
     assert not list(tmp_path.glob("*.csv"))
+
+
+
+def test_catalog_groups_only_populated_themes_and_excludes_datasus():
+    records = default_catalog()
+    grouped = group_catalog_by_theme(records)
+
+    assert list(grouped) == ["População", "Economia"]
+    assert all(record.theme for record in records)
+    assert all(record.theme == "População" for record in grouped["População"])
+    assert all(record.theme == "Economia" for record in grouped["Economia"])
+    assert not any("DATASUS" in record.institution or "datasus" in record.dataset_id for record in records)
+    assert "Saúde" not in grouped
+
+
+def test_assistente_displays_only_themes_with_catalog_items():
+    responses = iter(["sair"])
+    messages = []
+
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=messages.append)
+
+    assert "1. População" in messages
+    assert "2. Economia" in messages
+    assert not any("Saúde" in message for message in messages)
