@@ -323,3 +323,53 @@ def test_assistente_accepts_state_name_and_every_question_gives_example():
 
     assert any("De qual ano?" in pergunta for pergunta in perguntas)
     assert any("por exemplo SP ou São Paulo" in pergunta for pergunta in perguntas)
+
+
+def test_assistente_understands_everyday_words_without_network():
+    for respostas, esperado in (
+        (["mortes", "voltar", "sair"], "datasus"),
+        (["saúde", "bebes", "voltar", "sair"], "SINASC"),
+        (["quantas pessoas", "voltar", "sair"], "população"),
+        (["?", "sair"], "Escreva 1 para Saúde"),
+    ):
+        fila = iter(respostas)
+        saida = []
+        assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append)
+        assert esperado.casefold() in "\n".join(saida).casefold(), respostas
+
+
+def test_assistente_counts_deaths_in_a_city_and_reuses_existing_file(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    import pandas as pd
+    import indicia.cli as cli_module
+    from indicia.connectors.datasus import PySUSSimConnector
+
+    frame = pd.DataFrame({"CODMUNRES": ["350950", "350950", "354390"]})
+
+    class FileBag:
+        paths = ["C:/pysus-cache/DOSP2021.parquet"]
+
+    def sim(state, year, *, as_dataframe=False, download=True):
+        return frame.copy() if as_dataframe else FileBag()
+
+    monkeypatch.setattr(
+        cli_module, "PySUSSimConnector",
+        lambda store: PySUSSimConnector(store, pysus_module=SimpleNamespace(
+            ftp=SimpleNamespace(sim=sim))),
+    )
+    monkeypatch.setattr("indicia.connectors.datasus.metadata.version", lambda name: "2.12.4")
+    payload = json.dumps([
+        {"NC": "Nível", "V": "Valor", "D1C": "Município (Código)", "D1N": "Município",
+         "D2C": "Variável (Código)"},
+        {"NC": "6", "V": "1139047", "D1C": "3509502", "D1N": "Campinas - SP", "D2C": "93"},
+    ]).encode("utf-8")
+    fila = iter(["1", "1", "SP", "2021", "s", "campinas", "",
+                 "1", "1", "SP", "2021", "s", "", "sair"])
+    saida = []
+    assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append,
+               pasta=tmp_path, http_get=lambda url, timeout: payload)
+
+    assert "Campinas - SP: 2 mortes de moradores em 2021" in saida
+    assert any("já tinha baixado" in message for message in saida)
+    assert saida[-1] == "Assistente encerrado."
