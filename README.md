@@ -13,6 +13,8 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 
 Clique no botão e aperte o ▶ de cada passo. É preciso ter uma conta Google.
 
+No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. O uso real e repetido desse fluxo no Colab ainda está em teste; não o considere validado.
+
 ## Conectores com fluxo de aquisição
 
 - **IBGE SIDRA:** consulta de tabela, variável, período e recorte territorial.
@@ -53,7 +55,7 @@ O PySUS é distribuído sob a licença GNU GPL versão 3 (GPL-3.0). Ele não é 
 
 ## Baixar dados pela linha de comando
 
-O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravados na pasta indicada: um CSV e um arquivo JSON `.origem.json` com instituição, URL, parâmetros, data, hash SHA-256 da resposta bruta e hash SHA-256 do CSV. O cache bruto fica em `.indicia-cache/` dentro da mesma pasta. Arquivos existentes não são sobrescritos.
+O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravados na pasta indicada: um CSV e um arquivo JSON `.origem.json` com instituição, URL, parâmetros, data, hash SHA-256 da resposta bruta e hash SHA-256 do CSV. O cache bruto fica em `.indicia-cache/` dentro da mesma pasta. Arquivos existentes não são sobrescritos. Para IBGE SIDRA, Banco Central SGS e Ipeadata, a resposta é conferida antes de ser guardada: página de manutenção, JSON quebrado, resposta vazia ou conteúdo fora do formato esperado não entra no cache. Se uma entrada antiga do cache não passar na validação, a consulta tenta baixar novamente.
 
 **IBGE SIDRA — população municipal, tabela 4709, variável 93, ano 2022:**
 
@@ -98,7 +100,9 @@ No Google Colab ou em um notebook:
     from indicia.assistente import assistente
     assistente()
 
-Para usar outra pasta, a função também aceita `assistente(pasta="./meus_dados")`.
+No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. O uso real desse fluxo no Colab ainda está em teste, portanto não é apresentado como validado.
+
+Para usar outra pasta fora do fluxo automático do Colab, a função também aceita `assistente(pasta="./meus_dados")`.
 
 ### Nota de privacidade sobre os microdados do SIM e do SINASC
 
