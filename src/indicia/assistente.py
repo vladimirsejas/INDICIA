@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import difflib
 import io
 import json
 import re
@@ -62,21 +63,46 @@ def _sem_acento(texto: str) -> str:
 
 
 def _sigla_do_estado(resposta: str) -> str:
-    """Aceita a sigla ou o nome do estado, com ou sem acento."""
+    """Encontra a UF mesmo quando a pessoa responde com uma frase inteira."""
     procurado = _sem_acento(resposta)
-    procurado = re.sub(r"^(estado|de|do|da)\s+", "", procurado)
     for sigla, nome in sorted(ESTADOS.items(), key=lambda par: -len(par[1])):
-        if re.match(rf"{_sem_acento(nome)}(\b|$)", procurado):
+        nome_normalizado = _sem_acento(nome)
+        if re.search(rf"\b{re.escape(nome_normalizado)}\b", procurado):
+            return sigla
+        if re.search(rf"\b{sigla.casefold()}\b", procurado):
             return sigla
     return resposta
 
 
+def _ano_da_resposta(resposta: str) -> str | None:
+    """Extrai um ano de quatro dígitos de respostas como 'ano 2021, por favor'."""
+    encontrado = re.search(r"\b((?:19|20)\d{2})\b", resposta)
+    return encontrado.group(1) if encontrado else None
+
+
+def _consulta_cidade(resposta: str) -> str:
+    """Retira ano, UF e palavras de apoio de uma resposta sobre cidade."""
+    texto = _sem_acento(resposta)
+    texto = re.sub(r"\b(?:19|20)\d{2}\b", " ", texto)
+    for sigla, nome in ESTADOS.items():
+        texto = re.sub(rf"\b{re.escape(_sem_acento(nome))}\b", " ", texto)
+        texto = re.sub(rf"\b{sigla.casefold()}\b", " ", texto)
+    texto = re.sub(
+        r"\b(?:a cidade de|cidade de|municipio de|municipio|cidade|a|em|no|na|de|do|da|"
+        r"por favor|quero|gostaria de|me diga|me mostre|para|pra|no ano de|ano|ver|consultar|saber)\b",
+        " ",
+        texto,
+    )
+    texto = re.sub(r"[^a-z0-9 ]+", " ", texto)
+    return " ".join(texto.split())
+
+
 SINONIMOS = {
-    "datasus_sim_uf_ano": "morte mortes morreu morreram obito obitos mortalidade falecimento",
-    "datasus_sinasc_uf_ano": "nascimento nascimentos nascidos nasceu nasceram bebe bebes natalidade parto partos",
-    "ibge_sidra_population_2022": "populacao habitantes moradores pessoas gente censo cidade cidades municipio",
+    "datasus_sim_uf_ano": "morte mortes morreu morreram obito obitos obtos mortalidade falecimento falecimentos",
+    "datasus_sinasc_uf_ano": "nascimento nascimentos nacimentos nascidos nasceu nasceram bebe bebes natalidade parto partos",
+    "ibge_sidra_population_2022": "populacao populacoa habitantes moradores pessoas gente censo cidade cidades municipio",
     "ibge_sidra_gdp_2022": "pib riqueza",
-    "bcb_sgs_4390_2020_2024": "juros juro selic",
+    "bcb_sgs_4390_2020_2024": "juros juro selic selci",
     "ipea_precos12_ipca12": "precos preco ipca",
     "ipea_precos12_ipcag12": "inflacao ipca",
 }
@@ -86,6 +112,7 @@ PALAVRAS_VOLTAR = {"voltar", "volta", "menu"}
 PALAVRAS_AJUDA = {"?", "ajuda", "help", "nao sei", "como", "o que"}
 PALAVRAS_SIM = {"s", "sim", "ok", "pode", "quero", "claro", "isso"}
 PALAVRAS_NAO = {"n", "nao", "cancelar"}
+PEDIDOS_NAO_ATENDIDOS = {"bairro", "bairros", "cpf", "nomes", "prever", "previsao", "identificar", "reidentificar"}
 
 
 def _comando(resposta: str) -> str:
@@ -121,7 +148,18 @@ def _procurar(records, consulta: str):
     if achados:
         return achados
     palavras = set(_sem_acento(consulta).split())
-    return [r for r in records if palavras & set(SINONIMOS.get(r.dataset_id, "").split())]
+    encontrados = []
+    for record in records:
+        sinonimos = set(SINONIMOS.get(record.dataset_id, "").split())
+        correspondencia_direta = bool(palavras & sinonimos)
+        correspondencia_aproximada = any(
+            len(palavra) >= 5
+            and difflib.get_close_matches(palavra, sinonimos, n=1, cutoff=0.78)
+            for palavra in palavras
+        )
+        if correspondencia_direta or correspondencia_aproximada:
+            encontrados.append(record)
+    return encontrados
 
 
 def _baixar(arguments, http_get):
@@ -163,6 +201,10 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
             return "sair"
         if procurado in {"", "voltar"} | PALAVRAS_NAO:
             return None
+        procurado = _consulta_cidade(procurado)
+        if not procurado:
+            output_fn("Escreva somente o nome da cidade, por exemplo: Rio Claro.")
+            continue
         if cidades is None:
             tabela = pd.read_csv(caminho_csv, dtype=str, usecols=lambda c: c == "CODMUNRES")
             if "CODMUNRES" not in tabela.columns:
@@ -223,6 +265,10 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
             return "sair"
         if procurado in {"", "voltar"} | PALAVRAS_NAO:
             return None
+        procurado = _consulta_cidade(procurado)
+        if not procurado:
+            output_fn("Escreva somente o nome da cidade, por exemplo: Rio Claro.")
+            continue
         achadas = tabela[(cidades == procurado) | (completos == procurado)]
         if achadas.empty:
             achadas = tabela[completos.str.contains(procurado, regex=False)]
@@ -295,10 +341,11 @@ def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
         ).strip()
         if _comando(raw_year) in {"sair", "voltar"}:
             return _comando(raw_year)
-        raw_year = re.sub(r"(?i)^ano\s+|[.\s]", "", raw_year)
+        ano_extraido = _ano_da_resposta(raw_year)
+        raw_year = ano_extraido or re.sub(r"(?i)^ano\s+|[.\s]", "", raw_year)
         try:
             if not raw_year.isdigit():
-                raise ValueError("Informe o ano usando somente números.")
+                raise ValueError("Não encontrei o ano. Escreva só os 4 números, por exemplo 2021.")
             _, year = validate_request(dataset, state, int(raw_year))
         except Exception as exc:
             output_fn(str(exc))
@@ -330,6 +377,14 @@ def assistente(
                 "Sobre qual assunto? Escreva 1, 2 ou 3 e aperte Enter. Para procurar, "
                 "escreva uma palavra, como inflação (ou 'sair'): "
             ).strip()
+            termos = set(_sem_acento(theme_choice).split())
+            if termos & PEDIDOS_NAO_ATENDIDOS:
+                output_fn(
+                    "Ainda não faço consultas por bairro nem previsões, e não forneço "
+                    "nomes, CPF ou dados para identificar pessoas. Posso ajudar com "
+                    "contagens por município. Exemplo: mortes em Rio Claro em 2021."
+                )
+                continue
             if _comando(theme_choice) == "sair":
                 output_fn("Assistente encerrado.")
                 return
@@ -506,4 +561,14 @@ def _selecionar_resultado(results, input_fn, output_fn):
         choice = _numero(choice)
         if choice.isdigit() and 1 <= int(choice) <= len(results):
             return results[int(choice) - 1]
-        output_fn("Opção inválida. Escreva o número que está antes do item, ou 'voltar'.")
+        encontrados = _procurar(results, choice)
+        if len(encontrados) == 1:
+            return encontrados[0]
+        if len(encontrados) > 1:
+            output_fn("Encontrei mais de uma opção. Escolha pelo número mostrado na lista.")
+            continue
+        output_fn(
+            "Não identifiquei a opção. Escreva o número que aparece antes dela ou "
+            "uma palavra do nome, por exemplo mortes, população ou Selic. "
+            "Você também pode escrever voltar."
+        )
