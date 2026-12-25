@@ -4,14 +4,13 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import pandas as pd
 
 from .catalog import default_catalog, write_catalog
 from .data import (
     DataValidationError, Transformation, audit_frame, merge_explicit, normalize_municipality_codes,
     read_dataset, transformations_to_dict, validate_schema,
 )
-from .research import build_research_report, run_ols_scenarios, save_report
+from .research import run_ols_scenarios
 from .study import run_study
 from .sidra import SIDRA_TABLES
 from .sources import DataStore, SidraQuery, fetch_sidra, _http_get
