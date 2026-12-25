@@ -131,8 +131,17 @@ def parece_data(nome: str, valores: pd.Series) -> bool:
                 .mean() >= 0.95)
 
 
+# CPF, CNPJ ou e-mail no lugar do nome da coluna: o arquivo não tem cabeçalho
+_DADO_PESSOAL = re.compile(r"\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}|[^@\s]+@[^@\s]+\.\w+")
+_AVISO_SEM_CABECALHO = ("Atenção: a primeira linha parece ser um dado, não o nome das colunas. "
+                        "Não mostro esses valores.")
+
+
 def perfil_da_tabela(tabela: pd.DataFrame) -> dict:
     nomes = [str(c) for c in tabela.columns]
+    sem_cabecalho = any(_DADO_PESSOAL.search(n) for n in nomes)
+    if sem_cabecalho:
+        nomes = [f"coluna {i}" for i in range(1, len(nomes) + 1)]
     colunas = []
     for posicao, nome in enumerate(nomes):
         coluna = tabela.iloc[:, posicao]
@@ -151,7 +160,8 @@ def perfil_da_tabela(tabela: pd.DataFrame) -> dict:
         iguais = int(tabela.duplicated(keep=False).sum())
     except TypeError:  # valores compostos (listas, objetos) vindos de JSON
         iguais = int(tabela.astype("string").duplicated(keep=False).sum())
-    return {"linhas": int(len(tabela)), "colunas": colunas, "linhas_iguais": iguais}
+    return {"linhas": int(len(tabela)), "colunas": colunas, "linhas_iguais": iguais,
+            "sem_cabecalho": sem_cabecalho}
 
 
 def perfil_do_arquivo(caminho: str | Path) -> dict:
@@ -178,17 +188,20 @@ def telas(perfil: dict) -> list[str]:
     com_vazios = [c for c in colunas if c["vazios"]]
     linhas = [
         f"Arquivo: {perfil['arquivo']}",
-        f"{_numero(perfil['linhas'])} linhas e {len(colunas)} colunas.",
+        f"{_numero(perfil['linhas'])} {'linha' if perfil['linhas'] == 1 else 'linhas'} e "
+        f"{len(colunas)} {'coluna' if len(colunas) == 1 else 'colunas'}.",
         f"Colunas com vazios: {len(com_vazios)}"
         + (f" ({_lista([c['nome'] for c in com_vazios])})." if com_vazios else "."),
         "Colunas sempre iguais: " + _lista([c["nome"] for c in colunas if c["constante"]]) + ".",
     ]
+    if perfil.get("sem_cabecalho"):
+        linhas.insert(1, _AVISO_SEM_CABECALHO)
     if perfil["linhas_iguais"]:
         linhas.append(f"Linhas repetidas: {_numero(perfil['linhas_iguais'])} "
                       "(não é necessariamente erro).")
     else:
         linhas.append("Linhas repetidas: nenhuma.")
-    for rotulo, titulo in (("município", "Parecem município"), ("ano", "Parecem ano"),
+    for rotulo, titulo in (("município", "Parecem código de município"), ("ano", "Parecem ano"),
                            ("data", "Parecem data")):
         achadas = [c["nome"] for c in colunas if rotulo in c["parece"]]
         linhas.append(f"{titulo}: {_lista(achadas)}.")

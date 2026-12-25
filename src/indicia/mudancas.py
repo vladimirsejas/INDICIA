@@ -69,6 +69,9 @@ def telas_das_mudancas(r: dict) -> list[str]:
     linhas = [f"Comparando {r['antigo']} (antes) com {r['novo']} (depois)."]
     if r["igual"]:
         return linhas + ["Nada mudou no conteúdo. Ordem das linhas e das colunas não conta."]
+    if not r["colunas_comparadas"]:
+        linhas.append("Atenção: não há nenhuma coluna em comum. Parecem ser coisas diferentes, "
+                      "não duas versões do mesmo arquivo.")
     linhas += [
         f"Linhas: {r['linhas_antes']} antes, {r['linhas_depois']} depois.",
         f"Linhas que entraram: {r['linhas_entraram']}. Que saíram: {r['linhas_sairam']}.",
