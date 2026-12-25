@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 
 
 _MAX_ATTEMPTS = 3
-USER_AGENT = "INDICIA/0.3 (research reproducibility)"
+USER_AGENT = "INDICIA/0.2.0 (research reproducibility)"
 
 
 class AcquisitionError(ValueError):
