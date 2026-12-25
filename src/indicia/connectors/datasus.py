@@ -11,7 +11,7 @@ import pandas as pd
 
 from ..data import DataValidationError
 from ..sources import DataStore
-from .base import ConnectorResult
+from .base import Capabilities, ConnectorResult
 
 UF_CODES = frozenset("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split())
 PYSUS_DUCKLAKE_URL = "https://github.com/AlertaDengue/PySUS/blob/main/docs/source/guides/ducklake.rst"
@@ -48,6 +48,7 @@ def validate_request(dataset: str, uf: str, ano: int) -> tuple[str, int]:
 
 class PySUSDatasusConnector:
     """Fetch SIM/SINASC microdata, rejecting any non-exact UF/year file."""
+    capabilities = Capabilities("datasus", ("uf", "ano"), (), "as colunas do PySUS, sem alteração", ("pysus",))
 
     def __init__(self, store: DataStore, dataset: str, *, pysus_module: Any | None = None,
                  module_loader: Callable[[str], Any] = import_module):

@@ -150,9 +150,18 @@ class DataStore:
             raise DataValidationError("Cache source_id must be a non-empty path-safe identifier.")
         if not isinstance(suffix, str) or not re.fullmatch(r"\.[A-Za-z0-9][A-Za-z0-9._-]{0,19}", suffix):
             raise DataValidationError("Cache suffix must be a file extension without path separators.")
+        # Uma trava por consulta: quem chegar depois espera e usa o cache, sem baixar de novo.
+        lock_target = self.root / "raw" / source_id / self.cache_key(source_id, params, url)
+        with _manifest_lock(lock_target):
+            return self._get_locked(source_id, url, params, fetcher, suffix)
+
+    def _get_locked(self, source_id: str, url: str, params: dict[str, Any],
+                    fetcher: Callable[[], bytes], suffix: str) -> CachedFile:
         key = self.cache_key(source_id, params, url)
         path = self.root / "raw" / source_id / f"{key}{suffix}"
-        manifest = self._read_manifest()
+        # No Windows, ler enquanto outro processo troca o manifesto dá PermissionError.
+        with _manifest_lock(self._manifest_path):
+            manifest = self._read_manifest()
         entry = manifest.get(key)
 
         # Reuse pre-URL-key cache entries only when their recorded endpoint matches.

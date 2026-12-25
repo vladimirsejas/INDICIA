@@ -8,7 +8,7 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 | 1 | Entender qualquer arquivo | feita (`feature/rio-1-perfil`) |
 | 2 | Dicionários versionados | feita (`feature/rio-2-dicionarios`) |
 | 3 | Identidade e histórico | feita (`feature/rio-3-historico`) |
-| 4 | Aquisição coerente | falta |
+| 4 | Aquisição coerente | feita (`feature/rio-4-aquisicao`) |
 | 5 | Juntar com segurança | falta |
 | 6 | O que mudou | falta |
 | 7 | Catálogo como porta de entrada | falta |
@@ -40,3 +40,10 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - Falha ao gravar o histórico não desfaz o download nem a conversão.
 - `indicia historico ARQUIVO` mostra o histórico em frases e avisa se o arquivo mudou.
 - O ZIP do Colab passa a levar o histórico; os três testes que listam o ZIP mudaram só nisso.
+
+### Fase 4
+- Conectores e download genérico continuam separados; ambos têm `.standard()`, com os mesmos campos, e é esse bloco que vai para o histórico. O `.origem.json` e a saída de `indicia download` não mudaram.
+- Cada conector declara `capabilities` (parâmetros, colunas, dependência opcional, cache).
+- O cache trava por consulta (threads e processos): a segunda execução espera e usa o que a primeira baixou. Os arquivos `.lock` ficam no cache.
+- A leitura do manifesto também é travada: sem isso, o teste de concorrência falhava às vezes no Windows (defeito já presente na `main`).
+- Não mudou: se duas execuções gravarem na mesma pasta, a segunda continua recusando sobrescrever a tabela.

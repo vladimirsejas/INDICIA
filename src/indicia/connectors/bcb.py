@@ -3,11 +3,12 @@ from typing import Callable
 import pandas as pd
 from ..data import DataValidationError
 from ..sources import DataStore, _http_get
-from .base import ConnectorResult
+from .base import Capabilities, ConnectorResult
 
 class BcbSgsConnector:
     '''Conector SGS via JSON legado; revalidar com OData oficial antes de 15/01/2027.'''
     institution = 'Banco Central do Brasil'
+    capabilities = Capabilities('bcb', ('code', 'start', 'end'), ('name', 'unit'), 'date, value')
     documentation_url = 'https://www3.bcb.gov.br/sgspub/rest/odata-docs'
     endpoint = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados'
     def __init__(self, store: DataStore, http_get: Callable = _http_get): self.store, self.http_get = store, http_get

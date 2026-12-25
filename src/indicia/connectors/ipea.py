@@ -7,9 +7,10 @@ from urllib.parse import quote, urljoin, urlsplit
 import pandas as pd
 from ..data import DataValidationError
 from ..sources import DataStore, _http_get
-from .base import ConnectorResult
+from .base import Capabilities, ConnectorResult
 
 class IpeadataConnector:
+    capabilities = Capabilities("ipea", ("series_code",), ("name",), "date, value e território quando houver")
     institution = "Instituto de Pesquisa Econômica Aplicada (IPEA)"
     documentation_url = "https://www.ipeadata.gov.br/api/"
     api_root = "http://www.ipeadata.gov.br/api/odata4"

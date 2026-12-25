@@ -13,6 +13,7 @@ from typing import Callable
 from .acquisition import AcquisitionError
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
 from .connectors.datasus import PySUSSimConnector, PySUSSinascConnector, validate_request
+from .connectors.base import standard_provenance
 from .history import record
 from .data import DataValidationError, merge_explicit, transformations_to_dict
 from .sources import DataStore
@@ -44,6 +45,13 @@ def _publish_no_replace(source: Path, destination: Path) -> None:
         # FAT/exFAT e alguns volumes virtuais não oferecem hard links.
         # O_EXCL reserva o nome sem corrida e impede substituir um arquivo existente.
         _copy_exclusive(source, destination)
+
+
+def _proveniencia(result) -> dict:
+    return standard_provenance(
+        method="conector" if result.institution else "local",
+        **{**result.provenance, "dataset_id": result.dataset_id, "institution": result.institution,
+           "source_url": result.source_url, "parameters": result.parameters})
 
 
 def save_connector_result(result, folder: str | Path, *,
@@ -121,7 +129,7 @@ def save_connector_result(result, folder: str | Path, *,
         temporary_json.unlink(missing_ok=True)
 
     record(kind, inputs=list(inputs), outputs=[csv_path],
-           parameters={"source_url": result.source_url, **dict(result.parameters)})
+           parameters=_proveniencia(result))
     return {
         "csv": str(csv_path.resolve()),
         "provenance": str(metadata_path.resolve()),

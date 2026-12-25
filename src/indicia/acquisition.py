@@ -57,6 +57,15 @@ class DownloadReceipt:
     def to_dict(self) -> dict:
         return asdict(self)
 
+    def standard(self) -> dict:
+        """Proveniência no mesmo formato dos conectores."""
+        from .connectors.base import standard_provenance
+
+        return standard_provenance(
+            method="download_generico", dataset_id=self.source_id, source_url=self.source_url,
+            parameters={}, acquisition_date_utc=self.acquired_at_utc, file_sha256=self.sha256,
+            file_size_bytes=self.size_bytes, served_from_cache=False)
+
 
 def _retryable_status(status: int) -> bool:
     return status == 429 or 500 <= status <= 599
