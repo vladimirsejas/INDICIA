@@ -139,7 +139,7 @@ def default_catalog() -> list[DatasetRecord]:
         DatasetRecord(
             "ipea_precos12_ipcag12", "Instituto de Pesquisa Econômica Aplicada (IPEA)",
             "IPCA geral — taxa de variação mensal",
-            "IPCA geral: taxa mensal de inflação medida pelo Índice Nacional de Preços ao Consumidor Amplo (IPCA), série PRECOS12_IPCAG12. Testado ao vivo em 24/12/2026; a consulta retornou 563 registros.",
+            "IPCA geral: taxa mensal de inflação medida pelo Índice Nacional de Preços ao Consumidor Amplo (IPCA), série PRECOS12_IPCAG12. Testado ao vivo em 24/12/2026; a consulta retornou 563 linhas de dados.",
             "http://www.ipeadata.gov.br/api/odata4/Metadados('PRECOS12_IPCAG12')/Valores?$format=json",
             "Mensal; desde 1980.01 (consultar atualização)", "Brasil", "série mensal",
             "24/12/2026", "Ipeadata série PRECOS12_IPCAG12", "IPEADATA:PRECOS12_IPCAG12",
