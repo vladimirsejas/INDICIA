@@ -102,10 +102,14 @@ def test_catalog_records_exact_three_live_tested_queries(capsys):
         "ibge_sidra_population_2022",
         "bcb_sgs_4390_2020_2024",
         "ipea_precos12_ipca12",
+        "ipea_precos12_ipcag12",
     }
     assert tested["ibge_sidra_population_2022"]["code"] == "SIDRA tabela 4709 / variável 93 / 2022"
     assert tested["bcb_sgs_4390_2020_2024"]["code"] == "SGS 4390 (2020–2024)"
     assert tested["ipea_precos12_ipca12"]["code"] == "PRECOS12_IPCA12"
+    assert tested["ipea_precos12_ipcag12"]["code"] == "PRECOS12_IPCAG12"
+    assert tested["ipea_precos12_ipcag12"]["acquisition_date"] == "24/12/2026"
+    assert "563 registros" in tested["ipea_precos12_ipcag12"]["description"]
     assert all(record["download_command"] and record["official_url"] for record in tested.values())
 
 
