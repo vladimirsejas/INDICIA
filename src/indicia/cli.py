@@ -9,7 +9,7 @@ import re
 import sys
 from typing import Callable
 from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
-from .catalog import default_catalog, search_catalog
+from .catalog import default_catalog, group_catalog_by_theme, search_catalog
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .sources import DataStore
@@ -188,6 +188,7 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
                 for record in records:
                     status = "testado ao vivo" if record.live_tested else "não testado ao vivo"
                     print(
+                        f"Tema: {record.theme}\n"
                         f"Fonte: {record.institution}\n"
                         f"Código: {record.code or 'não informado'}\n"
                         f"Descrição: {record.description}\n"
@@ -200,8 +201,13 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         if args.json:
             print(json.dumps(serialized, ensure_ascii=False, indent=2))
         else:
-            for record in serialized:
-                print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\\n  {record['source_url']}")
+            for theme, theme_records in group_catalog_by_theme(records).items():
+                print(f"\\n{theme}")
+                for record in theme_records:
+                    print(
+                        f"  {record.institution} | {record.dataset_id} | {record.name}\\n"
+                        f"    {record.source_url}"
+                    )
         return 0
     if args.command in {"inspect", "inspecionar"}:
         print(json.dumps(_inspect(args.path, args.key, args.separador, args.decimal),
