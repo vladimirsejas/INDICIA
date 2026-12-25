@@ -8,8 +8,8 @@ from pathlib import Path
 import re
 import sys
 from typing import Callable
-from .acquisition import DownloadManager, DownloadRequest
-from .catalog import default_catalog
+from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
+from .catalog import default_catalog, search_catalog
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .sources import DataStore
@@ -38,7 +38,9 @@ def _parser() -> argparse.ArgumentParser:
     legacy.add_argument("--max-bytes", type=int, default=2_000_000_000)
     legacy.add_argument("--timeout", type=int, default=60); legacy.add_argument("--overwrite", action="store_true")
     catalog = commands.add_parser("catalog", aliases=["catalogo"], help="Listar fontes catalogadas.")
-    catalog.add_argument("action", choices=["list"], nargs="?", default="list"); catalog.add_argument("--json", action="store_true")
+    catalog.add_argument("action", choices=["list"], nargs="?", default="list")
+    catalog.add_argument("--buscar", metavar="PALAVRA", help="Buscar palavras no nome e na descrição das fontes.")
+    catalog.add_argument("--json", action="store_true")
     inspect = commands.add_parser("inspect", aliases=["inspecionar"], help="Inspecionar CSV, Parquet, JSON, XLSX ou ZIP local.")
     inspect.add_argument("path", type=Path); inspect.add_argument("--key", "--chave", dest="key")
     inspect.add_argument("--separador", choices=[",", ";", "\t", "|"])
@@ -170,11 +172,31 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
             max_bytes=args.max_bytes, timeout=args.timeout, overwrite=args.overwrite))
         print(json.dumps(receipt.to_dict(), ensure_ascii=False, indent=2)); return 0
     if args.command in {"catalog", "catalogo"}:
-        records = [record.__dict__ for record in default_catalog()]
-        if args.json: print(json.dumps(records, ensure_ascii=False, indent=2))
+        records = default_catalog()
+        if args.buscar is not None:
+            records = search_catalog(records, args.buscar)
+            if args.json:
+                print(json.dumps([record.__dict__ for record in records], ensure_ascii=False, indent=2))
+            elif not records:
+                print("Nenhuma fonte encontrada. Tente outra palavra ou consulte os catálogos oficiais.")
+            else:
+                for record in records:
+                    status = "testado ao vivo" if record.live_tested else "não testado ao vivo"
+                    print(
+                        f"Fonte: {record.institution}\n"
+                        f"Código: {record.code or 'não informado'}\n"
+                        f"Descrição: {record.description}\n"
+                        f"Comando para baixar: {record.download_command or 'consulte o portal oficial'}\n"
+                        f"Situação: {status}\n"
+                        f"Link oficial: {record.official_url or record.source_url}\n"
+                    )
+            return 0 if records else 1
+        serialized = [record.__dict__ for record in records]
+        if args.json:
+            print(json.dumps(serialized, ensure_ascii=False, indent=2))
         else:
-            for record in records:
-                print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\n  {record['source_url']}")
+            for record in serialized:
+                print(f"{record['institution']} | {record['dataset_id']} | {record['name']}\\n  {record['source_url']}")
         return 0
     if args.command in {"inspect", "inspecionar"}:
         print(json.dumps(_inspect(args.path, args.key, args.separador, args.decimal),
@@ -190,6 +212,6 @@ def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
     """Run the CLI, reporting expected data-validation failures without tracebacks."""
     try:
         return _main(argv, http_get=http_get, input_fn=input_fn)
-    except DataValidationError as exc:
+    except (DataValidationError, AcquisitionError) as exc:
         print(str(exc), file=sys.stderr)
         return 1

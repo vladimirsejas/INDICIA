@@ -73,6 +73,31 @@ A conversão é explícita entre CSV e Parquet. O arquivo de destino e seu regis
 
 Os conectores compartilham o contrato `Connector` e retornam `ConnectorResult`, com tabela, instituição, endereço, parâmetros e proveniência.
 
+## Busca no catálogo
+
+Pesquise por palavras em português ou sem acentos. A busca ignora maiúsculas/minúsculas e acentuação e mostra fonte, código, descrição, comando de aquisição e situação do teste ao vivo:
+
+    indicia catalogo --buscar inflação
+    indicia catalogo --buscar inflacao
+
+O catálogo identifica separadamente os registros testados ao vivo e os itens apenas cadastrados com referência oficial. Um item marcado como **não testado ao vivo** não deve ser tratado como consulta validada; confira o link oficial antes de baixar e interpretar os dados.
+
+As três consultas efetivamente testadas ao vivo em 24/12/2026 são:
+
+| Fonte | Código e parâmetros testados | Registros | Comando |
+|---|---|---:|---|
+| IBGE SIDRA | tabela 4709, variável 93, período 2022 | 5.570 | `indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta ./dados` |
+| Banco Central SGS | série 4390, 01/01/2020 a 31/12/2024 | 60 | `indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta ./dados` |
+| IPEA Ipeadata | `PRECOS12_IPCA12` | 564 | `indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados` |
+
+A série `PRECOS12_IPCAG12` (taxa de variação mensal do IPCA) foi incluída como descoberta de catálogo com link oficial, mas está marcada como **não testada ao vivo**. Não confundir o número-índice `PRECOS12_IPCA12` com a taxa percentual de inflação.
+
+## Resiliência dos downloads
+
+O downloader repete até três tentativas em falhas transitórias: timeout, HTTP 429 e HTTP 5xx. A espera cresce entre as tentativas (1 segundo e depois 2 segundos). Outros erros HTTP 4xx não são repetidos; confira o endereço, o código e os parâmetros informados. Se a fonte continuar indisponível, a mensagem indica a ação recomendada.
+
+O conteúdo é gravado em arquivo temporário na pasta de destino. Só depois de concluir a transferência e validar tamanho e SHA-256 o arquivo final é publicado por operação atômica. Em falhas, o arquivo temporário é removido e o destino não fica com uma transferência incompleta.
+
 ## Outros comandos
 
     indicia catalog list
