@@ -535,24 +535,39 @@ def _confirmar(input_fn, output_fn, prompt: str) -> str:
 
 
 def _perguntar_entenda_sim(input_fn, output_fn) -> str:
-    """Pergunta se a pessoa quer a explicação, aceitando frases e pedidos de ajuda."""
+    """Interpreta respostas afirmativas, negativas, dúvidas e comandos sem ambiguidade."""
     while True:
-        resposta = _comando(input_fn(
+        raw = input_fn(
             "Quer que eu explique esta planilha? Escreva s (sim) ou n (não): "
-        ))
-        palavras = set(re.findall(r"[a-z]+", resposta))
-        if "sair" in palavras or resposta == "sair":
-            return "sair"
-        if resposta == "ajuda":
-            output_fn("Pode responder sim, não, voltar ou sair. Se não souber, escreva 'não sei'.")
+        )
+        resposta = _sem_acento(raw).strip().casefold()
+        resposta = re.sub(r"[.!]+$", "", resposta).strip()
+        palavras = re.findall(r"[a-z]+", resposta)
+
+        if not resposta:
+            output_fn("Não recebi uma resposta. S significa sim; n significa não. Pode responder de novo.")
             continue
+        if resposta == "sair":
+            return "sair"
         if resposta == "voltar":
             return "voltar"
-        if palavras & PALAVRAS_NAO:
-            return "nao"
-        if palavras & PALAVRAS_SIM:
+        if "nao" in palavras and "sei" in palavras:
+            output_fn("Se escrever s, eu explico as colunas na tela e salvo um TXT. Se escrever n, pulo a explicação e continuo para a contagem por cidade.")
+            continue
+        if "?" in raw or resposta.startswith(("o que", "que e", "como assim", "qual")):
+            output_fn("Posso explicar a planilha. Responda s para ver a explicação ou n para pular.")
+            continue
+        if "sim" in palavras:
             return "sim"
-        output_fn("Não entendi. Escreva s (sim), n (não), 'não sei' ou 'sair'.")
+        if resposta in {"s", "pode ser", "claro", "quero", "quero sim", "isso mesmo"}:
+            return "sim"
+        if resposta in {"n", "nao", "agora nao", "nao quero", "prefiro nao", "depois"}:
+            return "nao"
+        if "nao" in palavras:
+            return "nao"
+        if "quero" in palavras and "nao" not in palavras:
+            return "sim"
+        output_fn("Não entendi. Escreva s para explicar ou n para pular. Se não souber, escreva 'não sei' e eu explico a diferença.")
 
 
 def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
@@ -859,10 +874,16 @@ def assistente(
                     depois = resposta_entenda
                 else:
                     if resposta_entenda == "sim":
-                        explicacao = explain_sim_csv(receipt["csv"])
-                        for mensagem in explicacao["screen"]:
-                            output_fn(mensagem)
-                        output_fn(f"Relatório completo salvo ao lado do CSV: {explicacao['report']}")
+                        try:
+                            explicacao = explain_sim_csv(receipt["csv"])
+                            for mensagem in explicacao["screen"]:
+                                output_fn(mensagem)
+                            output_fn(f"Explicação completa salva em texto: {explicacao['report']}")
+                        except Exception as exc:
+                            output_fn(
+                                "Não consegui explicar esta planilha agora "
+                                f"({exc}). Vou continuar para a contagem por cidade."
+                            )
                     depois = _contar_na_cidade(
                         receipt["csv"], dataset, state, year, destination,
                         input_fn, output_fn, http_get,
@@ -926,7 +947,7 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
     arquivos = [csv]
     if origem.exists():
         arquivos.append(origem)
-    arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.entenda*.md")))
+    arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.entenda*.txt")))
     try:
         entregar(arquivos)
     except Exception:
