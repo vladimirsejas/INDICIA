@@ -196,7 +196,7 @@ def test_assistente_datasus_asks_and_uses_selected_uf_and_year(tmp_path, monkeyp
     )
 
     assert calls == [("SP", 2021, False, False), ("SP", 2021, True, True)]
-    assert any("UF: SP | Ano: 2021" in message for message in messages)
+    assert any("Estado: SP | Ano: 2021" in message for message in messages)
     assert any("microdados" in message.lower() for message in messages)
     assert (tmp_path / "datasus_sim_SP_2021.csv").exists()
     assert messages[-1] == "Assistente encerrado."
