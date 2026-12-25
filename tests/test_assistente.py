@@ -482,7 +482,7 @@ def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
         assistant_module, "explain_sim_csv",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("erro simulado")),
     )
-    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "s"])
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "1", "o que é isso?", "não quero sair, quero sim"])
     messages = []
     delivered = []
     assistant_module.assistente(
@@ -510,7 +510,6 @@ def test_colab_delivery_includes_plain_text_sim_explanation(tmp_path):
     result = _levar_para_o_computador(
         str(csv_path),
         delivered.append,
-        input_fn=lambda _prompt: "sim, pode baixar",
         output_fn=lambda _message: None,
     )
     assert result == "entregue"
@@ -529,7 +528,6 @@ def test_colab_delivery_includes_sim_explanation_report(tmp_path):
     result = _levar_para_o_computador(
         str(csv_path),
         delivered.append,
-        input_fn=lambda _prompt: "sim, pode baixar",
         output_fn=lambda _message: None,
     )
     assert result == "entregue"

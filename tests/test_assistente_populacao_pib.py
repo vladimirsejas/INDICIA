@@ -105,7 +105,7 @@ def test_assistente_combina_fontes_consulta_cidade_e_entrega_csv_com_comprovante
                 "rows": 2}, False, None
 
     monkeypatch.setattr(modulo, "_baixar", fake_download)
-    responses = iter(["população e pib", "1", "sim", "não sei", "Rio Claro", "voltar", "pode mandar"])
+    responses = iter(["população e pib", "1", "sim", "1", "não sei", "Rio Claro", "voltar"])
     delivered = []
     messages = []
     assistente(
