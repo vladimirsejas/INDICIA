@@ -24,7 +24,7 @@
 - Relatórios de perfil sem exposição de valores individuais e proteção para arquivos com possível cabeçalho ausente.
 
 ### Validação da versão
-- CI em Windows e Ubuntu, Python 3.10–3.13: 428 testes aprovados por ambiente e Ruff aprovado.
+- CI em Windows e Ubuntu, Python 3.10–3.13: 435 testes aprovados por ambiente e Ruff aprovado (contagem da CI após a integração dos PRs #37 e #39).
 - Instalação e importação do PySUS 2.12.4 com 23 testes DATASUS aprovados (um aviso).
 - Smoke tests reais: SIDRA 4709/93/2022 (5.570 linhas), SGS 4390/2020–2024 (60), IPEA PRECOS12_IPCA12 (564) e PRECOS12_IPCAG12 (563), com quatro CSVs e quatro sidecars de proveniência.
 
@@ -36,6 +36,8 @@
 - Leitura local carrega arquivos em memória; não há streaming.
 - O download genérico não retoma transferências nem extrai ZIP.
 - A validação ao vivo é restrita aos pedidos explicitamente registrados; outras séries e recortes não estão implicitamente validados.
-- O uso real do notebook/Colab não foi validado nesta etapa.
+- Respostas inválidas ou inesperadas do IBGE, Banco Central e Ipeadata são validadas antes de entrar no cache; páginas de manutenção, JSON quebrado ou respostas vazias não ficam guardados. Uma entrada antiga inválida é descartada para que a consulta tente baixar novamente.
+- No Google Colab, o assistente pergunta antes do download se o arquivo deve ir para a pasta Downloads do computador ou ficar somente na nuvem. Não exibe caminhos internos da nuvem e suprime a barra de progresso do PySUS.
+- O uso real e repetido desse fluxo no Colab ainda está em teste; a supressão do progresso e o comportamento de entrega precisam de confirmação prática no ambiente.
 - O smoke test externo pode receber HTTP 403 ocasional do IBGE; duas execuções anteriores passaram. Esse teste é informativo e não bloqueia a suíte determinística.
 
