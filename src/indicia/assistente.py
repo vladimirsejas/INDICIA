@@ -98,11 +98,11 @@ def _consulta_cidade(resposta: str) -> str:
 
 
 SINONIMOS = {
-    "datasus_sim_uf_ano": "morte mortes morreu morreram obito obitos mortalidade falecimento",
-    "datasus_sinasc_uf_ano": "nascimento nascimentos nascidos nasceu nasceram bebe bebes natalidade parto partos",
-    "ibge_sidra_population_2022": "populacao habitantes moradores pessoas gente censo cidade cidades municipio",
+    "datasus_sim_uf_ano": "morte mortes morreu morreram obito obitos obtos mortalidade falecimento falecimentos",
+    "datasus_sinasc_uf_ano": "nascimento nascimentos nacimentos nascidos nasceu nasceram bebe bebes natalidade parto partos",
+    "ibge_sidra_population_2022": "populacao populacoa habitantes moradores pessoas gente censo cidade cidades municipio",
     "ibge_sidra_gdp_2022": "pib riqueza",
-    "bcb_sgs_4390_2020_2024": "juros juro selic",
+    "bcb_sgs_4390_2020_2024": "juros juro selic selci",
     "ipea_precos12_ipca12": "precos preco ipca",
     "ipea_precos12_ipcag12": "inflacao ipca",
 }
