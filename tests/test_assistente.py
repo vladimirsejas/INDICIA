@@ -143,8 +143,8 @@ def test_assistente_retries_global_search_when_no_match_is_found():
 
 
 
-def test_assistente_confirmation_accepts_only_s_or_n_and_reprompts(tmp_path):
-    responses = iter(["1", "SIM", "1", "sim", "x", "n", "sair"])
+def test_assistente_confirmation_reprompts_and_accepts_nao(tmp_path):
+    responses = iter(["3", "PRECOS12_IPCAG12", "1", "maybe", "x", "não", "sair"])
     messages = []
 
     assistente(
@@ -158,3 +158,55 @@ def test_assistente_confirmation_accepts_only_s_or_n_and_reprompts(tmp_path):
     assert "Download cancelado." in messages
     assert messages[-1] == "Assistente encerrado."
     assert not list(tmp_path.glob("*.csv"))
+
+
+def test_assistente_datasus_asks_and_uses_selected_uf_and_year(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import pandas as pd
+    import indicia.cli as cli_module
+    from indicia.connectors.datasus import PySUSSimConnector
+
+    calls = []
+    frame = pd.DataFrame({"DTOBITO": ["01012021"]})
+
+    class FileBag:
+        paths = ["C:/pysus-cache/DOSP2021.parquet"]
+
+    def sim(state, year, *, as_dataframe=False):
+        calls.append((state, year, as_dataframe))
+        return FileBag() if not as_dataframe else frame.copy()
+
+    fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sim=sim))
+    monkeypatch.setattr(
+        cli_module, "PySUSSimConnector",
+        lambda store: PySUSSimConnector(store, pysus_module=fake_pysus),
+    )
+    monkeypatch.setattr(
+        "indicia.connectors.datasus.metadata.version",
+        lambda name: "2.12.4",
+    )
+
+    responses = iter(["1", "mortalidade", "1", "SP", "2021", "sim", "sair"])
+    messages = []
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    assert calls == [("SP", 2021, False), ("SP", 2021, True)]
+    assert any("UF: SP | Ano: 2021" in message for message in messages)
+    assert any("microdados" in message.lower() for message in messages)
+    assert (tmp_path / "datasus_sim_SP_2021.csv").exists()
+    assert messages[-1] == "Assistente encerrado."
+
+
+def test_assistente_datasus_reprompts_invalid_uf_and_year_and_supports_voltar():
+    responses = iter(["1", "mortalidade", "1", "XX", "SP", "1900", "2021", "voltar", "sair"])
+    messages = []
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=messages.append)
+
+    assert any("UF brasileira válida" in message for message in messages)
+    assert any("ano válido" in message for message in messages)
+    assert any("Voltando à seleção" in message for message in messages)
+    assert messages[-1] == "Assistente encerrado."
