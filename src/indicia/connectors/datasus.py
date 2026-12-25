@@ -6,6 +6,7 @@ from importlib import import_module, metadata
 from pathlib import PurePosixPath
 from typing import Any, Callable
 import io
+from contextlib import redirect_stderr, redirect_stdout
 
 import pandas as pd
 
@@ -137,7 +138,9 @@ class PySUSDatasusConnector:
         version_holder: dict[str, str] = {}
 
         def fetch_parquet() -> bytes:
-            frame, pysus_version = self._fetch_frame(state, year)
+            # O PySUS imprime uma linha a cada 1% baixado, o que esconde as perguntas.
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                frame, pysus_version = self._fetch_frame(state, year)
             version_holder["value"] = pysus_version
             buffer = io.BytesIO()
             frame.to_parquet(buffer, index=False)

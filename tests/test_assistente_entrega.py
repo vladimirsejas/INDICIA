@@ -28,27 +28,27 @@ BAIXAR = ["1", "2", "df", "2010", "s"]
 
 def test_sim_entrega_tabela_e_comprovante_e_encerra(monkeypatch, tmp_path):
     entregues = []
-    texto = _rodar(monkeypatch, tmp_path, BAIXAR + ["s"], entregues.extend)
+    texto = _rodar(monkeypatch, tmp_path, BAIXAR + ["1"], entregues.extend)
     assert [a.name for a in entregues] == [
         "datasus_sinasc_DF_2010.csv",
         "datasus_sinasc_DF_2010.origem.json",
         "datasus_sinasc_DF_2010.perfil.txt",
         "datasus_sinasc_DF_2010.csv.historico.json",
     ]
-    assert "AINDA NÃO está no seu computador" in texto
     assert "Downloads" in texto
+    assert str(tmp_path) not in texto
 
 
-def test_nao_respeita_e_ensina_o_passo_3(monkeypatch, tmp_path):
+def test_nuvem_e_respeitada_e_ensina_o_passo_3(monkeypatch, tmp_path):
     entregues = []
-    texto = _rodar(monkeypatch, tmp_path, BAIXAR + ["n", "sair"], entregues.extend)
+    texto = _rodar(monkeypatch, tmp_path, BAIXAR + ["2", "sair"], entregues.extend)
     assert entregues == []
     assert "passo 3" in texto
 
 
 def test_arquivo_ja_baixado_tambem_pode_ser_levado(monkeypatch, tmp_path):
     entregues = []
-    _rodar(monkeypatch, tmp_path, BAIXAR + ["s"], entregues.extend, ja_existia=True)
+    _rodar(monkeypatch, tmp_path, BAIXAR + ["1"], entregues.extend, ja_existia=True)
     assert len(entregues) == 2
 
 
@@ -56,7 +56,7 @@ def test_falha_no_envio_nao_derruba_o_assistente(monkeypatch, tmp_path):
     def falha(_):
         raise OSError("sem navegador")
 
-    texto = _rodar(monkeypatch, tmp_path, BAIXAR + ["s", "sair"], falha)
+    texto = _rodar(monkeypatch, tmp_path, BAIXAR + ["1"], falha)
     assert "Não consegui enviar o arquivo" in texto
 
 
@@ -88,21 +88,17 @@ def test_entrega_no_colab_monta_o_zip(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "resposta,quer",
-    [("s", True), ("quero sim", True), ("pode mandar", True), ("manda", True),
-     ("não quero", False), ("agora não", False), ("depois", False)],
+    "resposta,destino",
+    [("1", "computador"), ("no meu computador", "computador"), ("downloads", "computador"),
+     ("2", "nuvem"), ("na nuvem", "nuvem"), ("voltar", "voltar"), ("sair", "sair")],
 )
-def test_entende_o_jeito_das_pessoas_responderem(resposta, quer):
-    entregues = []
-    modulo._levar_para_o_computador(
-        "x.csv", entregues.extend, lambda _: resposta, lambda _: None
-    )
-    assert bool(entregues) is quer
+def test_entende_onde_a_pessoa_quer_guardar(resposta, destino):
+    assert modulo._perguntar_destino(lambda _: resposta, lambda _: None) == destino
 
 
-@pytest.mark.parametrize("duvida", ["?", "não sei", "como assim?", "onde?", ""])
+@pytest.mark.parametrize("duvida", ["?", "não sei", "onde?", "", "s", "no computador ou na nuvem"])
 def test_duvida_e_explicada_antes_de_decidir(duvida):
-    fila = iter([duvida, "n"])
+    fila = iter([duvida, "2"])
     mensagens = []
-    modulo._levar_para_o_computador("x.csv", pytest.fail, lambda _: next(fila), mensagens.append)
+    assert modulo._perguntar_destino(lambda _: next(fila), mensagens.append) == "nuvem"
     assert "pasta Downloads" in mensagens[0]
