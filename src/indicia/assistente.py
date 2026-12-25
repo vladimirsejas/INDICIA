@@ -75,8 +75,6 @@ def assistente(
                     record = results[int(choice) - 1]
                     break
                 output_fn("Opção inválida. Informe um dos números da lista.")
-            else:
-                continue
             if choice.casefold() == "voltar":
                 continue
 
