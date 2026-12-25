@@ -106,3 +106,36 @@ def test_assistente_displays_only_themes_with_catalog_items():
     assert "1. População" in messages
     assert "2. Economia" in messages
     assert not any("Saúde" in message for message in messages)
+
+
+
+def test_assistente_searches_entire_catalog_from_theme_prompt_without_network():
+    responses = iter(["selic", "1", "n", "sair"])
+    messages = []
+    network_calls = []
+
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        http_get=lambda url, timeout: network_calls.append(url),
+    )
+
+    assert any("no catálogo inteiro" in message for message in messages)
+    assert any("Taxa de juros Selic acumulada no mês" in message for message in messages)
+    assert any(message.startswith("1. Taxa de juros Selic") for message in messages)
+    assert "Download cancelado." in messages
+    assert messages[-1] == "Assistente encerrado."
+    assert network_calls == []
+
+
+def test_assistente_retries_global_search_when_no_match_is_found():
+    responses = iter(["termo-inexistente-xyz", "selic", "1", "n", "sair"])
+    messages = []
+
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+    )
+
+    assert any("Nenhum resultado encontrado" in message for message in messages)
+    assert any("Taxa de juros Selic acumulada no mês" in message for message in messages)
