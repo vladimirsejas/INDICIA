@@ -183,3 +183,7 @@ Os módulos de comparação de cenários, descoberta robusta, estabilidade de de
 
 INDICIA é distribuído sob a licença MIT (consulte `LICENSE`).
 INDICIA is open source under the MIT License (see `LICENSE`). It is a standalone library: it can be used together with other projects and repositories, but it does not depend on any of them.
+
+## Conferir um arquivo baixado
+
+`indicia conferir dados_indicia.zip` diz se cada tabela continua igual ao que o comprovante registrou. No Colab, há um quadro opcional para isso. A conferência percebe alterações na tabela; não protege contra quem altere a tabela e o comprovante juntos.
