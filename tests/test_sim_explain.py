@@ -106,10 +106,10 @@ def test_dictionary_contains_verified_and_unavailable_sim_fields():
 def test_explanation_reports_known_unknown_columns_codes_and_empty_values(tmp_path):
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
     csv_path.write_text(
-        "DTOBITO,SEXO,RACACOR,IDADE,OUTRA\\n"
-        "01012022,M,1,34,x\\n"
-        "02012022,X,8,,y\\n"
-        ",9,5,40,z\\n",
+        "DTOBITO,SEXO,RACACOR,IDADE,OUTRA\n"
+        "01012022,M,1,34,x\n"
+        "02012022,X,8,,y\n"
+        ",9,5,40,z\n",
         encoding="utf-8",
     )
     metadata = {
@@ -139,7 +139,7 @@ def test_explanation_reports_known_unknown_columns_codes_and_empty_values(tmp_pa
 
 def test_missing_sidecar_is_reported_without_inventing_origin(tmp_path):
     csv_path = tmp_path / "sim.csv"
-    csv_path.write_text("DTOBITO,CAUSABAS\\n01012022,I219\\n", encoding="utf-8")
+    csv_path.write_text("DTOBITO,CAUSABAS\n01012022,I219\n", encoding="utf-8")
     result = explain_sim_csv(csv_path)
     report = open(result["report"], encoding="utf-8").read()
     assert "Resumo da planilha: 1 linhas e 2 colunas." in report, report
