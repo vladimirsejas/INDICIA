@@ -16,7 +16,15 @@ from .scenarios import run_scenario, run_scenarios
 from .validation import audit_results
 from .sources import DataStore, SidraQuery, fetch_sidra, read_local_source
 from .discovery import residual_scenarios, robust_outliers
+from .scan import association_scan
+from .package import build_reproducibility_package
+from .study import run_study
 from .manuscript import render_manuscript_support, readiness_checks
+from .connectors import BcbSgsConnector, Connector, ConnectorResult, IpeadataConnector, SidraConnector
+from .acquisition import (
+    AcquisitionError, DownloadIntegrityError, DownloadManager,
+    DownloadReceipt, DownloadRequest,
+)
 
 __all__ = [
     "AnalysisScenario", "ScenarioResult", "TopKRule", "ThresholdRule",
@@ -27,5 +35,7 @@ __all__ = [
     "normalize_municipality_codes", "merge_explicit", "run_ols_scenarios",
     "build_research_report", "save_report", "DataStore", "SidraQuery", "fetch_sidra",
     "read_local_source", "residual_scenarios", "robust_outliers",
-    "render_manuscript_support", "readiness_checks",
+    "AcquisitionError", "DownloadIntegrityError", "DownloadManager",
+    "DownloadReceipt", "DownloadRequest", "Connector", "ConnectorResult", "SidraConnector", "BcbSgsConnector", "IpeadataConnector",
+    "render_manuscript_support", "readiness_checks", "build_reproducibility_package", "run_study", "association_scan",
 ]

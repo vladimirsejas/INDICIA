@@ -12,6 +12,7 @@ from .data import (
     read_dataset, transformations_to_dict, validate_schema,
 )
 from .research import build_research_report, run_ols_scenarios, save_report
+from .study import run_study
 from .sidra import SIDRA_TABLES
 from .sources import DataStore, SidraQuery, fetch_sidra, _http_get
 from .manuscript import render_manuscript_support
@@ -75,20 +76,19 @@ def run_demo(output_dir: str | Path = "artifacts/indicia-demo", *, offline: bool
     joined.to_csv(joined_path, index=False)
 
     analysis = run_ols_scenarios(joined)
-    source_metadata = [population_meta, gdp_meta]
-    report = build_research_report(
-        analysis=analysis, source_metadata=source_metadata,
-        transformations=transformations_to_dict(transformations),
-        input_paths=[population_path, gdp_path, joined_path],
-    )
-    json_path, markdown_path = save_report(report, root / "reports")
+    study = run_study(joined, id_column="municipality_code",
+                      source_metadata=[population_meta, gdp_meta],
+                      transformations=transformations_to_dict(transformations),
+                      input_paths=[population_path, gdp_path, joined_path], output_dir=root)
+    report, json_path, markdown_path = study["report"], study["json_report"], study["markdown_report"]
     support_path = root / "reports" / "indicia_manuscript_support.md"
     support_path.write_text(render_manuscript_support(report), encoding="utf-8")
     return {
         "catalog": str(catalog_path), "population_file": str(population_path),
         "gdp_file": str(gdp_path), "integrated_file": str(joined_path),
         "json_report": str(json_path), "markdown_report": str(markdown_path),
-        "manuscript_support": str(support_path),
+        "manuscript_support": str(support_path), "package": str(study["package"]),
+        "outliers_in_all_scenarios": len(study["outliers"]["selected_in_all_scenarios"]),
         "municipalities_integrated": int(len(joined)),
         "scenarios": list(analysis["scenarios"]),
     }
