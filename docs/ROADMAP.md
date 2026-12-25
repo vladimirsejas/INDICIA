@@ -32,7 +32,7 @@ A versão de distribuição está alinhada em pyproject.toml, indicia.__version_
 
 ### Interfaces
 - CLI indicia.
-- Assistente interativo em terminal e funções de apoio a notebook/Colab.
+- Assistente interativo em terminal e funções de apoio a notebook/Colab. No Colab, a escolha entre Downloads do computador e somente nuvem é solicitada antes do download; caminhos internos da nuvem não são exibidos e a saída de progresso do PySUS é suprimida. O uso real do fluxo no Colab ainda está em teste, não validado.
 - API Python importável.
 
 Não fazem parte da versão 0.2.0: GUI desktop, aplicação web, serviço remoto, banco de dados remoto ou registry dinâmico de plugins.
@@ -96,7 +96,7 @@ Os itens abaixo não são blockers comprovados para o escopo atual e não autori
 10. O downloader genérico não implementa retomada de transferência nem extração ZIP.
 11. Parte dos verbetes SIM/SINASC e fichas de catálogo ainda tem verificação documental parcial ou não verificada, conforme o README e os próprios dicionários.
 12. Validação ao vivo dos conectores continua restrita às consultas explicitamente registradas no README.
-13. Uso real do notebook/Colab e avaliação com pessoas não programadoras ainda não estão demonstrados por evidência desta CI.
+13. Uso real e repetido do fluxo no notebook/Colab ainda está em teste; a CI não valida o comportamento do navegador, a entrega ao computador ou a experiência real de uso.
 14. O endpoint do IBGE retornou HTTP 403 em uma execução de smoke test (run 411), apesar de duas execuções anteriores bem-sucedidas; o smoke test externo é não bloqueante porque depende da disponibilidade e das políticas de acesso da instituição.
 
 ## Regras para o fechamento da 0.2.0
