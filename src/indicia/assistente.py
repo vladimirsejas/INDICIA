@@ -682,22 +682,22 @@ def assistente(
             if _comando(theme_choice) == "sair":
                 output_fn("Assistente encerrado.")
                 return
-            if _comando(theme_choice) in PEDIDOS_DE_ARQUIVO:
+            if _pedido_em_frase(_comando(theme_choice)) in PEDIDOS_DE_ARQUIVO:
                 if _entender_arquivo(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
                 break
-            if _comando(theme_choice) in PEDIDOS_DE_JUNCAO:
+            if _pedido_em_frase(_comando(theme_choice)) in PEDIDOS_DE_JUNCAO:
                 if _juntar_arquivos(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
                 break
-            if _comando(theme_choice) in PEDIDOS_DE_COMPARACAO:
+            if _pedido_em_frase(_comando(theme_choice)) in PEDIDOS_DE_COMPARACAO:
                 if _comparar_arquivos(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
                 break
-            if _comando(theme_choice) in PEDIDOS_DE_ESTUDO:
+            if _pedido_em_frase(_comando(theme_choice)) in PEDIDOS_DE_ESTUDO:
                 if _investigar(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
@@ -954,6 +954,17 @@ def assistente(
             output_fn(AJUDA_ERRO)
 
 
+def _pedido_em_frase(resposta: str) -> str:
+    """Entende "tenho um excel" ou "quero juntar as planilhas" como a palavra do menu."""
+    for atalho, raizes in (("juntar", r"juntar?|junte|juncao"),
+                           ("comparar", r"compara[r]?|compare"),
+                           ("investigar", r"investigar?"),
+                           ("arquivo", r"arquivos?|planilhas?|excel|csv|xlsx")):
+        if re.search(rf"\b(?:{raizes})\b", resposta):
+            return atalho
+    return resposta
+
+
 PEDIDOS_DE_ARQUIVO = {
     "arquivo", "tenho um arquivo", "tenho arquivo", "meu arquivo", "ja tenho um arquivo",
     "tenho uma planilha", "minha planilha", "tenho um csv",
@@ -1072,7 +1083,8 @@ def _juntar_arquivos(input_fn, output_fn, entregar, enviar) -> str | None:
         output_fn(str(exc))
         return None
     if not boas:
-        output_fn("Não junte estes arquivos: não achei um código que apareça nos dois.")
+        output_fn("Não junte estes arquivos: não achei um código que apareça nos dois. "
+                  "Nome de cidade não serve para juntar: os dois precisam ter o código do IBGE.")
         return None
     possiveis = [d for d in boas if d["veredito"] != NAO] or boas[:1]
     diagnostico = possiveis[0]
