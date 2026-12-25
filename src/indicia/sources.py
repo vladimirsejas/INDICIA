@@ -14,7 +14,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+import time
+from urllib.request import Request, urlopen
 import pandas as pd
+
+from .acquisition import fetch_url_bytes
 
 from .data import DataValidationError
 from .provenance import canonical_json
@@ -185,9 +189,16 @@ def parse_sidra_payload(payload: Any, query: SidraQuery, *, value_column: str) -
 
 
 def _http_get(url: str, timeout: int) -> bytes:
-    request = Request(url, headers={"User-Agent": "INDICIA/0.3 (research reproducibility)"})
-    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - URL fixa e documentada
-        return response.read()
+    """Obtém bytes usando a política compartilhada de repetição do downloader."""
+    request = Request(url, headers={"User-Agent": "INDICIA/0.4 (aquisição de dados científicos)",
+                                   "Accept": "*/*"})
+    return fetch_url_bytes(
+        url,
+        timeout,
+        request=request,
+        opener=urlopen,
+        sleeper=time.sleep,
+    )
 
 
 def fetch_sidra(query: SidraQuery, store: DataStore, *, value_column: str, unit: str = "",
