@@ -10,6 +10,8 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -67,6 +69,52 @@ def _atomic_write(path: Path, data: bytes) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
+
+_MANIFEST_THREAD_LOCKS: dict[str, threading.RLock] = {}
+_MANIFEST_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def _manifest_lock(path: Path):
+    """Serializa atualizações do manifesto entre threads e processos, em Windows e POSIX."""
+    lock_path = path.with_name(path.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    key = str(lock_path.resolve())
+    with _MANIFEST_THREAD_LOCKS_GUARD:
+        thread_lock = _MANIFEST_THREAD_LOCKS.setdefault(key, threading.RLock())
+    with thread_lock:
+        with lock_path.open("a+b") as handle:
+            if os.name == "nt":
+                import msvcrt
+
+                # Avoid reading a byte while another process may hold its region lock.
+                # In append mode this safely ensures the lock file has at least one byte.
+                handle.seek(0, os.SEEK_END)
+                if handle.tell() == 0:
+                    handle.write(b"\0")
+                    handle.flush()
+                while True:
+                    try:
+                        handle.seek(0)
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.05)
+                try:
+                    yield
+                finally:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 class DataStore:
     """Pasta de cache: ``raw/<fonte>/<chave>.<ext>`` mais ``manifest.json``."""
 
@@ -91,6 +139,10 @@ class DataStore:
 
     def get(self, source_id: str, *, url: str, params: dict[str, Any],
             fetcher: Callable[[], bytes], suffix: str = ".json") -> CachedFile:
+        if not isinstance(source_id, str) or not source_id or any(
+            marker in source_id for marker in ("/", "\\\\", "..")
+        ):
+            raise DataValidationError("Cache source_id must be a non-empty path-safe identifier.")
         key = self.cache_key(source_id, params)
         path = self.root / "raw" / source_id / f"{key}{suffix}"
         manifest = self._read_manifest()
@@ -110,8 +162,10 @@ class DataStore:
         entry = {"source_id": source_id, "url": url, "params": params, "sha256": _sha256(bytes(data)),
                  "size_bytes": len(data),
                  "acquired_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        manifest[key] = entry
-        self._write_manifest(manifest)
+        with _manifest_lock(self._manifest_path):
+            manifest = self._read_manifest()
+            manifest[key] = entry
+            self._write_manifest(manifest)
         return CachedFile(source_id, path, entry["sha256"], entry["size_bytes"], url, params,
                           entry["acquired_at_utc"], False)
 

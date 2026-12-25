@@ -19,7 +19,8 @@ def build_reproducibility_package(report: dict[str, Any], output_dir: str | Path
                                   outliers: dict[str, Any] | None = None, scan_result: dict[str, Any] | None = None,
                                   include_files: list[str | Path] | None = None,
                                   data_doi: str | None = None, code_url: str | None = None,
-                                  name: str = "indicia_package") -> Path:
+                                  name: str = "indicia_package",
+                                  omitted_files: list[dict[str, Any]] | None = None) -> Path:
     """Gera ``<name>.zip`` com relatório, texto de apoio, conferência, SHA256SUMS e LEIAME."""
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -36,12 +37,20 @@ def build_reproducibility_package(report: dict[str, Any], output_dir: str | Path
         members["report/association_scan.json"] = (report_to_json(scan_result) + "\n").encode("utf-8")
     for path in include_files or []:
         file = Path(path)
-        members[f"data/{file.name}"] = file.read_bytes()
+        base_name = file.name
+        member = f"data/{base_name}"
+        if member in members:
+            stem, suffix = file.stem, file.suffix
+            number = 2
+            while f"data/{stem}__{number}{suffix}" in members:
+                number += 1
+            member = f"data/{stem}__{number}{suffix}"
+        members[member] = file.read_bytes()
     if len(members) != len(set(members)):
         raise ValueError("Duplicate member names in package")
     sums = "".join(f"{_sha(data)}  {member}\n" for member, data in sorted(members.items()))
     members["SHA256SUMS.txt"] = sums.encode("utf-8")
-    members["LEIAME.md"] = _readme(report, sorted(members), data_doi, code_url).encode("utf-8")
+    members["LEIAME.md"] = _readme(report, sorted(members), data_doi, code_url, omitted_files).encode("utf-8")
     target = out / f"{name}.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for member in sorted(members):
@@ -51,7 +60,8 @@ def build_reproducibility_package(report: dict[str, Any], output_dir: str | Path
     return target
 
 
-def _readme(report: dict[str, Any], files: list[str], data_doi: str | None, code_url: str | None) -> str:
+def _readme(report: dict[str, Any], files: list[str], data_doi: str | None, code_url: str | None,
+            omitted_files: list[dict[str, Any]] | None = None) -> str:
     lines = ["# Pacote de reprodução (INDICIA)", "", "## Pergunta", "", report["question"], "",
              "## Arquivos", ""] + [f"- {f}" for f in files] + [
              "", "## Como conferir", "",
@@ -62,4 +72,13 @@ def _readme(report: dict[str, Any], files: list[str], data_doi: str | None, code
              "", "## Citação e depósito", "",
              f"DOI dos dados: {data_doi or '[PREENCHER]'}. Código: {code_url or '[PREENCHER]'}.", "",
              report["interpretation_warning"], ""]
+    if omitted_files:
+        lines.extend(["## Arquivos de entrada não incluídos (50 MB ou mais)", "",
+                      "Os arquivos abaixo não foram copiados para o ZIP por excederem o limite. "
+                      "Os hashes permitem conferir a identidade dos arquivos originais.", ""])
+        for item in omitted_files:
+            lines.append(
+                f"- {item['path']} — {item['size_bytes']} bytes — SHA-256: {item['sha256']}"
+            )
+        lines.append("")
     return "\n".join(lines)
