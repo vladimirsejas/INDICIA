@@ -8,17 +8,24 @@ def _hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_dictionary_contains_verified_and_unavailable_sim_fields():
-    fields = load_sim_dictionary()["fields"]
-    assert fields["DTOBITO"]["format"] == "ddmmaaaa"
-    assert fields["SEXO"]["accepted_codes"]["9"] == "Ignorado"
-    assert fields["RACACOR"]["accepted_codes"]["5"] == "Indígena"
-    assert fields["IDADE"]["status"] == "unavailable"
-    assert fields["CODMUNOCOR"]["status"] == "unavailable"
-    assert fields["LOCOCOR"]["status"] == "unavailable"
+def test_sim_explanation_shows_all_defined_columns_and_one_unknown_summary(tmp_path):
+    csv_path = tmp_path / "sim.csv"
+    csv_path.write_text(
+        "ORIGEM,TIPOBITO,DTOBITO,DTNASC,SEXO,RACACOR,CODMUNRES,CAUSABAS\n"
+        "1,2,01012022,02021980,1,4,355030, I219\n",
+        encoding="utf-8",
+    )
+    result = explain_sim_csv(csv_path)
+    screen = "\n".join(result["screen"])
+    assert "Sexo (SEXO)" in screen
+    assert "Município de residência (CODMUNRES)" in screen
+    assert "Causa básica (CAUSABAS)" in screen
+    assert screen.endswith("Outras 2 colunas ainda não têm explicação.")
+    assert result["explained_columns"] == ["DTOBITO", "DTNASC", "SEXO", "RACACOR", "CODMUNRES", "CAUSABAS"]
+    assert result["unknown_columns"] == ["ORIGEM", "TIPOBITO"]
 
 
-def test_explanation_reports_known_unknown_columns_codes_and_empty_values(tmp_path):
+def test_report_is_plain_txt_for_a_nontechnical_reader_and_origin_is_in_sentences(tmp_path):
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
     csv_path.write_text(
         "DTOBITO,SEXO,RACACOR,IDADE,OUTRA\n"
@@ -42,34 +49,45 @@ def test_explanation_reports_known_unknown_columns_codes_and_empty_values(tmp_pa
     result = explain_sim_csv(csv_path)
     report = open(result["report"], encoding="utf-8").read()
 
-    assert result["rows"] == 3
-    assert result["columns"] == 5
+    assert result["report"].endswith(".entenda.txt")
+    assert result["rows"] == 3 and result["columns"] == 5
     assert result["csv_sha256"] == original_hash
     assert _hash(csv_path) == original_hash
-    assert "Não encontrei uma definição oficial cadastrada" in report
-    assert "OUTRA" in report
-    assert "Códigos não reconhecidos" in report
-    assert "`X` (1)" in report
-    assert "`8` (1)" in report
-    assert "**Valores vazios:** 1." in report
-    assert "pysus_version" in report
-    assert "example.invalid" in report
+    assert "Sexo (SEXO)." in report
+    assert "Códigos não reconhecidos: X (1 ocorrência(s))." in report
+    assert "Códigos não reconhecidos: 8 (1 ocorrência(s))." in report
+    assert "Valores vazios: 1." in report
+    assert "Colunas sem explicação: 2. Nomes: IDADE, OUTRA." in report
+    assert "Valores vazios: IDADE: 0 vazio(s); OUTRA: 0 vazio(s)." in report
+    assert "Instituição: Ministério da Saúde — DATASUS (SIM)." in report
+    assert "Endereço usado pelo INDICIA: https://example.invalid/pysus." in report
+    assert "Parâmetros da consulta: uf: AC; ano: 2022." in report
+    assert "#" not in report and "*" not in report and "`" not in report
+    assert "{" not in report and "}" not in report
+    assert "pysus_version" not in report
 
 
-def test_missing_sidecar_is_reported_without_inventing_origin(tmp_path):
+def test_missing_sidecar_and_unknown_column_are_explained_without_inventing(tmp_path):
     csv_path = tmp_path / "sim.csv"
-    csv_path.write_text("DTOBITO,CAUSABAS\n01012022,I219\n", encoding="utf-8")
+    csv_path.write_text("DTOBITO,CAUSABAS,DESCONHECIDA\n01012022,I219,x\n", encoding="utf-8")
     result = explain_sim_csv(csv_path)
     report = open(result["report"], encoding="utf-8").read()
-    assert "Linhas:** 1" in report
-    assert "Colunas:** 2" in report
-    assert "Arquivo .origem.json não encontrado" in report
+    assert "Resumo da planilha: 1 linhas e 3 colunas." in report
+    assert "DESCONHECIDA: 0 vazio(s)" in report
+    assert "Não encontrei o arquivo de origem .origem.json" in report
     assert "CODMUNRES" not in report
+
+
+def test_age_and_fields_without_pdf_verification_remain_unavailable():
+    fields = load_sim_dictionary()["fields"]
+    assert fields["IDADE"]["status"] == "unavailable"
+    assert fields["CODMUNOCOR"]["status"] == "unavailable"
+    assert fields["LOCOCOR"]["status"] == "unavailable"
 
 
 def test_report_does_not_overwrite_an_existing_report(tmp_path):
     csv_path = tmp_path / "sim.csv"
-    csv_path.write_text("SEXO\nM\n", encoding="utf-8")
+    csv_path.write_text("SEXO\n1\n", encoding="utf-8")
     first = explain_sim_csv(csv_path)
     second = explain_sim_csv(csv_path)
     assert first["report"] != second["report"]
