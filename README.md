@@ -1,15 +1,25 @@
 # INDICIA
-## Descoberta, aquisição e preparação de dados públicos
+## Dados públicos do Brasil, sem complicação
+
+Precisa de dados do IBGE, do Banco Central, do Ipea ou do DATASUS e não sabe por onde começar? O INDICIA pergunta o que você quer, baixa o arquivo e guarda um comprovante de onde ele veio.
+
+É para estudantes, pesquisadores e qualquer pessoa curiosa. Por exemplo: escolha **Saúde**, depois **Mortes**, informe o estado e o ano, e receba uma tabela `.csv`.
 
 INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes públicas, baixar dados sob demanda, guardar respostas em cache e registrar a origem dos arquivos. A aquisição pela CLI exige confirmação antes de consultar a instituição.
+
+## Usar no navegador, sem instalar
+
+[![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vladimirsejas/INDICIA/blob/main/notebooks/INDICIA.ipynb)
+
+Clique no botão e aperte o ▶ de cada passo. É preciso ter uma conta Google.
 
 ## Conectores com fluxo de aquisição
 
 - **IBGE SIDRA:** consulta de tabela, variável, período e recorte territorial.
 - **Banco Central SGS:** consulta de série por código e intervalo de datas.
 - **IPEA Ipeadata:** consulta de metadados e valores de séries numéricas pela API OData v4, incluindo paginação.
-- **DATASUS SIM:** microdados de óbitos por UF e ano, por meio da dependência opcional PySUS (não testado ao vivo pelo INDICIA).
-- **DATASUS SINASC:** microdados de nascidos vivos por UF e ano, por meio da dependência opcional PySUS (não testado ao vivo pelo INDICIA).
+- **DATASUS SIM:** microdados de óbitos por UF e ano, por meio da dependência opcional PySUS.
+- **DATASUS SINASC:** microdados de nascidos vivos por UF e ano, por meio da dependência opcional PySUS.
 
 A validação automatizada usa payloads falsos locais e bloqueia conexões externas durante a suíte. Além disso, em 24/12/2026, Vladimir executou no Google Colab, contra as fontes institucionais reais, as três consultas anteriores (no commit `f77a9fa`) e a consulta adicional da série `PRECOS12_IPCAG12`. Os quatro downloads foram concluídos com sucesso:
 
@@ -19,6 +29,8 @@ A validação automatizada usa payloads falsos locais e bloqueia conexões exter
 | Banco Central SGS — série 4390, 2020–2024 | 60 | Testado ao vivo em 24/12/2026 |
 | IPEA Ipeadata — `PRECOS12_IPCA12` | 564 | Testado ao vivo em 24/12/2026 |
 | IPEA Ipeadata — `PRECOS12_IPCAG12` | 563 | Testado ao vivo em 24/12/2026 |
+
+Em 24 e 25/12/2026, Vladimir também baixou pelo assistente, em Windows, os microdados do DATASUS para o Acre: óbitos (SIM) de 2013, com 3.318 linhas, e nascidos vivos (SINASC) de 2021, com 15.699 linhas.
 
 Essas marcações se aplicam somente às consultas, códigos e períodos listados acima; não significam que todas as séries, tabelas, parâmetros ou endpoints dessas instituições tenham sido testados.
 

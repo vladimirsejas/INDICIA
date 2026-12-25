@@ -21,7 +21,19 @@ PRIVACY_NOTICE = (
 NOMES_SIMPLES = {
     "datasus_sim_uf_ano": "Mortes (óbitos), por estado e ano (SIM)",
     "datasus_sinasc_uf_ano": "Nascimentos, por estado e ano (SINASC)",
+    "ibge_sidra_population_2022": "Quantas pessoas moram em cada cidade (Censo 2022)",
+    "ibge_sidra_gdp_2022": "Riqueza produzida em cada cidade, o PIB (2022)",
+    "ipea_data_portal": "Outras séries do Ipea (só o endereço para consulta)",
+    "bcb_sgs_4390_2020_2024": "Juros Selic, mês a mês (2020 a 2024)",
+    "ipea_precos12_ipca12": "Preços: índice da inflação oficial (IPCA)",
+    "ipea_precos12_ipcag12": "Inflação de cada mês, em % (IPCA)",
 }
+
+
+AJUDA_ERRO = (
+    "O que fazer: confira a internet, o estado e o ano, e tente de novo. "
+    "Se o arquivo já existe na pasta, ele não é substituído."
+)
 
 
 def _listar_opcoes(records, output_fn: Callable[[str], None], tema: str) -> None:
@@ -33,11 +45,7 @@ def _listar_opcoes(records, output_fn: Callable[[str], None], tema: str) -> None
 def _exibir_resultados(records, output_fn: Callable[[str], None], titulo: str) -> None:
     output_fn(f"\nResultados {titulo}:")
     for number, record in enumerate(records, start=1):
-        status = "testado ao vivo" if record.live_tested else "não testado ao vivo"
-        output_fn(
-            f"{number}. {record.name} — {record.institution} "
-            f"[{record.code or record.dataset_id}] — {status}"
-        )
+        output_fn(f"{number}. {record.name} — fonte: {record.institution}")
 
 
 def _confirmar(input_fn, output_fn, prompt: str) -> str:
@@ -156,6 +164,9 @@ def assistente(
                 if not theme_choice:
                     output_fn("Digite um número de tema ou uma palavra para pesquisar.")
                     continue
+                if len(theme_choice) < 2 or theme_choice.casefold() in {"sim", "não", "nao"}:
+                    output_fn("Aqui é para escolher o tema. Digite 1, 2 ou 3 (ou 'sair').")
+                    continue
                 results = search_catalog(catalog, theme_choice)
                 if not results:
                     output_fn(
@@ -174,8 +185,8 @@ def assistente(
         record = selected_record
         if not record.download_command:
             output_fn(
-                "Este registro é apenas informativo e ainda não possui um comando "
-                "de aquisição implementado. Consulte o link oficial no catálogo."
+                "Esta opção ainda não baixa arquivo. "
+                f"Consulte o site oficial: {record.official_url}"
             )
             continue
 
@@ -231,6 +242,7 @@ def assistente(
             if status != 0:
                 message = captured_err.getvalue().strip() or captured_out.getvalue().strip()
                 output_fn(message or "Não foi possível concluir o download.")
+                output_fn(AJUDA_ERRO)
                 continue
 
             captured_text = captured_out.getvalue()
@@ -240,9 +252,11 @@ def assistente(
             receipt = json.loads(captured_text[json_start:])
             output_fn(f"Arquivo salvo em: {receipt['csv']}")
             output_fn(f"Linhas: {receipt['rows']}")
-            output_fn(f"Registro de proveniência: {receipt['provenance']}")
+            output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
+            output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
         except Exception as exc:
             output_fn(str(exc) or exc.__class__.__name__)
+            output_fn(AJUDA_ERRO)
 
 
 def _selecionar_resultado(results, input_fn, output_fn):

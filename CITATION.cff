@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "Se usar o INDICIA, cite-o com estas informações."
+title: "INDICIA: descoberta e aquisição de dados públicos brasileiros"
+type: software
+authors:
+  - family-names: Sejas
+    given-names: Vladimir Queiroz
+    orcid: "https://orcid.org/0009-0001-6473-1879"
+    affiliation: "Fatec Rio Claro Prof. Álvares Gracioli"
+repository-code: "https://github.com/vladimirsejas/INDICIA"
+license: MIT
+version: 0.2.0
