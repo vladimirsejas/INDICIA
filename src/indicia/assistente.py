@@ -12,7 +12,7 @@ from .catalog import default_catalog, group_catalog_by_theme, search_catalog
 
 
 def _exibir_resultados(records, output_fn: Callable[[str], None], titulo: str) -> None:
-    output_fn(f"\\nResultados {titulo}:")
+    output_fn(f"\nResultados {titulo}:")
     for number, record in enumerate(records, start=1):
         status = "testado ao vivo" if record.live_tested else "não testado ao vivo"
         output_fn(
@@ -34,7 +34,7 @@ def assistente(
     themes = group_catalog_by_theme(catalog)
 
     while True:
-        output_fn("\\nTemas disponíveis:")
+        output_fn("\nTemas disponíveis:")
         available_themes = list(themes)
         for number, theme in enumerate(available_themes, start=1):
             output_fn(f"{number}. {theme}")
@@ -57,7 +57,7 @@ def assistente(
 
                 while True:
                     query = input_fn(
-                        f"\\nO que você procura em {theme}? (digite 'voltar' ou 'sair'): "
+                        f"\nO que você procura em {theme}? (digite 'voltar' ou 'sair'): "
                     ).strip()
                     if query.casefold() == "sair":
                         output_fn("Assistente encerrado.")
@@ -78,7 +78,10 @@ def assistente(
                     )
                     if selected_record is not None:
                         break
-                continue if selected_record is None else None
+                if selected_record == "sair":
+                    return
+                if selected_record is None:
+                    continue
             else:
                 if not theme_choice:
                     output_fn("Digite um número de tema ou uma palavra para pesquisar.")
@@ -92,6 +95,8 @@ def assistente(
                     continue
                 _exibir_resultados(results, output_fn, "no catálogo inteiro")
                 selected_record = _selecionar_resultado(results, input_fn, output_fn)
+                if selected_record == "sair":
+                    return
 
         if selected_record is None:
             continue
@@ -145,7 +150,7 @@ def _selecionar_resultado(results, input_fn, output_fn):
         choice = input_fn("Escolha o número do item (ou 'voltar'/'sair'): ").strip()
         if choice.casefold() == "sair":
             output_fn("Assistente encerrado.")
-            return None
+            return "sair"
         if choice.casefold() == "voltar":
             return None
         if choice.isdigit() and 1 <= int(choice) <= len(results):
