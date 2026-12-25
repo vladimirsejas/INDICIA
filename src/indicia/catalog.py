@@ -24,6 +24,19 @@ class DatasetRecord:
     download_command: str = ""
     live_tested: bool = False
     official_url: str = ""
+    theme: str = ""
+
+
+THEME_ORDER = ("Saúde", "População", "Economia")
+
+
+def group_catalog_by_theme(records: list[DatasetRecord]) -> dict[str, list[DatasetRecord]]:
+    """Group catalog records in the canonical theme order, omitting empty themes."""
+    return {
+        theme: [record for record in records if record.theme == theme]
+        for theme in THEME_ORDER
+        if any(record.theme == theme for record in records)
+    }
 
 
 def _normalize_search(value: str) -> str:
@@ -63,6 +76,7 @@ def default_catalog() -> list[DatasetRecord]:
             download_command="indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta ./dados",
             live_tested=True,
             official_url="https://sidra.ibge.gov.br/tabela/4709",
+            theme="População",
         ),
         DatasetRecord(
             "ibge_sidra_gdp_2022", "IBGE",
@@ -78,21 +92,7 @@ def default_catalog() -> list[DatasetRecord]:
             download_command="indicia baixar ibge --tabela 5938 --variavel 37 --periodo 2022 --coluna pib --pasta ./dados",
             live_tested=False,
             official_url="https://sidra.ibge.gov.br/tabela/5938",
-        ),
-        DatasetRecord(
-            "datasus_transferencia", "Ministério da Saúde / DATASUS",
-            "Transferência de arquivos do DATASUS",
-            "Portal oficial para arquivos de sistemas de informação em saúde.",
-            "https://datasus.saude.gov.br/transferencia-de-arquivos/",
-            "Depende do sistema e arquivo", "Brasil; varia por base", "Depende da base",
-            "não obtido", "Catálogo institucional; arquivo a identificar",
-            "DATASUS:transferencia-de-arquivos",
-            ("Dicionários, períodos, cobertura e regras variam por sistema.",
-             "Microdados podem exigir cuidados de privacidade e agregação."),
-            "Verificar documentação, finalidade, restrições e regras de uso de cada arquivo.",
-            code="A identificar no portal oficial",
-            live_tested=False,
-            official_url="https://datasus.saude.gov.br/transferencia-de-arquivos/",
+            theme="Economia",
         ),
         DatasetRecord(
             "ipea_data_portal", "Instituto de Pesquisa Econômica Aplicada (IPEA)",
@@ -107,6 +107,7 @@ def default_catalog() -> list[DatasetRecord]:
             code="Consultar código da série no portal",
             live_tested=False,
             official_url="https://www.ipeadata.gov.br/",
+            theme="Economia",
         ),
         DatasetRecord(
             "bcb_sgs_4390_2020_2024", "Banco Central do Brasil",
@@ -121,6 +122,7 @@ def default_catalog() -> list[DatasetRecord]:
             download_command="indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta ./dados",
             live_tested=True,
             official_url="https://api.bcb.gov.br/dados/serie/bcdata.sgs.4390/dados?formato=json&dataInicial=01/01/2020&dataFinal=31/12/2024",
+            theme="Economia",
         ),
         DatasetRecord(
             "ipea_precos12_ipca12", "Instituto de Pesquisa Econômica Aplicada (IPEA)",
@@ -135,6 +137,7 @@ def default_catalog() -> list[DatasetRecord]:
             download_command="indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados",
             live_tested=True,
             official_url="https://www.ipeadata.gov.br/ExibeSerie.aspx?serid=36482",
+            theme="Economia",
         ),
         DatasetRecord(
             "ipea_precos12_ipcag12", "Instituto de Pesquisa Econômica Aplicada (IPEA)",
@@ -149,6 +152,7 @@ def default_catalog() -> list[DatasetRecord]:
             download_command="indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta ./dados",
             live_tested=True,
             official_url="https://www.ipeadata.gov.br/ExibeSerie.aspx?serid=38513",
+            theme="Economia",
         ),
     ]
 
