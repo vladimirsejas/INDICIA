@@ -854,17 +854,17 @@ def assistente(
             if arguments[:2] == ["baixar", "datasus"] and dataset == "sim":
                 resposta_entenda = _perguntar_entenda_sim(input_fn, output_fn)
                 if resposta_entenda == "sair":
-                    output_fn("Assistente encerrado.")
-                    return
-                if resposta_entenda == "sim":
-                    explicacao = explain_sim_csv(receipt["csv"])
-                    for mensagem in explicacao["screen"]:
-                        output_fn(mensagem)
-                    output_fn(f"Relatório completo salvo ao lado do CSV: {explicacao['report']}")
-                depois = _contar_na_cidade(
-                    receipt["csv"], dataset, state, year, destination,
-                    input_fn, output_fn, http_get,
-                )
+                    depois = "sair"
+                else:
+                    if resposta_entenda == "sim":
+                        explicacao = explain_sim_csv(receipt["csv"])
+                        for mensagem in explicacao["screen"]:
+                            output_fn(mensagem)
+                        output_fn(f"Relatório completo salvo ao lado do CSV: {explicacao['report']}")
+                    depois = _contar_na_cidade(
+                        receipt["csv"], dataset, state, year, destination,
+                        input_fn, output_fn, http_get,
+                    )
             elif arguments[:2] == ["baixar", "datasus"]:
                 depois = _contar_na_cidade(
                     receipt["csv"], dataset, state, year, destination,
