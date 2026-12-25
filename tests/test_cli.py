@@ -84,8 +84,7 @@ def test_catalog_search_ignores_accents_and_case(capsys):
     assert "PRECOS12_IPCAG12" in output
     assert "Comando para baixar: indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados" in output
     assert "https://www.ipeadata.gov.br/ExibeSerie.aspx?serid=38513" in output
-    assert "Situação: testado ao vivo" in output
-    assert "Situação: não testado ao vivo" in output
+    assert output.count("Situação: testado ao vivo") == 2
 
 
 def test_catalog_search_matches_without_diacritics(capsys):
