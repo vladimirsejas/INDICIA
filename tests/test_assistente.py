@@ -283,3 +283,43 @@ def test_assistente_uses_plain_names_for_every_theme():
     assert "Quantas pessoas moram em cada cidade" in texto
     assert "Juros Selic, mês a mês" in texto
     assert "SIDRA" not in texto
+
+
+def test_assistente_finds_city_by_name_without_code(tmp_path):
+    import json
+
+    payload = json.dumps([
+        {"NC": "Nível Territorial (Código)", "V": "Valor", "D1C": "Município (Código)",
+         "D1N": "Município", "D2C": "Variável (Código)"},
+        {"NC": "6", "V": "1139047", "D1C": "3509502", "D1N": "Campinas - SP", "D2C": "93"},
+        {"NC": "6", "V": "5000", "D1C": "4204103", "D1N": "Campo Alegre - SC", "D2C": "93"},
+        {"NC": "6", "V": "200000", "D1C": "3543907", "D1N": "Rio Claro (SP)", "D2C": "93"},
+    ]).encode("utf-8")
+    responses = iter(["2", "1", "s", "campinas", "rio claro", "xyz", "", "sair"])
+    saida = []
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=saida.append,
+        pasta=tmp_path,
+        http_get=lambda url, timeout: payload,
+    )
+
+    assert "Campinas - SP: 1.139.047 moradores" in saida
+    assert "Rio Claro (SP): 200.000 moradores" in saida
+    assert any("Não achei essa cidade" in message for message in saida)
+    assert any("não precisa" in message for message in saida)
+
+
+def test_assistente_accepts_state_name_and_every_question_gives_example():
+    perguntas = []
+    responses = iter(["1", "1", "são paulo", "voltar", "sair"])
+    saida = []
+
+    def responder(pergunta):
+        perguntas.append(pergunta)
+        return next(responses)
+
+    assistente(input_fn=responder, output_fn=saida.append)
+
+    assert any("De qual ano?" in pergunta for pergunta in perguntas)
+    assert any("por exemplo SP ou São Paulo" in pergunta for pergunta in perguntas)

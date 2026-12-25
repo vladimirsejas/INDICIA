@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import shlex
+import unicodedata
 from pathlib import Path
 from typing import Callable
 
@@ -30,10 +31,77 @@ NOMES_SIMPLES = {
 }
 
 
+TABELAS_POR_CIDADE = {"ibge_sidra_population_2022", "ibge_sidra_gdp_2022"}
+
+
 AJUDA_ERRO = (
     "O que fazer: confira a internet, o estado e o ano, e tente de novo. "
     "Se o arquivo já existe na pasta, ele não é substituído."
 )
+
+
+ESTADOS = {
+    "AC": "Acre", "AL": "Alagoas", "AP": "Amapá", "AM": "Amazonas", "BA": "Bahia",
+    "CE": "Ceará", "DF": "Distrito Federal", "ES": "Espírito Santo", "GO": "Goiás",
+    "MA": "Maranhão", "MT": "Mato Grosso", "MS": "Mato Grosso do Sul",
+    "MG": "Minas Gerais", "PA": "Pará", "PB": "Paraíba", "PR": "Paraná",
+    "PE": "Pernambuco", "PI": "Piauí", "RJ": "Rio de Janeiro",
+    "RN": "Rio Grande do Norte", "RS": "Rio Grande do Sul", "RO": "Rondônia",
+    "RR": "Roraima", "SC": "Santa Catarina", "SP": "São Paulo", "SE": "Sergipe",
+    "TO": "Tocantins",
+}
+
+# coluna de valor -> como mostrar o número de uma cidade
+UNIDADES_CIDADE = {"populacao": "moradores", "pib": "mil reais (PIB)"}
+
+
+def _sem_acento(texto: str) -> str:
+    decomposto = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in decomposto if not unicodedata.combining(c)).casefold().strip()
+
+
+def _sigla_do_estado(resposta: str) -> str:
+    """Aceita a sigla ou o nome do estado, com ou sem acento."""
+    procurado = _sem_acento(resposta)
+    for sigla, nome in ESTADOS.items():
+        if _sem_acento(nome) == procurado:
+            return sigla
+    return resposta
+
+
+def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
+    """Mostra o valor de uma cidade pelo nome; não exige código."""
+    import pandas as pd
+
+    tabela = pd.read_csv(caminho_csv, dtype={"municipality_code": str})
+    if "municipality_name" not in tabela.columns:
+        return
+    coluna = next((c for c in UNIDADES_CIDADE if c in tabela.columns), None)
+    if coluna is None:
+        return
+    nomes = tabela["municipality_name"].astype(str)
+    completos = nomes.map(_sem_acento)
+    # os nomes vêm como "Campinas - SP" ou "Campinas (SP)"
+    cidades = completos.str.replace(r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True)
+    while True:
+        resposta = input_fn(
+            "Quer ver uma cidade agora? Escreva o nome dela (exemplo: Campinas) "
+            "e aperte Enter. Para pular, só aperte Enter: "
+        )
+        procurado = _sem_acento(resposta)
+        if procurado in {"", "sair", "voltar", "n", "não", "nao"}:
+            return
+        achadas = tabela[(cidades == procurado) | (completos == procurado)]
+        if achadas.empty:
+            achadas = tabela[completos.str.contains(procurado, regex=False)]
+        if achadas.empty:
+            output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
+            continue
+        for _, linha in achadas.head(15).iterrows():
+            numero = f"{linha[coluna]:,.0f}".replace(",", ".")
+            output_fn(f"{linha['municipality_name']}: {numero} {UNIDADES_CIDADE[coluna]}")
+        if len(achadas) > 15:
+            output_fn("Há mais cidades com esse pedaço de nome. Escreva o nome inteiro.")
 
 
 def _listar_opcoes(records, output_fn: Callable[[str], None], tema: str) -> None:
@@ -66,20 +134,26 @@ def _confirmar(input_fn, output_fn, prompt: str) -> str:
 
 def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
     while True:
-        uf = input_fn("Digite a sigla do estado, por exemplo SP, RJ ou AC (ou 'voltar'/'sair'): ").strip()
+        uf = input_fn(
+            "De qual estado? Escreva as 2 letras ou o nome, por exemplo SP ou São Paulo "
+            "(ou 'voltar'/'sair'): "
+        ).strip()
         if uf.casefold() == "sair":
             return "sair"
         if uf.casefold() == "voltar":
             return "voltar"
         try:
-            state, _ = validate_request(dataset, uf, 2000)
+            state, _ = validate_request(dataset, _sigla_do_estado(uf), 2000)
         except Exception as exc:
             output_fn(str(exc))
             continue
         break
 
     while True:
-        raw_year = input_fn("Digite o ano, por exemplo 2022 (ou 'voltar'/'sair'): ").strip()
+        raw_year = input_fn(
+            "De qual ano? Escreva com 4 números, por exemplo 2021. Os anos mais "
+            "recentes podem ainda não estar publicados (ou 'voltar'/'sair'): "
+        ).strip()
         if raw_year.casefold() == "sair":
             return "sair"
         if raw_year.casefold() == "voltar":
@@ -115,8 +189,8 @@ def assistente(
         selected_record = None
         while selected_record is None:
             theme_choice = input_fn(
-                "Escolha um tema pelo número ou digite um termo para buscar "
-                "no catálogo inteiro (ou 'sair'): "
+                "Sobre qual assunto? Escreva 1, 2 ou 3 e aperte Enter. Para procurar, "
+                "escreva uma palavra, como inflação (ou 'sair'): "
             ).strip()
             if theme_choice.casefold() == "sair":
                 output_fn("Assistente encerrado.")
@@ -131,8 +205,8 @@ def assistente(
                 while True:
                     _listar_opcoes(themes[theme], output_fn, theme)
                     query = input_fn(
-                        "Digite o número da opção, ou uma palavra para procurar "
-                        "(ou 'voltar'/'sair'): "
+                        "Qual você quer? Escreva o número que está antes dela e aperte "
+                        "Enter (ou 'voltar'/'sair'): "
                     ).strip()
                     if query.casefold() == "sair":
                         output_fn("Assistente encerrado.")
@@ -190,6 +264,12 @@ def assistente(
             )
             continue
 
+        if record.dataset_id in TABELAS_POR_CIDADE:
+            output_fn(
+                "\nVem o Brasil inteiro, com o nome de cada cidade. Você não precisa "
+                "de código. Depois de baixar, eu pergunto qual cidade você quer ver."
+            )
+
         arguments = shlex.split(record.download_command)
         if arguments and arguments[0] == "indicia":
             arguments = arguments[1:]
@@ -222,7 +302,8 @@ def assistente(
 
         confirmation = _confirmar(
             input_fn, output_fn,
-            "Posso baixar? Digite s para sim ou n para não (ou 'voltar'/'sair'): ",
+            "Posso baixar? Escreva a letra s (sim) ou n (não) e aperte Enter "
+            "(ou 'voltar'/'sair'): ",
         )
         if confirmation == "sair":
             return
@@ -254,6 +335,7 @@ def assistente(
             output_fn(f"Linhas: {receipt['rows']}")
             output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
             output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
+            _consultar_cidades(receipt["csv"], input_fn, output_fn)
         except Exception as exc:
             output_fn(str(exc) or exc.__class__.__name__)
             output_fn(AJUDA_ERRO)
