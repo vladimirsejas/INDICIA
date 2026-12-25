@@ -153,7 +153,7 @@ def default_catalog() -> list[DatasetRecord]:
         DatasetRecord(
             "ibge_sidra_population_gdp_2022", "IBGE",
             "População e PIB de cada cidade, juntos (2022)",
-            "Tabela municipal integrada com população do Censo 2022 e PIB por pessoa; combina as tabelas SIDRA 4709 e 5938 e preserva municípios sem correspondência com campos vazios.",
+            "Tabela integrada com população do Censo 2022 e PIB por pessoa; combina as tabelas SIDRA 4709 e 5938 e preserva cidades sem correspondência com campos vazios.",
             "https://apisidra.ibge.gov.br/values/t/4709/n6/all/v/93/p/2022; https://apisidra.ibge.gov.br/values/t/5938/n6/all/v/37/p/2022",
             "2022", "Brasil; municípios", "município", "não obtido",
             "SIDRA 4709/93 e 5938/37; período 2022", "SIDRA:POPULACAO:PIB:2022",
