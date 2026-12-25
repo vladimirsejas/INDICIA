@@ -373,3 +373,18 @@ def test_assistente_counts_deaths_in_a_city_and_reuses_existing_file(tmp_path, m
     assert "Campinas - SP: 2 mortes de moradores em 2021" in saida
     assert any("já tinha baixado" in message for message in saida)
     assert saida[-1] == "Assistente encerrado."
+
+
+def test_assistente_accepts_numbers_and_yes_written_like_people_write():
+    from indicia.assistente import _numero, _sigla_do_estado
+
+    for escrito in ("um", "1.", "opção 1", "1)"):
+        assert _numero(escrito) == "1", escrito
+    assert _sigla_do_estado("São Paulo capital") == "SP"
+    assert _sigla_do_estado("Mato Grosso do Sul") == "MS"
+    assert _sigla_do_estado("Paraíba") == "PB"
+
+    fila = iter(["dois", "um", "não quero", "sair"])
+    saida = []
+    assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append)
+    assert "Download cancelado." in saida

@@ -64,8 +64,9 @@ def _sem_acento(texto: str) -> str:
 def _sigla_do_estado(resposta: str) -> str:
     """Aceita a sigla ou o nome do estado, com ou sem acento."""
     procurado = _sem_acento(resposta)
-    for sigla, nome in ESTADOS.items():
-        if _sem_acento(nome) == procurado:
+    procurado = re.sub(r"^(estado|de|do|da)\s+", "", procurado)
+    for sigla, nome in sorted(ESTADOS.items(), key=lambda par: -len(par[1])):
+        if re.match(rf"{_sem_acento(nome)}(\b|$)", procurado):
             return sigla
     return resposta
 
@@ -97,6 +98,21 @@ def _comando(resposta: str) -> str:
     if texto in PALAVRAS_AJUDA:
         return "ajuda"
     return texto
+
+
+NUMEROS = {
+    "um": "1", "uma": "1", "primeiro": "1", "primeira": "1", "dois": "2", "duas": "2",
+    "segundo": "2", "segunda": "2", "tres": "3", "terceiro": "3", "terceira": "3",
+    "quatro": "4", "cinco": "5",
+}
+
+
+def _numero(resposta: str) -> str:
+    """Transforma 'um', '1.', '1)' ou 'opção 1' em '1'; o resto volta igual."""
+    texto = re.sub(r"^(opcao|numero|o|a|n\.?)\s+", "", _comando(resposta))
+    texto = texto.rstrip(".)º° ")
+    texto = NUMEROS.get(texto, texto)
+    return texto if texto.isdigit() else resposta
 
 
 def _procurar(records, consulta: str):
@@ -235,6 +251,9 @@ def _exibir_resultados(records, output_fn: Callable[[str], None], titulo: str) -
 def _confirmar(input_fn, output_fn, prompt: str) -> str:
     while True:
         answer = _comando(input_fn(prompt))
+        primeira = re.split(r"[\s,.;!]+", answer)[0]
+        if primeira in PALAVRAS_SIM | PALAVRAS_NAO:
+            answer = primeira
         if answer in PALAVRAS_SIM:
             return "sim"
         if answer in PALAVRAS_NAO:
@@ -276,6 +295,7 @@ def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
         ).strip()
         if _comando(raw_year) in {"sair", "voltar"}:
             return _comando(raw_year)
+        raw_year = re.sub(r"(?i)^ano\s+|[.\s]", "", raw_year)
         try:
             if not raw_year.isdigit():
                 raise ValueError("Informe o ano usando somente números.")
@@ -321,6 +341,8 @@ def assistente(
                 if _sem_acento(theme) == _comando(theme_choice):
                     theme_choice = str(number)
 
+            theme_choice = _numero(theme_choice)
+
             if theme_choice.isdigit():
                 if not 1 <= int(theme_choice) <= len(available_themes):
                     output_fn("Opção inválida. Informe um dos números dos temas ou um termo de busca.")
@@ -341,6 +363,7 @@ def assistente(
                     if not query or _comando(query) == "ajuda":
                         output_fn("Digite o número de uma das opções ou uma palavra.")
                         continue
+                    query = _numero(query)
                     if query.isdigit():
                         if not 1 <= int(query) <= len(themes[theme]):
                             output_fn("Não existe essa opção. Digite um dos números da lista.")
@@ -371,7 +394,8 @@ def assistente(
                 if not results:
                     output_fn(
                         f"Nenhum resultado encontrado para '{theme_choice}' no catálogo inteiro. "
-                        "Tente outra palavra."
+                        "Se é o nome de uma cidade, escolha antes o assunto: 1 para mortes "
+                        "e nascimentos, 2 para moradores, 3 para PIB. A cidade eu pergunto depois."
                     )
                     continue
                 _exibir_resultados(results, output_fn, "no catálogo inteiro")
@@ -479,6 +503,7 @@ def _selecionar_resultado(results, input_fn, output_fn):
             return "sair"
         if _comando(choice) == "voltar":
             return None
+        choice = _numero(choice)
         if choice.isdigit() and 1 <= int(choice) <= len(results):
             return results[int(choice) - 1]
         output_fn("Opção inválida. Escreva o número que está antes do item, ou 'voltar'.")
