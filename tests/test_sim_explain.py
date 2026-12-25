@@ -81,8 +81,8 @@ def test_missing_sidecar_and_unknown_column_are_explained_without_inventing(tmp_
 def test_age_and_fields_without_pdf_verification_remain_unavailable():
     fields = load_sim_dictionary()["fields"]
     assert fields["IDADE"]["status"] == "unavailable"
-    assert fields["CODMUNOCOR"]["status"] == "unavailable"
-    assert fields["LOCOCOR"]["status"] == "unavailable"
+    assert fields["CODMUNOCOR"]["status"] == "verified"
+    assert fields["LOCOCOR"]["status"] == "verified"
 
 
 def test_report_does_not_overwrite_an_existing_report(tmp_path):
@@ -99,8 +99,8 @@ def test_dictionary_contains_verified_and_unavailable_sim_fields():
     assert fields["SEXO"]["accepted_codes"]["9"] == "Ignorado"
     assert fields["RACACOR"]["accepted_codes"]["5"] == "Indígena"
     assert fields["IDADE"]["status"] == "unavailable"
-    assert fields["CODMUNOCOR"]["status"] == "unavailable"
-    assert fields["LOCOCOR"]["status"] == "unavailable"
+    assert fields["CODMUNOCOR"]["status"] == "verified"
+    assert fields["LOCOCOR"]["status"] == "verified"
 
 
 def test_explanation_reports_known_unknown_columns_codes_and_empty_values(tmp_path):
@@ -145,3 +145,16 @@ def test_missing_sidecar_is_reported_without_inventing_origin(tmp_path):
     assert "Resumo da planilha: 1 linha e 2 colunas." in report, report
     assert "Não encontrei o arquivo de origem .origem.json" in report
     assert "CODMUNRES" not in report
+
+
+def test_place_of_death_keeps_hospital_apart_from_other_health_units():
+    import json
+    from pathlib import Path
+
+    import indicia
+
+    path = Path(indicia.__file__).parent / "data" / "sim_dictionary.json"
+    codes = json.loads(path.read_text(encoding="utf-8"))["fields"]["LOCOCOR"]["accepted_codes"]
+    assert codes["1"] == "Hospital"
+    assert codes["2"] == "Outro estabelecimento de saúde"
+    assert set(codes) == {"1", "2", "3", "4", "5", "6", "9"}

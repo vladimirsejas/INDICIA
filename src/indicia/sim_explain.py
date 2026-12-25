@@ -69,7 +69,7 @@ def _origin_sentences(csv_path: Path) -> list[str]:
 def _explain_column(name: str, values: pd.Series, definition: dict) -> list[str]:
     lines = [f"{definition['name_pt']} ({name}). {definition['meaning']}"]
     if definition.get("format"):
-        lines.append(f"Formato: {definition['format']}.")
+        lines.append(f"Formato: {definition['format'].rstrip('.')}.")
     accepted = definition.get("accepted_codes")
     if isinstance(accepted, dict):
         codes = "; ".join(f"{code} significa {label}" for code, label in accepted.items())

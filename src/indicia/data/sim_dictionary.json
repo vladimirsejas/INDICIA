@@ -4,8 +4,8 @@
     "publisher": "Ministério da Saúde — CGIAE / SIM",
     "version": "06/2025",
     "official_url": "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/Dicionario_SIM_2025.pdf",
-    "transcription_note": "Definições transcritas do dicionário oficial do SIM conforme o esquema curado do PySUS 2.12.4. O esquema documenta somente os campos listados abaixo; os demais permanecem sem definição.",
-    "access_note": "Não consegui abrir o PDF oficial do SIM 06/2025 nesta execução; os verbetes já cadastrados não foram revalidados e nenhuma definição foi acrescentada a partir de outra fonte."
+    "transcription_note": "Definições transcritas do dicionário oficial do SIM conforme o esquema curado do PySUS 2.12.4. O esquema documenta somente os campos listados abaixo; os demais permanecem sem definição. LOCOCOR e CODMUNOCOR foram conferidos depois diretamente no PDF oficial, com redação própria.",
+    "access_note": "LOCOCOR e CODMUNOCOR foram lidos no PDF oficial 06/2025. Os demais verbetes vêm do esquema do PySUS e não foram revalidados no PDF nesta etapa. IDADE continua sem definição."
   },
   "fields": {
     "DTOBITO": {
@@ -72,19 +72,27 @@
     },
     "CODMUNOCOR": {
       "name_pt": "Município de ocorrência",
-      "meaning": null,
+      "meaning": "Código do município onde ocorreu o óbito.",
       "accepted_codes": null,
-      "format": null,
-      "care": null,
-      "status": "unavailable"
+      "format": "Código numérico do município",
+      "care": "Pode ser diferente do município de residência (CODMUNRES). Não troque um pelo outro.",
+      "status": "verified"
     },
     "LOCOCOR": {
       "name_pt": "Local de ocorrência",
-      "meaning": null,
-      "accepted_codes": null,
+      "meaning": "Local onde ocorreu o óbito.",
+      "accepted_codes": {
+        "1": "Hospital",
+        "2": "Outro estabelecimento de saúde",
+        "3": "Domicílio",
+        "4": "Via pública",
+        "5": "Outros",
+        "6": "Aldeia indígena",
+        "9": "Ignorado"
+      },
       "format": null,
-      "care": null,
-      "status": "unavailable"
+      "care": "O código 2 é separado de hospital: não some 1 e 2 como se fossem a mesma coisa sem dizer isso. Vazio e 9 não informam o local.",
+      "status": "verified"
     },
     "CAUSABAS": {
       "name_pt": "Causa básica",
