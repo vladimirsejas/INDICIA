@@ -11,26 +11,26 @@ from indicia.assistente import (
 
 
 PERSONAS = [
-    ("enfermeira", "quantas mortes houve em Rio Claro em 2021", "mortes"),
-    ("aposentado", "quero saber dos obitos", "mortes"),
-    ("cuidadora", "quantos obtos teve", "mortes"),
-    ("jornalista", "preciso de números de falecimentos", "mortes"),
-    ("professora", "quantos nascidos vivos teve", "nascimentos"),
-    ("agente de saúde", "quantos bebes nasceram", "nascimentos"),
-    ("mãe", "quantos nacimentos teve", "nascimentos"),
-    ("gestor", "quero consultar natalidade", "nascimentos"),
-    ("estudante de enfermagem", "nascimentos por estado", "nascimentos"),
-    ("moradora", "quantos habitantes tem Rio Claro", "moradores"),
-    ("aposentada", "qual a populacoa da cidade", "moradores"),
-    ("servidor municipal", "população do município", "moradores"),
-    ("comerciante", "quantas pessoas moram na cidade", "moradores"),
-    ("pesquisadora", "dados do censo populacional", "moradores"),
-    ("contador", "quero o pib do município", "PIB"),
-    ("vereador iniciante", "riqueza produzida na cidade", "PIB"),
+    ("enfermeira", "quantas mortes houve em Rio Claro em 2021", "óbitos"),
+    ("aposentado", "quero saber dos obitos", "óbitos"),
+    ("cuidadora", "quantos obtos teve", "óbitos"),
+    ("jornalista", "preciso de números de falecimentos", "óbitos"),
+    ("professora", "quantos nascidos vivos teve", "nascidos vivos"),
+    ("agente de saúde", "quantos bebes nasceram", "nascidos vivos"),
+    ("mãe", "quantos nacimentos teve", "nascidos vivos"),
+    ("gestor", "quero consultar natalidade", "nascidos vivos"),
+    ("estudante de enfermagem", "nascimentos por estado", "nascidos vivos"),
+    ("moradora", "quantos habitantes tem Rio Claro", "população"),
+    ("aposentada", "qual a populacoa da cidade", "população"),
+    ("servidor municipal", "população do município", "população"),
+    ("comerciante", "quantas pessoas moram na cidade", "população"),
+    ("pesquisadora", "dados do censo populacional", "população"),
+    ("contador", "quero o pib do município", "Produto Interno Bruto"),
+    ("vereador iniciante", "riqueza produzida na cidade", "Produto Interno Bruto"),
     ("economista leigo", "qual a taxa selci", "Selic"),
-    ("pequeno empresário", "quanto estão os juros", "juros"),
+    ("pequeno empresário", "quanto estão os juros", "Taxa de juros Selic"),
     ("dona de casa", "preço e índice da inflação", "IPCA"),
-    ("jornalista local", "inflação mensal em porcentagem", "inflação"),
+    ("jornalista local", "inflação mensal em porcentagem", "taxa de variação mensal"),
 ]
 
 
@@ -41,7 +41,7 @@ def test_vinte_personas_conseguem_encontrar_uma_fonte_sem_programar(
     """A primeira resposta pode ser uma frase, não precisa ser um código ou menu."""
     respostas = iter(
         [frase, "1", "SP", "2021", "não", "sair"]
-        if esperado in {"mortes", "nascimentos"}
+        if esperado in {"óbitos", "nascidos vivos"}
         else [frase, "1", "não", "sair"]
     )
     mensagens = []
