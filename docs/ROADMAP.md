@@ -4,7 +4,7 @@ Este documento registra o estado implementado observado no código da branch de 
 
 ## Estado do produto
 
-A versão 0.2.0 reúne os seguintes grupos de capacidade:
+A versão de distribuição está alinhada em pyproject.toml, indicia.__version__, CITATION.cff e no identificador HTTP User-Agent: 0.2.0. A versão 0.2.0 reúne os seguintes grupos de capacidade:
 
 ### Descoberta e aquisição
 - Catálogo curado, busca local por tema e palavras e fichas de fontes.
