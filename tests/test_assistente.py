@@ -388,3 +388,43 @@ def test_assistente_accepts_numbers_and_yes_written_like_people_write():
     saida = []
     assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append)
     assert "Download cancelado." in saida
+
+
+def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import indicia.assistente as assistant_module
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    csv_path.write_text(
+        "DTOBITO,SEXO,RACACOR,IDADE\\n01012022,M,1,34\\n02012022,X,8,\\n",
+        encoding="utf-8",
+    )
+    metadata_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    metadata_path.write_text(json.dumps({
+        "institution": "DATASUS SIM",
+        "source_url": "https://example.invalid/source",
+        "parameters": {"uf": "AC", "ano": 2022},
+    }), encoding="utf-8")
+    original_hash = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+
+    monkeypatch.setattr(
+        assistant_module,
+        "_baixar",
+        lambda *args, **kwargs: ({
+            "csv": str(csv_path), "provenance": str(metadata_path), "rows": 2
+        }, False, None),
+    )
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "sim quero", "n", "sair"])
+    messages = []
+    assistant_module.assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    report = tmp_path / "datasus_sim_AC_2022.entenda.md"
+    assert report.exists()
+    assert any("Planilha SIM: 2 linhas e 4 colunas" in message for message in messages)
+    assert any("Relatório completo salvo ao lado do CSV" in message for message in messages)
+    assert hashlib.sha256(csv_path.read_bytes()).hexdigest() == original_hash
