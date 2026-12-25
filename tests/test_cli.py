@@ -208,3 +208,12 @@ def test_catalog_finds_selic_and_juros_terms(capsys):
         assert "SGS 4390" in output
         assert "Taxa de juros Selic acumulada no mês" in output
         assert "% a.m." in output
+
+
+
+def test_catalog_list_groups_populated_themes_and_omits_datasus(capsys):
+    assert main(["catalog", "list"]) == 0
+    output = capsys.readouterr().out
+    assert output.index("População") < output.index("Economia")
+    assert "Saúde" not in output
+    assert "DATASUS" not in output
