@@ -209,7 +209,11 @@ def assistente(
                 output_fn(message or "Não foi possível concluir o download.")
                 continue
 
-            receipt = json.loads(captured_out.getvalue())
+            captured_text = captured_out.getvalue()
+            json_start = captured_text.find("{")
+            if json_start < 0:
+                raise ValueError(captured_err.getvalue().strip() or "A CLI não retornou o comprovante do download.")
+            receipt = json.loads(captured_text[json_start:])
             output_fn(f"Arquivo salvo em: {receipt['csv']}")
             output_fn(f"Linhas: {receipt['rows']}")
             output_fn(f"Registro de proveniência: {receipt['provenance']}")
