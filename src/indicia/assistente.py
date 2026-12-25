@@ -745,8 +745,8 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
     """
     while True:
         resposta = _comando(input_fn(
-            "Quer levar este arquivo para o seu computador agora? Escreva s (sim) ou n (não) "
-            "e aperte Enter: "
+            "Quer baixar este arquivo para a pasta Downloads do seu computador agora? "
+            "Escreva s (sim) ou n (não) e aperte Enter: "
         ))
         if resposta == "sair":
             return "sair"
