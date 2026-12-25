@@ -428,3 +428,16 @@ def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path
     assert any("Planilha SIM: 2 linhas e 4 colunas" in message for message in messages)
     assert any("Relatório completo salvo ao lado do CSV" in message for message in messages)
     assert hashlib.sha256(csv_path.read_bytes()).hexdigest() == original_hash
+
+
+def test_assistente_entenda_sim_accepts_nao_sei_and_sentence_answers():
+    from indicia.assistente import _perguntar_entenda_sim
+
+    responses = iter(["não sei", "não quero"])
+    messages = []
+    answer = _perguntar_entenda_sim(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+    )
+    assert answer == "nao"
+    assert any("Pode responder sim" in message for message in messages)
