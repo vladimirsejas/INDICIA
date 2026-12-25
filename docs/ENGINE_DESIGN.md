@@ -11,7 +11,7 @@ Interfaces disponíveis:
 - assistente interativo em terminal, também utilizável em notebook/Colab;
 - API Python importável.
 
-A versão 0.2.0 não oferece GUI desktop, aplicação web, serviço remoto, banco de dados remoto ou registry dinâmico de plugins. A arquitetura é um monólito modular local.
+A versão do pacote está declarada como 0.2.0 em pyproject.toml, indicia.__version__ e CITATION.cff; o identificador HTTP User-Agent também foi alinhado para INDICIA/0.2.0. A versão 0.2.0 não oferece GUI desktop, aplicação web, serviço remoto, banco de dados remoto ou registry dinâmico de plugins. A arquitetura é um monólito modular local.
 
 ## 2. Fluxos principais
 
