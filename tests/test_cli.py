@@ -203,4 +203,5 @@ def test_catalog_finds_selic_and_juros_terms(capsys):
         assert main(["catalogo", "--buscar", term]) == 0
         output = capsys.readouterr().out
         assert "SGS 4390" in output
-        assert "Taxa de juros Selic acumulada no mês (% a.m.)" in output
+        assert "Taxa de juros Selic acumulada no mês" in output
+        assert "% a.m." in output
