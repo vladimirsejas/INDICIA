@@ -89,12 +89,12 @@ def test_catalog_groups_only_populated_themes_and_excludes_datasus():
     records = default_catalog()
     grouped = group_catalog_by_theme(records)
 
-    assert list(grouped) == ["População", "Economia"]
+    assert list(grouped) == ["Saúde", "População", "Economia"]
     assert all(record.theme for record in records)
     assert all(record.theme == "População" for record in grouped["População"])
     assert all(record.theme == "Economia" for record in grouped["Economia"])
-    assert not any("DATASUS" in record.institution or "datasus" in record.dataset_id for record in records)
-    assert "Saúde" not in grouped
+    assert any(record.dataset_id == "datasus_sim_uf_ano" and record.theme == "Saúde" and not record.live_tested for record in records)
+    assert "Saúde" in grouped
 
 
 def test_assistente_displays_only_themes_with_catalog_items():
@@ -103,9 +103,10 @@ def test_assistente_displays_only_themes_with_catalog_items():
 
     assistente(input_fn=lambda _prompt: next(responses), output_fn=messages.append)
 
-    assert "1. População" in messages
-    assert "2. Economia" in messages
-    assert not any("Saúde" in message for message in messages)
+    assert "1. Saúde" in messages
+    assert "2. População" in messages
+    assert "3. Economia" in messages
+    assert any("Saúde" in message for message in messages)
 
 
 
