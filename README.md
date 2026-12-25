@@ -105,7 +105,7 @@ As quatro consultas efetivamente testadas ao vivo em 24/12/2026 são:
 | IPEA Ipeadata | `PRECOS12_IPCA12` | 564 | `indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados` |
 | IPEA Ipeadata | `PRECOS12_IPCAG12` | 563 | `indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta ./dados` |
 
-A série `PRECOS12_IPCAG12` (taxa de variação mensal do IPCA) foi testada ao vivo em 24/12/2026 e retornou 563 registros. Não confundir o número-índice `PRECOS12_IPCA12` com a taxa percentual de inflação.
+A série `PRECOS12_IPCAG12` (taxa de variação mensal do IPCA) foi testada ao vivo em 24/12/2026 e retornou 563 linhas de dados. Não confundir o número-índice `PRECOS12_IPCA12` com a taxa percentual de inflação.
 
 ## Resiliência dos downloads
 
