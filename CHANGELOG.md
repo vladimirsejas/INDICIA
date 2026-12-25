@@ -37,4 +37,5 @@
 - O download genérico não retoma transferências nem extrai ZIP.
 - A validação ao vivo é restrita aos pedidos explicitamente registrados; outras séries e recortes não estão implicitamente validados.
 - O uso real do notebook/Colab não foi validado nesta etapa.
+- O smoke test externo pode receber HTTP 403 ocasional do IBGE; duas execuções anteriores passaram. Esse teste é informativo e não bloqueia a suíte determinística.
 
