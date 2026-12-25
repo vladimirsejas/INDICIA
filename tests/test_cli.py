@@ -155,7 +155,6 @@ def test_real_http_get_for_all_connectors_patches_only_urlopen(tmp_path, monkeyp
         return FakeResponse(json_module.dumps(payload, ensure_ascii=False).encode("utf-8"))
 
     monkeypatch.setattr(source_module, "urlopen", fake_urlopen)
-    monkeypatch.setattr(source_module.time, "sleep", lambda delay: None)
 
     commands = [
         ["baixar", "ibge", "--tabela", "4709", "--variavel", "93", "--periodo", "2022",
@@ -184,7 +183,6 @@ def test_real_http_get_network_failure_is_localized_without_traceback(tmp_path, 
         raise TimeoutError("simulated timeout")
 
     monkeypatch.setattr(source_module, "urlopen", failing_urlopen)
-    monkeypatch.setattr(source_module.time, "sleep", lambda delay: None)
 
     result = main(
         ["baixar", "bcb", "--codigo", "4390", "--inicio", "01/01/2020",
