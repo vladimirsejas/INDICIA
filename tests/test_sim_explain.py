@@ -72,7 +72,7 @@ def test_missing_sidecar_and_unknown_column_are_explained_without_inventing(tmp_
     csv_path.write_text("DTOBITO,CAUSABAS,DESCONHECIDA\n01012022,I219,x\n", encoding="utf-8")
     result = explain_sim_csv(csv_path)
     report = open(result["report"], encoding="utf-8").read()
-    assert "Resumo da planilha: 1 linhas e 3 colunas." in report
+    assert "Resumo da planilha: 1 linha e 3 colunas." in report
     assert "DESCONHECIDA: 0 vazio(s)" in report
     assert "Não encontrei o arquivo de origem .origem.json" in report
     assert "CODMUNRES" not in report
