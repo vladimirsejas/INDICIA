@@ -107,6 +107,18 @@ def _numeric_column(values: pd.Series, decimal: str) -> pd.Series | None:
         normalized = present
     if not present.map(lambda value: bool(pattern.fullmatch(value))).all():
         return None
+    # Keep whole-number columns as nullable Int64 instead of converting
+    # every numeric column to Float64. This also preserves thousands-normalized
+    # values such as 201.418 -> 201418 when decimal=",".
+    integer_tokens = normalized.str.fullmatch(r"[+-]?\d+")
+    if bool(integer_tokens.all()):
+        integer_values = [int(value) for value in normalized]
+        limits = (-2**63, 2**63 - 1)
+        if all(limits[0] <= value <= limits[1] for value in integer_values):
+            result = pd.Series(pd.array([pd.NA] * len(values), dtype="Int64"), index=values.index)
+            result.loc[present.index] = integer_values
+            return result
+
     converted = pd.to_numeric(normalized, errors="coerce")
     if converted.isna().any():
         return None
@@ -265,7 +277,7 @@ def normalize_municipality_codes(frame: pd.DataFrame, column: str) -> tuple[pd.D
 def audit_frame(frame: pd.DataFrame, *, key_columns: list[str]) -> dict[str, Any]:
     absent = [key for key in key_columns if key not in frame]
     if absent:
-        raise DataValidationError(f"Key columns not found: {absent}")
+        raise DataValidationError(f"Colunas-chave não encontradas: {absent}")
     duplicate_mask = frame.duplicated(subset=key_columns, keep=False)
     return {
         "rows": int(len(frame)),

@@ -1,6 +1,5 @@
 import json
 import pandas as pd
-import pytest
 from indicia.cli import main
 
 def test_catalog_command_lists_curated_sources(capsys):
@@ -17,10 +16,13 @@ def test_inspect_command_reports_shape_and_missing_values(tmp_path, capsys):
     assert output["auditoria_chaves"]["linhas_chaves_duplicadas"] == 0
     assert set(output).isdisjoint({"rows", "columns", "encoding", "duplicate_rows", "key_audit"})
 
-def test_inspect_command_rejects_missing_key_column(tmp_path):
+def test_inspect_command_reports_data_validation_without_traceback(tmp_path, capsys):
     path = tmp_path / "sample.csv"; pd.DataFrame({"id": ["a"]}).to_csv(path, index=False)
-    with pytest.raises(ValueError, match="Key columns not found"):
-        main(["inspect", str(path), "--key", "unknown"])
+    assert main(["inspect", str(path), "--key", "unknown"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.strip() == "Colunas-chave não encontradas: ['unknown']"
+    assert "Traceback" not in captured.err
 
 def _assert_saved_result(tmp_path, output, dataset_id):
     csv_path = tmp_path / f"{dataset_id}.csv"

@@ -158,3 +158,20 @@ def test_convert_refuses_same_path_and_existing_destination(tmp_path):
     with pytest.raises(FileExistsError):
         main(["converter", str(source), "--para", "parquet"])
     assert destination.read_bytes() == b"preserve"
+
+
+def test_integer_columns_keep_nullable_int64_and_parse_thousands(tmp_path):
+    path = tmp_path / "inteiros.csv"
+    path.write_text(
+        "codigo;populacao;obitos;taxa\n0012;201.418;1.000;3,5\n0345;;2.000;4,25\n",
+        encoding="utf-8",
+    )
+    frame = read_dataset(path, separator=";")
+    assert frame["codigo"].tolist() == ["0012", "0345"]
+    assert str(frame["populacao"].dtype) == "Int64"
+    assert frame["populacao"].iloc[0] == 201418
+    assert pd.isna(frame["populacao"].iloc[1])
+    assert str(frame["obitos"].dtype) == "Int64"
+    assert frame["obitos"].tolist() == [1000, 2000]
+    assert str(frame["taxa"].dtype) == "Float64"
+    assert frame["taxa"].tolist() == [3.5, 4.25]

@@ -6,11 +6,12 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 import re
+import sys
 from typing import Callable
 from .acquisition import DownloadManager, DownloadRequest
 from .catalog import default_catalog
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
-from .data import audit_frame, read_dataset_with_metadata
+from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .sources import DataStore
 
 
@@ -144,7 +145,7 @@ def _convert(source: Path, target_format: str, output: Path | None,
             "decimal": output_decimal if target_format == "csv" else (file_info["decimal"] or decimal)}
 
 
-def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
+def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
          input_fn: Callable[[str], str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "baixar":
@@ -182,3 +183,13 @@ def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         print(json.dumps(_convert(args.origem, args.para, args.saida, args.separador, args.decimal),
                          ensure_ascii=False, indent=2)); return 0
     return 2
+
+
+def main(argv: list[str] | None = None, *, http_get: Callable | None = None,
+         input_fn: Callable[[str], str] | None = None) -> int:
+    """Run the CLI, reporting expected data-validation failures without tracebacks."""
+    try:
+        return _main(argv, http_get=http_get, input_fn=input_fn)
+    except DataValidationError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
