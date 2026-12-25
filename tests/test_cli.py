@@ -94,7 +94,7 @@ def test_catalog_search_matches_without_diacritics(capsys):
     assert "IPCA geral" in output
 
 
-def test_catalog_records_exact_three_live_tested_queries(capsys):
+def test_catalog_records_exact_four_live_tested_queries(capsys):
     assert main(["catalogo", "list", "--json"]) == 0
     records = json.loads(capsys.readouterr().out)
     tested = {record["dataset_id"]: record for record in records if record["live_tested"]}
@@ -109,7 +109,7 @@ def test_catalog_records_exact_three_live_tested_queries(capsys):
     assert tested["ipea_precos12_ipca12"]["code"] == "PRECOS12_IPCA12"
     assert tested["ipea_precos12_ipcag12"]["code"] == "PRECOS12_IPCAG12"
     assert tested["ipea_precos12_ipcag12"]["acquisition_date"] == "24/12/2026"
-    assert "563 registros" in tested["ipea_precos12_ipcag12"]["description"]
+    assert "563 linhas de dados" in tested["ipea_precos12_ipcag12"]["description"]
     assert all(record["download_command"] and record["official_url"] for record in tested.values())
 
 
