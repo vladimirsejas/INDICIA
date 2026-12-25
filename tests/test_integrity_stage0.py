@@ -131,3 +131,9 @@ def test_manifest_updates_are_serialized_between_threads_and_processes(tmp_path)
         *(f"thread-{i}" for i in range(8)),
         *(f"process-{i}" for i in range(8)),
     }
+
+
+def test_datastore_rejects_source_id_with_one_backslash(tmp_path):
+    store = DataStore(tmp_path / "cache")
+    with pytest.raises(DataValidationError, match="path-safe"):
+        store.get(r"a\b", url="https://example.org", params={}, fetcher=lambda: b"x")
