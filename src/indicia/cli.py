@@ -17,6 +17,7 @@ from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .history import describe, record as registrar
 from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_de_saida,
                      sugerir, telas_da_juncao)
+from .mudancas import salvar_comparacao
 from .perfil import ler_como_texto, perfil_do_arquivo, salvar_perfil, telas
 
 
@@ -73,6 +74,8 @@ def _parser() -> argparse.ArgumentParser:
     join.add_argument("--chave", help="Coluna(s) do primeiro arquivo, separadas por vírgula.")
     join.add_argument("--chave-segundo", help="Nome(s) no segundo arquivo, se forem diferentes.")
     join.add_argument("--saida", type=Path)
+    diff = commands.add_parser("comparar", help="O que mudou entre duas versões de um arquivo.")
+    diff.add_argument("antigo", type=Path); diff.add_argument("novo", type=Path)
     convert = commands.add_parser("converter", help="Converter entre CSV e Parquet sem sobrescrever.")
     convert.add_argument("origem", type=Path); convert.add_argument("--para", required=True, choices=["csv", "parquet"])
     convert.add_argument("--saida", type=Path)
@@ -309,6 +312,11 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         return 0
     if args.command == "juntar":
         return _juntar(args, input_fn)
+    if args.command == "comparar":
+        resultado = salvar_comparacao(args.antigo, args.novo)
+        print("\n".join(resultado["tela"]))
+        print(f"Detalhes: {resultado['relatorio']}")
+        return 0
     if args.command == "converter":
         print(json.dumps(_convert(args.origem, args.para, args.saida, args.separador, args.decimal),
                          ensure_ascii=False, indent=2)); return 0

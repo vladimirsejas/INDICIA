@@ -12,3 +12,4 @@
 - Histórico de cada arquivo em `.historico.json` (downloads, conversões, junções, perfil e estudos) e o comando `indicia historico`.
 - Duas execuções da mesma consulta não baixam duas vezes nem corrompem o cache.
 - `indicia juntar` e a opção "juntar" do assistente: diagnóstico antes, explicação de quando não juntar e junção só com o sim.
+- `indicia comparar` e a opção "comparar": linhas e colunas que entraram ou saíram e mudanças de tipo.
