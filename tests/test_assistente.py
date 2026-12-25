@@ -471,7 +471,7 @@ def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
     metadata_path.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(
         assistant_module, "_baixar",
-        lambda *args, **kwargs: ({"csv": str(csv_path), "provenance": str(metadata_path)}, False, None),
+        lambda *args, **kwargs: ({"csv": str(csv_path), "provenance": str(metadata_path), "rows": 1}, False, None),
     )
     counted = []
     monkeypatch.setattr(
