@@ -266,3 +266,28 @@ def test_fetch_url_bytes_does_not_retry_http_400():
     with pytest.raises(AcquisitionError, match="HTTP 400"):
         fetch_url_bytes("https://example.org/api", 5, opener=opener, sleeper=waits.append)
     assert len(calls) == 1 and waits == []
+
+
+
+def test_all_download_paths_send_the_single_ascii_user_agent(monkeypatch):
+    from indicia.acquisition import USER_AGENT, fetch_url_bytes
+    import indicia.sources as sources
+
+    assert USER_AGENT == "INDICIA/0.3 (research reproducibility)"
+    assert USER_AGENT.isascii()
+
+    seen = []
+
+    def opener(request, timeout):
+        seen.append(request.get_header("User-agent"))
+        return FakeResponse(b"ok")
+
+    fetch_url_bytes("https://example.org/shared", 5, opener=opener)
+    DownloadManager(opener=opener).download(
+        DownloadRequest("dataset", "https://example.org/download", "unused-test-target")
+    )
+    monkeypatch.setattr(sources, "urlopen", opener)
+    sources._http_get("https://example.org/source-connector", 5)
+
+    assert seen == [USER_AGENT, USER_AGENT, USER_AGENT]
+    assert all(value.isascii() for value in seen)
