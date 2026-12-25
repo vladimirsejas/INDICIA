@@ -14,7 +14,7 @@ dependencies = ["pandas>=2.0", "pyarrow>=15.0", "openpyxl>=3.1", "statsmodels>=0
 
 [project.optional-dependencies]
 test = ["pytest>=8.0", "ruff>=0.9"]
-datasus = ["pysus>=2.12.4; python_version >= '3.11'"]
+datasus = ["pysus>=2.12.4; python_version >= '3.11' and python_version < '3.15'"]
 
 [project.scripts]
 indicia = "indicia.cli:main"
