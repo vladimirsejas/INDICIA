@@ -4,7 +4,8 @@
     "publisher": "Ministério da Saúde — CGIAE / SIM",
     "version": "06/2025",
     "official_url": "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/Dicionario_SIM_2025.pdf",
-    "transcription_note": "Definições transcritas do dicionário oficial do SIM conforme o esquema curado do PySUS 2.12.4. O esquema documenta somente os campos listados abaixo; os demais permanecem sem definição."
+    "transcription_note": "Definições transcritas do dicionário oficial do SIM conforme o esquema curado do PySUS 2.12.4. O esquema documenta somente os campos listados abaixo; os demais permanecem sem definição.",
+    "access_note": "Não consegui abrir o PDF oficial do SIM 06/2025 nesta execução; os verbetes já cadastrados não foram revalidados e nenhuma definição foi acrescentada a partir de outra fonte."
   },
   "fields": {
     "DTOBITO": {
