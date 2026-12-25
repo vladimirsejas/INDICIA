@@ -37,6 +37,7 @@ def _parser() -> argparse.ArgumentParser:
     legacy.add_argument("--output", required=True, type=Path); legacy.add_argument("--sha256")
     legacy.add_argument("--max-bytes", type=int, default=2_000_000_000)
     legacy.add_argument("--timeout", type=int, default=60); legacy.add_argument("--overwrite", action="store_true")
+    commands.add_parser("assistente", help="Abrir o assistente interativo de busca e download.")
     catalog = commands.add_parser("catalog", aliases=["catalogo"], help="Listar fontes catalogadas.")
     catalog.add_argument("action", choices=["list"], nargs="?", default="list")
     catalog.add_argument("--buscar", metavar="PALAVRA", help="Buscar palavras no nome e na descrição das fontes.")
@@ -150,6 +151,10 @@ def _convert(source: Path, target_format: str, output: Path | None,
 def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
          input_fn: Callable[[str], str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "assistente":
+        from .assistente import assistente
+        assistente()
+        return 0
     if args.command == "baixar":
         answer = (input_fn or input)(f"Confirma consulta à fonte {args.provider.upper()} e gravação em {args.pasta}? [s/N] ")
         if answer.strip().lower() not in {"s", "sim"}:
