@@ -9,7 +9,7 @@ import sys
 from typing import Callable
 from .conferencia import IGUAL, conferir
 from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
-from .catalog import default_catalog, group_catalog_by_theme, search_catalog
+from .catalog import default_catalog, group_catalog_by_theme, search_catalog, aviso_da_busca, linhas_da_ficha
 from .connectors.datasus import validate_request
 from .fluxo import acquire_dataset, save_connector_result
 _save_connector_result = save_connector_result
@@ -60,6 +60,7 @@ def _parser() -> argparse.ArgumentParser:
     catalog.add_argument("action", choices=["list"], nargs="?", default="list")
     catalog.add_argument("--buscar", metavar="PALAVRA", help="Buscar palavras no nome e na descrição das fontes.")
     catalog.add_argument("--json", action="store_true")
+    catalog.add_argument("--ficha", action="store_true", help="Mostrar responsável, período e data de verificação.")
     inspect = commands.add_parser("inspect", aliases=["inspecionar"], help="Inspecionar CSV, Parquet, JSON, XLSX ou ZIP local.")
     inspect.add_argument("path", type=Path); inspect.add_argument("--key", "--chave", dest="key")
     inspect.add_argument("--separador", choices=[",", ";", "\t", "|"])
@@ -263,6 +264,14 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         records = default_catalog()
         if args.buscar is not None:
             records = search_catalog(records, args.buscar)
+            if aviso_da_busca(args.buscar) and not args.json:
+                print(aviso_da_busca(args.buscar))
+        if args.ficha and not args.json:
+            for record in records:
+                print(f"\n{record.name}")
+                print("\n".join(linhas_da_ficha(record)))
+            return 0 if records else 1
+        if args.buscar is not None:
             if args.json:
                 print(json.dumps([record.__dict__ for record in records], ensure_ascii=False, indent=2))
             elif not records:

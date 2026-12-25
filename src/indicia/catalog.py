@@ -56,11 +56,86 @@ def _normalize_search(value: str) -> str:
     return "".join(character for character in decomposed if not unicodedata.combining(character))
 
 
+NAO_VERIFICADO = "não verificado"
+_METADADOS_SIDRA = "https://servicodados.ibge.gov.br/api/v3/agregados/{}/metadados"
+_METADADOS_IPEA = "http://www.ipeadata.gov.br/api/odata4/Metadados('{}')"
+
+# Só entra aqui o que foi lido na própria fonte, na data indicada.
+CONFIRMADO: dict[str, dict[str, str]] = {
+    "ibge_sidra_population_2022": {
+        "responsavel": "IBGE", "periodicidade": "anual", "periodo": "2022",
+        "territorio": "Brasil, grandes regiões, estados e municípios",
+        "verificado_em": "25/12/2026", "fonte": _METADADOS_SIDRA.format("4709")},
+    "ibge_sidra_gdp_2022": {
+        "responsavel": "IBGE", "periodicidade": "anual", "periodo": "2002 a 2023",
+        "territorio": "Brasil, grandes regiões, estados, municípios e outros recortes (N8, N9)",
+        "verificado_em": "25/12/2026", "fonte": _METADADOS_SIDRA.format("5938")},
+    "bcb_sgs_4390_2020_2024": {
+        "responsavel": "Banco Central do Brasil/Demab", "periodicidade": "mensal",
+        "periodo": "desde 31/07/1986 (o catálogo baixa 2020 a 2024)", "verificado_em": "25/12/2026",
+        "fonte": "https://dadosabertos.bcb.gov.br/dataset/4390-taxa-de-juros---selic-acumulada-no-mes"},
+    "ipea_precos12_ipca12": {
+        "responsavel": "IPEA (fonte primária: IBGE/SNIPC)", "periodicidade": "mensal",
+        "verificado_em": "25/12/2026", "fonte": _METADADOS_IPEA.format("PRECOS12_IPCA12")},
+    "ipea_precos12_ipcag12": {
+        "responsavel": "IPEA (fonte primária: IBGE/SNIPC)", "periodicidade": "mensal",
+        "verificado_em": "25/12/2026", "fonte": _METADADOS_IPEA.format("PRECOS12_IPCAG12")},
+}
+
+
+def ficha(record: DatasetRecord) -> dict[str, str]:
+    """Responsável, periodicidade, período, território e data da verificação de uma base."""
+    campos = ("responsavel", "periodicidade", "periodo", "territorio", "verificado_em", "fonte")
+    conhecido = CONFIRMADO.get(record.dataset_id, {})
+    return {campo: conhecido.get(campo, NAO_VERIFICADO) for campo in campos}
+
+
+def linhas_da_ficha(record: DatasetRecord) -> list[str]:
+    f = ficha(record)
+    return [f"Responsável: {f['responsavel']} | Periodicidade: {f['periodicidade']}",
+            f"Período: {f['periodo']} | Território: {f['territorio']}",
+            f"Limitação: {record.known_limitations[0] if record.known_limitations else NAO_VERIFICADO}",
+            f"Verificado na fonte em: {f['verificado_em']}"]
+
+
+_SIM, _AVISO = "datasus_sim_uf_ano", ("Aqui há mortes, não casos de {}: a causa de cada morte "
+                                      "vem na coluna CAUSABAS.")
+# palavra comum -> (bases, aviso do que a base NÃO tem)
+PALAVRAS_COMUNS: dict[str, tuple[tuple[str, ...], str]] = {
+    "dengue": ((_SIM,), _AVISO.format("dengue")),
+    "cancer": ((_SIM,), _AVISO.format("câncer")),
+    "populacao": (("ibge_sidra_population_2022", "ibge_sidra_population_gdp_2022"), ""),
+    "inflacao": (("ipea_precos12_ipcag12", "ipea_precos12_ipca12"), ""),
+}
+
+
+_RECHEIO = {"a", "o", "de", "da", "do", "das", "dos", "em", "por", "para", "casos", "caso", "mortes",
+            "dados", "sobre", "quero", "saber", "ver", "qual", "quantos", "quantas", "tem"}
+
+
+def _palavras(query: str) -> list[str]:
+    return _normalize_search(query).replace("?", " ").replace(",", " ").split()
+
+
+def aviso_da_busca(query: str) -> str:
+    return " ".join(PALAVRAS_COMUNS[p][1] for p in _palavras(query)
+                    if p in PALAVRAS_COMUNS and PALAVRAS_COMUNS[p][1])
+
+
 def search_catalog(records: list[DatasetRecord], query: str) -> list[DatasetRecord]:
     """Search catalog words without case or diacritic sensitivity."""
     terms = _normalize_search(query).split()
     if not terms:
         return []
+    # o atalho só vale quando a pergunta é sobre aquela palavra ("população e PIB" não é)
+    assunto = [p for p in _palavras(query) if p not in _RECHEIO]
+    for palavra in assunto if len(assunto) == 1 else []:
+        if palavra in PALAVRAS_COMUNS:
+            rota = PALAVRAS_COMUNS[palavra][0]
+            achados = sorted((r for r in records if r.dataset_id in rota),
+                             key=lambda r: rota.index(r.dataset_id))
+            if achados:
+                return achados
     matches = []
     for record in records:
         searchable = _normalize_search(" ".join((
