@@ -415,7 +415,7 @@ def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path
             "csv": str(csv_path), "provenance": str(metadata_path), "rows": 2
         }, False, None),
     )
-    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "sim quero", "n", "sair"])
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "n", "sair"])
     messages = []
     assistant_module.assistente(
         input_fn=lambda _prompt: next(responses),
@@ -423,24 +423,93 @@ def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path
         pasta=tmp_path,
     )
 
-    report = tmp_path / "datasus_sim_AC_2022.entenda.md"
+    report = tmp_path / "datasus_sim_AC_2022.entenda.txt"
     assert report.exists()
-    assert any("Planilha SIM: 2 linhas e 4 colunas" in message for message in messages)
+    assert any("Entenda seus dados do SIM: 2 linhas e 4 colunas" in message for message in messages)
     assert any("Relatório completo salvo ao lado do CSV" in message for message in messages)
     assert hashlib.sha256(csv_path.read_bytes()).hexdigest() == original_hash
 
 
-def test_assistente_entenda_sim_accepts_nao_sei_and_sentence_answers():
+@pytest.mark.parametrize(
+    "responses, expected",
+    [
+        (["o que é isso?", "s"], "sim"),
+        (["não quero sair, quero sim"], "sim"),
+        (["pode ser"], "sim"),
+        (["agora não"], "nao"),
+        (["sair"], "sair"),
+        (["", "n"], "nao"),
+        (["não sei", "n"], "nao"),
+    ],
+)
+def test_entenda_sim_interprets_real_world_answers_without_reversing_them(
+    responses, expected
+):
+    import pytest
     from indicia.assistente import _perguntar_entenda_sim
 
-    responses = iter(["não sei", "não quero"])
+    queue = iter(responses)
     messages = []
     answer = _perguntar_entenda_sim(
-        input_fn=lambda _prompt: next(responses),
+        input_fn=lambda _prompt: next(queue),
         output_fn=messages.append,
     )
-    assert answer == "nao"
-    assert any("Pode responder sim" in message for message in messages)
+    assert answer == expected
+    if responses[0] in {"o que é isso?", "", "não sei"}:
+        assert messages
+    if responses[0] == "não sei":
+        assert any("Se escrever s" in message and "Se escrever n" in message for message in messages)
+
+
+def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
+    import indicia.assistente as assistant_module
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    csv_path.write_text("SEXO\\n1\\n", encoding="utf-8")
+    metadata_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    metadata_path.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        assistant_module, "_baixar",
+        lambda *args, **kwargs: ({"csv": str(csv_path), "provenance": str(metadata_path)}, False, None),
+    )
+    counted = []
+    monkeypatch.setattr(
+        assistant_module, "_contar_na_cidade",
+        lambda *args, **kwargs: counted.append(True),
+    )
+    monkeypatch.setattr(
+        assistant_module, "explain_sim_csv",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("erro simulado")),
+    )
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "s", "sair"])
+    messages = []
+    assistant_module.assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+    assert counted
+    assert any("Não consegui explicar esta planilha agora" in message for message in messages)
+    assert any("Vou continuar para a contagem por cidade" in message for message in messages)
+
+
+def test_colab_delivery_includes_plain_text_sim_explanation(tmp_path):
+    from indicia.assistente import _levar_para_o_computador
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    provenance_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    report_path = tmp_path / "datasus_sim_AC_2022.entenda.txt"
+    for path in (csv_path, provenance_path, report_path):
+        path.write_text("arquivo", encoding="utf-8")
+    delivered = []
+    result = _levar_para_o_computador(
+        str(csv_path),
+        delivered.append,
+        input_fn=lambda _prompt: "sim, pode baixar",
+        output_fn=lambda _message: None,
+    )
+    assert result == "entregue"
+    assert delivered == [[csv_path, provenance_path, report_path]]
 
 
 def test_colab_delivery_includes_sim_explanation_report(tmp_path):
@@ -448,7 +517,7 @@ def test_colab_delivery_includes_sim_explanation_report(tmp_path):
 
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
     provenance_path = tmp_path / "datasus_sim_AC_2022.origem.json"
-    report_path = tmp_path / "datasus_sim_AC_2022.entenda.md"
+    report_path = tmp_path / "datasus_sim_AC_2022.entenda.txt"
     for path in (csv_path, provenance_path, report_path):
         path.write_text("arquivo", encoding="utf-8")
     delivered = []
