@@ -57,7 +57,7 @@ def test_report_is_plain_txt_for_a_nontechnical_reader_and_origin_is_in_sentence
     assert "Códigos não reconhecidos: X (1 ocorrência(s))." in report
     assert "Códigos não reconhecidos: 8 (1 ocorrência(s))." in report
     assert "Valores vazios: 1." in report
-    assert "Colunas sem explicação: 2. Nomes: IDADE, OUTRA." in report
+    assert "Colunas sem explicação: 2. Nomes: IDADE, OUTRA." in report, report
     assert "Valores vazios: IDADE: 1 vazio(s); OUTRA: 0 vazio(s)." in report
     assert "Instituição: Ministério da Saúde — DATASUS (SIM)." in report
     assert "Endereço usado pelo INDICIA: https://example.invalid/pysus." in report
@@ -142,6 +142,6 @@ def test_missing_sidecar_is_reported_without_inventing_origin(tmp_path):
     csv_path.write_text("DTOBITO,CAUSABAS\\n01012022,I219\\n", encoding="utf-8")
     result = explain_sim_csv(csv_path)
     report = open(result["report"], encoding="utf-8").read()
-    assert "Resumo da planilha: 1 linhas e 2 colunas." in report
+    assert "Resumo da planilha: 1 linhas e 2 colunas." in report, report
     assert "Não encontrei o arquivo de origem .origem.json" in report
     assert "CODMUNRES" not in report
