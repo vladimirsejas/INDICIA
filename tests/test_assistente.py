@@ -210,3 +210,43 @@ def test_assistente_datasus_reprompts_invalid_uf_and_year_and_supports_voltar():
     assert any("ano válido" in message for message in messages)
     assert any("Voltando à seleção" in message for message in messages)
     assert messages[-1] == "Assistente encerrado."
+
+
+def test_assistente_sinasc_asks_and_uses_selected_uf_and_year(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import pandas as pd
+    import indicia.cli as cli_module
+    from indicia.connectors.datasus import PySUSSinascConnector
+
+    calls = []
+    frame = pd.DataFrame({"DTNASC": ["01012020"]})
+
+    class FileBag:
+        paths = ["C:/pysus-cache/DNRJ2020.parquet"]
+
+    def sinasc(state, year, *, as_dataframe=False):
+        calls.append((state, year, as_dataframe))
+        return FileBag() if not as_dataframe else frame.copy()
+
+    fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sinasc=sinasc))
+    monkeypatch.setattr(
+        cli_module, "PySUSSinascConnector",
+        lambda store: PySUSSinascConnector(store, pysus_module=fake_pysus),
+    )
+    monkeypatch.setattr(
+        "indicia.connectors.datasus.metadata.version",
+        lambda name: "2.12.4",
+    )
+
+    responses = iter(["1", "nascidos vivos", "1", "RJ", "2020", "s", "sair"])
+    messages = []
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    assert calls == [("RJ", 2020, False), ("RJ", 2020, True)]
+    assert any("SINASC | UF: RJ | Ano: 2020" in message for message in messages)
+    assert (tmp_path / "datasus_sinasc_RJ_2020.csv").exists()
+    assert messages[-1] == "Assistente encerrado."
