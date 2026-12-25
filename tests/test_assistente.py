@@ -172,8 +172,8 @@ def test_assistente_datasus_asks_and_uses_selected_uf_and_year(tmp_path, monkeyp
     class FileBag:
         paths = ["C:/pysus-cache/DOSP2021.parquet"]
 
-    def sim(state, year, *, as_dataframe=False):
-        calls.append((state, year, as_dataframe))
+    def sim(state, year, *, as_dataframe=False, download=True):
+        calls.append((state, year, as_dataframe, download))
         return FileBag() if not as_dataframe else frame.copy()
 
     fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sim=sim))
@@ -194,7 +194,7 @@ def test_assistente_datasus_asks_and_uses_selected_uf_and_year(tmp_path, monkeyp
         pasta=tmp_path,
     )
 
-    assert calls == [("SP", 2021, False), ("SP", 2021, True)]
+    assert calls == [("SP", 2021, False, False), ("SP", 2021, True, True)]
     assert any("UF: SP | Ano: 2021" in message for message in messages)
     assert any("microdados" in message.lower() for message in messages)
     assert (tmp_path / "datasus_sim_SP_2021.csv").exists()
@@ -224,8 +224,8 @@ def test_assistente_sinasc_asks_and_uses_selected_uf_and_year(tmp_path, monkeypa
     class FileBag:
         paths = ["C:/pysus-cache/DNRJ2020.parquet"]
 
-    def sinasc(state, year, *, as_dataframe=False):
-        calls.append((state, year, as_dataframe))
+    def sinasc(state, year, *, as_dataframe=False, download=True):
+        calls.append((state, year, as_dataframe, download))
         return FileBag() if not as_dataframe else frame.copy()
 
     fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sinasc=sinasc))
@@ -246,7 +246,7 @@ def test_assistente_sinasc_asks_and_uses_selected_uf_and_year(tmp_path, monkeypa
         pasta=tmp_path,
     )
 
-    assert calls == [("RJ", 2020, False), ("RJ", 2020, True)]
+    assert calls == [("RJ", 2020, False, False), ("RJ", 2020, True, True)]
     assert any("SINASC | UF: RJ | Ano: 2020" in message for message in messages)
     assert (tmp_path / "datasus_sinasc_RJ_2020.csv").exists()
     assert messages[-1] == "Assistente encerrado."
