@@ -320,8 +320,8 @@ def _confirmar(input_fn, output_fn, prompt: str) -> str:
             output_fn("Assistente encerrado.")
             return "sair"
         output_fn(
-            "Não entendi. Para baixar, escreva s ou sim; para cancelar, escreva "
-            "n ou não. Exemplo: sim."
+            "Resposta inválida. Para baixar, escreva s ou sim; para cancelar, "
+            "escreva n ou não. Exemplo: sim."
         )
 
 
