@@ -116,6 +116,14 @@ def _manifest_lock(path: Path):
                     fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
+def _aprovado(validar: Callable[[bytes], object], data: bytes) -> bool:
+    try:
+        validar(data)
+    except Exception:
+        return False
+    return True
+
+
 class DataStore:
     """Pasta de cache: ``raw/<fonte>/<chave>.<ext>`` mais ``manifest.json``."""
 
@@ -143,7 +151,13 @@ class DataStore:
         return _sha256(canonical_json(identity).encode("utf-8"))[:20]
 
     def get(self, source_id: str, *, url: str, params: dict[str, Any],
-            fetcher: Callable[[], bytes], suffix: str = ".json") -> CachedFile:
+            fetcher: Callable[[], bytes], suffix: str = ".json",
+            validar: Callable[[bytes], object] | None = None) -> CachedFile:
+        """``validar`` recebe os bytes e levanta erro se não forem os dados esperados.
+
+        Resposta reprovada não é guardada: senão uma página de manutenção ficaria no
+        cache e a mesma consulta falharia para sempre.
+        """
         if not isinstance(source_id, str) or not source_id or any(
             marker in source_id for marker in ("/", "\\", "..")
         ):
@@ -153,10 +167,11 @@ class DataStore:
         # Uma trava por consulta: quem chegar depois espera e usa o cache, sem baixar de novo.
         lock_target = self.root / "raw" / source_id / self.cache_key(source_id, params, url)
         with _manifest_lock(lock_target):
-            return self._get_locked(source_id, url, params, fetcher, suffix)
+            return self._get_locked(source_id, url, params, fetcher, suffix, validar)
 
     def _get_locked(self, source_id: str, url: str, params: dict[str, Any],
-                    fetcher: Callable[[], bytes], suffix: str) -> CachedFile:
+                    fetcher: Callable[[], bytes], suffix: str,
+                    validar: Callable[[bytes], object] | None) -> CachedFile:
         key = self.cache_key(source_id, params, url)
         path = self.root / "raw" / source_id / f"{key}{suffix}"
         # No Windows, ler enquanto outro processo troca o manifesto dá PermissionError.
@@ -189,13 +204,22 @@ class DataStore:
             data = path.read_bytes()
             if _sha256(data) != entry["sha256"]:
                 raise CacheIntegrityError(f"Cached file changed after registration: {path}")
-            return CachedFile(source_id, path, entry["sha256"], entry["size_bytes"], entry["url"],
-                              entry["params"], entry["acquired_at_utc"], True)
+            # Cache gravado por versão antiga pode ter resposta ruim: baixa de novo.
+            if validar is None or self.offline or _aprovado(validar, data):
+                return CachedFile(source_id, path, entry["sha256"], entry["size_bytes"], entry["url"],
+                                  entry["params"], entry["acquired_at_utc"], True)
         if self.offline:
             raise OfflineCacheMiss(f"{source_id} {params} is not cached and offline mode is on.")
         data = fetcher()
         if not isinstance(data, (bytes, bytearray)) or not data:
             raise DataValidationError(f"Fetcher for {source_id} returned no bytes.")
+        if validar is not None:
+            try:
+                validar(bytes(data))
+            except Exception as exc:  # JSON quebrado, lista vazia, página de erro etc.
+                raise DataValidationError(
+                    "A fonte respondeu algo que não são os dados (pode estar em manutenção). "
+                    "Nada foi guardado; tente de novo daqui a pouco.") from exc
         _atomic_write(path, bytes(data))
         entry = {"source_id": source_id, "url": url, "params": params, "sha256": _sha256(bytes(data)),
                  "size_bytes": len(data),
@@ -296,7 +320,9 @@ def fetch_sidra(query: SidraQuery, store: DataStore, *, value_column: str, unit:
                 ) -> tuple[pd.DataFrame, dict]:
     """Baixa (ou lê do cache) uma consulta SIDRA e devolve tabela e metadados auditáveis."""
     cached = store.get(f"sidra_{query.table}_{query.variable}", url=query.url, params=query.params(),
-                       fetcher=lambda: http_get(query.url, timeout))
+                       fetcher=lambda: http_get(query.url, timeout),
+                       validar=lambda data: parse_sidra_payload(
+                           json.loads(data.decode("utf-8")), query, value_column=value_column))
     payload = json.loads(cached.path.read_text(encoding="utf-8"))
     frame, summary = parse_sidra_payload(payload, query, value_column=value_column)
     frame["reference_year"] = int(query.period) if query.period.isdigit() else query.period
