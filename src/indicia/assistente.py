@@ -559,6 +559,8 @@ def _perguntar_entenda_sim(input_fn, output_fn) -> str:
             continue
         if "sim" in palavras:
             return "sim"
+        if "sair" in palavras and "nao" not in palavras:
+            return "sair"
         if resposta in {"s", "pode ser", "claro", "quero", "quero sim", "isso mesmo"}:
             return "sim"
         if resposta in {"n", "nao", "agora nao", "nao quero", "prefiro nao", "depois"}:
