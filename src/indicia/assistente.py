@@ -14,6 +14,7 @@ from .connectors.datasus import validate_request
 from .acquisition import AcquisitionError
 from .data import DataValidationError
 from .fluxo import acquire_dataset, build_city_population_gdp_2022
+from .sim_explain import explain_sim_csv
 
 
 PRIVACY_NOTICE = (
@@ -533,6 +534,25 @@ def _confirmar(input_fn, output_fn, prompt: str) -> str:
         )
 
 
+def _perguntar_entenda_sim(input_fn, output_fn) -> str:
+    """Pergunta se a pessoa quer a explicação, aceitando frases e pedidos de ajuda."""
+    while True:
+        resposta = _comando(input_fn(
+            "Quer que eu explique esta planilha? Escreva s (sim) ou n (não): "
+        ))
+        palavras = set(re.findall(r"[a-z]+", resposta))
+        if "sair" in palavras or resposta == "sair":
+            return "sair"
+        if resposta == "ajuda":
+            output_fn("Pode responder sim, não ou sair. Se não souber, escreva 'não sei'.")
+            continue
+        if palavras & PALAVRAS_NAO:
+            return "nao"
+        if palavras & PALAVRAS_SIM:
+            return "sim"
+        output_fn("Não entendi. Escreva s (sim), n (não), 'não sei' ou 'sair'.")
+
+
 def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
     while True:
         uf = input_fn(
@@ -831,7 +851,21 @@ def assistente(
                 output_fn(
                     "Atenção: o arquivo está na nuvem do Google e AINDA NÃO está no seu computador."
                 )
-            if arguments[:2] == ["baixar", "datasus"]:
+            if arguments[:2] == ["baixar", "datasus"] and dataset == "sim":
+                resposta_entenda = _perguntar_entenda_sim(input_fn, output_fn)
+                if resposta_entenda == "sair":
+                    output_fn("Assistente encerrado.")
+                    return
+                if resposta_entenda == "sim":
+                    explicacao = explain_sim_csv(receipt["csv"])
+                    for mensagem in explicacao["screen"]:
+                        output_fn(mensagem)
+                    output_fn(f"Relatório completo salvo ao lado do CSV: {explicacao['report']}")
+                depois = _contar_na_cidade(
+                    receipt["csv"], dataset, state, year, destination,
+                    input_fn, output_fn, http_get,
+                )
+            elif arguments[:2] == ["baixar", "datasus"]:
                 depois = _contar_na_cidade(
                     receipt["csv"], dataset, state, year, destination,
                     input_fn, output_fn, http_get,
@@ -887,8 +921,14 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
 
     csv = Path(caminho_csv)
     origem = csv.with_name(f"{csv.stem}.origem.json")
+    explicacao = csv.with_name(f"{csv.stem}.entenda.md")
+    arquivos = [csv]
+    if origem.exists():
+        arquivos.append(origem)
+    if explicacao.exists():
+        arquivos.append(explicacao)
     try:
-        entregar([csv, origem] if origem.exists() else [csv])
+        entregar(arquivos)
     except Exception:
         output_fn("Não consegui enviar o arquivo. Aperte o ▶ do passo 3 para levar ao computador.")
         return None
