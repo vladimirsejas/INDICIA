@@ -6,8 +6,10 @@ import hashlib
 import json
 import re
 import sys
+import tempfile
 import textwrap
 import unicodedata
+from datetime import date
 from pathlib import Path
 from typing import Callable
 
@@ -35,12 +37,19 @@ NOMES_SIMPLES = {
     "datasus_sim_uf_ano": "Mortes (óbitos), por estado e ano (SIM)",
     "datasus_sinasc_uf_ano": "Nascimentos, por estado e ano (SINASC)",
     "ibge_sidra_population_2022": "Quantas pessoas moram em cada cidade (Censo 2022)",
-    "ibge_sidra_gdp_2022": "Riqueza produzida em cada cidade, o PIB (2022)",
+    "ibge_sidra_gdp_2022": "Riqueza produzida em cada cidade, o PIB (você escolhe o ano)",
     "ibge_sidra_population_gdp_2022": "População e PIB de cada cidade, juntos (2022)",
     "ipea_data_portal": "Outras séries do Ipea (só o endereço para consulta)",
-    "bcb_sgs_4390_2020_2024": "Juros Selic, mês a mês (2020 a 2024)",
+    "bcb_sgs_4390_2020_2024": "Juros Selic, mês a mês (você escolhe os anos)",
     "ipea_precos12_ipca12": "Preços: índice da inflação oficial (IPCA)",
     "ipea_precos12_ipcag12": "Inflação de cada mês, em % (IPCA)",
+}
+
+
+# base -> (primeiro ano, último ano, o que o Enter baixa)
+ANOS_PARA_ESCOLHER = {
+    "ibge_sidra_gdp_2022": (2002, 2023, (2023, 2023)),
+    "bcb_sgs_4390_2020_2024": (1986, date.today().year, (2020, date.today().year)),
 }
 
 
@@ -476,6 +485,189 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
                     return recorte
 
 
+def _perguntar_anos(dataset_id: str, input_fn, output_fn):
+    """Devolve (primeiro, último), "voltar" ou "sair"."""
+    minimo, maximo, padrao = ANOS_PARA_ESCOLHER[dataset_id]
+    enter = str(padrao[0]) if padrao[0] == padrao[1] else f"{padrao[0]} até {padrao[1]}"
+    while True:
+        resposta = _comando(input_fn(
+            f"Quais anos? Há dados de {minimo} a {maximo}. Escreva um ano (2015), dois anos "
+            f"(2010 2020) ou a palavra todos. Para {enter}, só aperte Enter: "
+        ))
+        if resposta in {"sair", "voltar"}:
+            return resposta
+        if not resposta:
+            return padrao
+        if resposta in {"todos", "todos os anos", "tudo"}:
+            return minimo, maximo
+        anos = sorted(int(ano) for ano in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", resposta))
+        if anos and minimo <= anos[0] and anos[-1] <= maximo:
+            return anos[0], anos[-1]
+        output_fn(f"Escreva anos entre {minimo} e {maximo}, com 4 números. Exemplo: 2010 2020.")
+
+
+def _baixar_anos(partes, pasta, nome: str, output_fn, http_get):
+    """Baixa uma ou várias partes e publica um único CSV com o comprovante de cada uma."""
+    import pandas as pd
+
+    destino = Path(pasta)
+    destino.mkdir(parents=True, exist_ok=True)
+    final = destino / f"{nome}.csv"
+    comprovante = destino / f"{nome}.origem.json"
+    if final.exists() and comprovante.exists():
+        return {"csv": str(final.resolve()), "provenance": str(comprovante.resolve())}, True, None
+    tabelas, origens = [], []
+    with tempfile.TemporaryDirectory() as temporaria:
+        for numero, (rotulo, argumentos) in enumerate(partes):
+            if len(partes) > 1:
+                output_fn(f"Baixando {rotulo} ({numero + 1} de {len(partes)})...")
+            recibo, _, erro = _baixar(
+                [*argumentos, "--pasta", str(Path(temporaria) / str(numero))], http_get
+            )
+            if erro:
+                return None, False, erro
+            tabelas.append(ler_como_texto(Path(recibo["csv"])))
+            origem = Path(recibo["provenance"])
+            dados = json.loads(origem.read_text(encoding="utf-8"))
+            dados.pop("saved_csv", None)
+            origens.append(dados)
+    tudo = pd.concat(tabelas, ignore_index=True)
+    tudo.to_csv(final, index=False, encoding="utf-8")
+    comprovante.write_text(json.dumps({
+        "arquivo": final.name,
+        "linhas": int(len(tudo)),
+        "sha256": hashlib.sha256(final.read_bytes()).hexdigest(),
+        "partes": origens,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"csv": str(final.resolve()), "provenance": str(comprovante.resolve()),
+            "rows": int(len(tudo))}, False, None
+
+
+def _cidade_do_estado(estado, pasta, input_fn, output_fn, http_get):
+    """Pergunta uma cidade do estado antes de baixar. None = estado inteiro."""
+    import pandas as pd
+
+    nomes = None
+    while True:
+        resposta = input_fn(
+            "Quer só uma cidade? Escreva o nome dela, por exemplo Rio Claro, e aperte Enter. "
+            "Para o estado inteiro, só aperte Enter: "
+        )
+        procurado = _comando(resposta)
+        if procurado in {"sair", "voltar"}:
+            return procurado
+        if procurado in {""} | PALAVRAS_NAO:
+            return None
+        procurado = _consulta_cidade(procurado)
+        if not procurado:
+            output_fn("Escreva somente o nome da cidade, por exemplo: Rio Claro.")
+            continue
+        if nomes is None:
+            recibo, _, erro = _baixar(
+                ["baixar", "ibge", "--tabela", "4709", "--variavel", "93", "--periodo", "2022",
+                 "--coluna", "populacao", "--pasta", str(pasta)],
+                http_get,
+            )
+            if erro:
+                output_fn("Não consegui buscar os nomes das cidades no IBGE agora. "
+                          "Aperte Enter para baixar o estado inteiro, ou escreva voltar.")
+                continue
+            tabela = pd.read_csv(recibo["csv"], dtype={"municipality_code": str})
+            nomes = tabela[tabela["municipality_name"].astype(str).str.contains(
+                rf"(?:- {estado}|\({estado}\))$", regex=True)]
+        limpos = nomes["municipality_name"].map(_sem_acento).str.replace(
+            r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True
+        )
+        achadas = nomes[_achar_cidades(limpos, limpos, procurado)]
+        if achadas.empty:
+            output_fn(f"Não achei essa cidade {_no_estado(estado)}. Confira o nome.")
+            continue
+        if len(achadas) > 10:
+            output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
+            continue
+        if len(achadas) > 1:
+            achadas = _escolher_cidade(achadas, input_fn, output_fn)
+            if isinstance(achadas, str):
+                if achadas == "sair":
+                    return "sair"
+                continue
+        linha = achadas.iloc[0]
+        output_fn(f"Cidade escolhida: {linha['municipality_name']}.")
+        return str(linha["municipality_name"]), str(linha["municipality_code"])[:6]
+
+
+def _baixar_saude_periodo(sistema, estado, primeiro, ultimo, pasta, cidade, output_fn, http_get):
+    """Um download por ano. Com cidade: um CSV só. Sem cidade: um CSV por ano e um índice.
+
+    Devolve (arquivo principal, outros arquivos para entregar) ou (None, []).
+    """
+    import pandas as pd
+
+    destino = Path(pasta)
+    o_que = "mortes" if sistema == "sim" else "nascimentos"
+    anos_ok, faltaram, partes, extras, origens = [], [], [], [], []
+    for ano in range(primeiro, ultimo + 1):
+        output_fn(f"Baixando {ano} ({ano - primeiro + 1} de {ultimo - primeiro + 1})...")
+        recibo, _, erro = _baixar(
+            ["baixar", "datasus", sistema, "--uf", estado, "--ano", str(ano),
+             "--pasta", str(destino)], http_get,
+        )
+        if erro:
+            output_fn(f"Não consegui o ano {ano}: {erro}")
+            faltaram.append(ano)
+            continue
+        arquivo = Path(recibo["csv"])
+        origem = arquivo.with_name(f"{arquivo.stem}.origem.json")
+        tabela = ler_como_texto(arquivo)
+        if cidade is None:
+            linhas = len(tabela)
+            extras.append(arquivo)
+            if origem.exists():
+                extras.append(origem)
+        else:
+            if "CODMUNRES" not in tabela.columns:
+                output_fn(f"O arquivo de {ano} não traz o município de residência; ficou de fora.")
+                faltaram.append(ano)
+                continue
+            tabela = tabela[tabela["CODMUNRES"].fillna("").str.slice(0, 6) == cidade[1]].copy()
+            tabela.insert(0, "ano_do_arquivo", ano)
+            linhas = len(tabela)
+            partes.append(tabela)
+            output_fn(f"{ano}: {linhas} {o_que} de moradores de {cidade[0]}")
+        if origem.exists():
+            dados = json.loads(origem.read_text(encoding="utf-8"))
+            dados.pop("saved_csv", None)
+            origens.append(dados)
+        anos_ok.append({"ano": ano, "arquivo": arquivo.name, "linhas": linhas})
+
+    if not anos_ok:
+        output_fn("Não consegui baixar nenhum ano desse período.")
+        return None, []
+    nome = f"datasus_{sistema}_{estado}_{primeiro}_{ultimo}"
+    if cidade is None:
+        tabela_final = pd.DataFrame(anos_ok)
+    else:
+        nome += "_" + re.sub(r"[^a-z0-9]+", "-", _sem_acento(cidade[0])).strip("-")
+        tabela_final = pd.concat(partes, ignore_index=True)
+    final = destino / f"{nome}.csv"
+    tabela_final.to_csv(final, index=False, encoding="utf-8")
+    final.with_name(f"{nome}.origem.json").write_text(json.dumps({
+        "arquivo": final.name,
+        "cidade": None if cidade is None else cidade[0],
+        "anos_incluidos": [item["ano"] for item in anos_ok],
+        "anos_que_faltaram": faltaram,
+        "sha256": hashlib.sha256(final.read_bytes()).hexdigest(),
+        "partes": origens,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    if faltaram:
+        output_fn("Ficaram de fora os anos: " + ", ".join(map(str, faltaram)) + ".")
+    if cidade is None:
+        output_fn(f"Baixei um arquivo por ano. A lista deles é {final.name}.")
+    else:
+        output_fn(f"Juntei tudo em um arquivo: {final.name}")
+    return str(final), extras
+
+
 def _salvar_recorte(caminho_csv: str, linhas, cidade: str, codigo: str) -> str:
     """Grava um CSV só com as linhas da cidade, com o comprovante de origem.
 
@@ -561,15 +753,20 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn):
         if achadas.empty:
             output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
             continue
-        if len(achadas) > 15:
+        cidades_achadas = achadas.drop_duplicates("municipality_code")
+        if len(cidades_achadas) > 15:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
             continue
-        if len(achadas) > 1:
-            achadas = _escolher_cidade(achadas, input_fn, output_fn)
-            if isinstance(achadas, str):
-                if achadas == "sair":
+        if len(cidades_achadas) > 1:
+            escolhida = _escolher_cidade(cidades_achadas, input_fn, output_fn)
+            if isinstance(escolhida, str):
+                if escolhida == "sair":
                     return "sair"
                 continue
+            achadas = tabela[
+                tabela["municipality_code"] == escolhida.iloc[0]["municipality_code"]
+            ]
+        varios_anos = len(achadas) > 1 and "reference_year" in achadas.columns
         for _, linha in achadas.iterrows():
             if "populacao" in tabela.columns and "pib" in tabela.columns:
                 def formatar(valor, casas=0):
@@ -583,7 +780,8 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn):
                 )
             else:
                 numero = f"{linha[coluna]:,.0f}".replace(",", ".")
-                output_fn(f"{linha['municipality_name']}: {numero} {UNIDADES_CIDADE[coluna]}")
+                quando = f" em {int(linha['reference_year'])}" if varios_anos else ""
+                output_fn(f"{linha['municipality_name']}{quando}: {numero} {UNIDADES_CIDADE[coluna]}")
         linha = achadas.iloc[0]
         recorte = _salvar_recorte(
             caminho_csv, achadas, str(linha["municipality_name"]), str(linha["municipality_code"])
@@ -684,11 +882,21 @@ def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
 
     while True:
         raw_year = input_fn(
-            "De qual ano? Escreva com 4 números, por exemplo 2021. Os anos mais "
-            "recentes podem ainda não estar publicados (ou 'voltar'/'sair'): "
+            "De qual ano? Escreva um ano (2021) ou dois para pegar o período inteiro "
+            "(2008 2024). Os anos mais recentes podem ainda não estar publicados "
+            "(ou 'voltar'/'sair'): "
         ).strip()
         if _comando(raw_year) in {"sair", "voltar"}:
             return _comando(raw_year)
+        anos = sorted({int(a) for a in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", raw_year)})
+        if len(anos) > 1:
+            try:
+                for ano in (anos[0], anos[-1]):
+                    validate_request(dataset, state, ano)
+            except Exception as exc:
+                output_fn(str(exc))
+                continue
+            return state, (anos[0], anos[-1]), destino
         ano_extraido = _ano_da_resposta(raw_year)
         raw_year = ano_extraido or re.sub(r"(?i)^ano\s+|[.\s]", "", raw_year)
         try:
@@ -922,7 +1130,8 @@ def assistente(
             output_fn(PRIVACY_NOTICE)
             output_fn(f"Estado escolhido: {ESTADOS[state]} ({state}). Se estiver errado, escreva voltar.")
             pasta_na_tela = "" if entregar is not None else f" | Pasta: {destination.resolve()}"
-            output_fn(f"Sistema: {dataset.upper()} | Estado: {state} | Ano: {year}{pasta_na_tela}")
+            periodo_dos_dados = year if isinstance(year, int) else " até ".join(map(str, year))
+            output_fn(f"Sistema: {dataset.upper()} | Estado: {state} | Ano: {periodo_dos_dados}{pasta_na_tela}")
         elif pasta is not None:
             option = "--pasta" if "--pasta" in arguments else "--output"
             if option in arguments:
@@ -942,6 +1151,18 @@ def assistente(
         if confirmation == "nao":
             continue
 
+        anos = None
+        if record.dataset_id in ANOS_PARA_ESCOLHER:
+            anos = _perguntar_anos(record.dataset_id, input_fn, output_fn)
+            if anos == "sair":
+                output_fn("Assistente encerrado.")
+                return
+            if anos == "voltar":
+                output_fn("Voltando à seleção do catálogo.")
+                continue
+            periodo = str(anos[0]) if anos[0] == anos[1] else f"{anos[0]} até {anos[1]}"
+            output_fn(f"Anos escolhidos: {periodo}.")
+
         guardar = None
         if entregar is not None:
             guardar = _perguntar_destino(input_fn, output_fn)
@@ -951,6 +1172,38 @@ def assistente(
             if guardar == "voltar":
                 output_fn("Voltando à seleção do catálogo.")
                 continue
+
+        if arguments[:2] == ["baixar", "datasus"] and isinstance(year, tuple):
+            cidade = _cidade_do_estado(
+                state, destination, input_fn, output_fn, http_get
+            )
+            if cidade == "sair":
+                output_fn("Assistente encerrado.")
+                return
+            if cidade == "voltar":
+                output_fn("Voltando à seleção do catálogo.")
+                continue
+            output_fn("Baixando... vários anos demoram. Não feche esta janela.")
+            try:
+                principal, extras = _baixar_saude_periodo(
+                    dataset, state, *year, destination, cidade, output_fn, http_get
+                )
+            except Exception as exc:
+                output_fn(str(exc) or exc.__class__.__name__)
+                output_fn(AJUDA_ERRO)
+                continue
+            if principal is None:
+                output_fn(AJUDA_ERRO)
+                continue
+            if guardar == "computador":
+                _levar_para_o_computador(principal, entregar, output_fn, extras)
+                return
+            if guardar == "nuvem":
+                output_fn("Para levar ao computador depois, aperte o ▶ do passo 3.")
+            elif entregar is None:
+                output_fn(f"Os arquivos estão em: {destination.resolve()}")
+            output_fn("\nPronto. Quer mais alguma coisa? Escolha de novo ou escreva sair.")
+            continue
 
         output_fn("Baixando... pode demorar alguns minutos. Não feche esta janela.")
         try:
@@ -984,7 +1237,30 @@ def assistente(
                     f"sem população: {unmatched.get('sem_populacao', 0)})."
                 )
             else:
-                receipt, ja_existia, erro = _baixar(arguments, http_get)
+                if anos is not None:
+                    pasta_final = Path(pasta).expanduser() if pasta is not None else Path("./dados")
+                    primeiro, ultimo = anos
+                    faixa = str(primeiro) if primeiro == ultimo else f"{primeiro}_{ultimo}"
+                    if record.dataset_id == "ibge_sidra_gdp_2022":
+                        partes = [(str(ano), [
+                            "baixar", "ibge", "--tabela", "5938", "--variavel", "37",
+                            "--periodo", str(ano), "--coluna", "pib",
+                        ]) for ano in range(primeiro, ultimo + 1)]
+                        nome_final = f"ibge_pib_cidades_{faixa}"
+                    else:
+                        fim = min(date(ultimo, 12, 31), date.today()).strftime("%d/%m/%Y")
+                        partes = [("a Selic", [
+                            "baixar", "bcb", "--codigo", "4390",
+                            "--inicio", f"01/01/{primeiro}", "--fim", fim,
+                        ])]
+                        nome_final = f"selic_mensal_{faixa}"
+                    receipt, ja_existia, erro = _baixar_anos(
+                        partes, pasta_final, nome_final, output_fn, http_get
+                    )
+                    if receipt is not None and "rows" not in receipt:
+                        receipt["rows"] = len(ler_como_texto(Path(receipt["csv"])))
+                else:
+                    receipt, ja_existia, erro = _baixar(arguments, http_get)
                 if erro:
                     output_fn(erro)
                     output_fn(AJUDA_ERRO)
@@ -1329,7 +1605,7 @@ def _perguntar_destino(input_fn, output_fn) -> str:
         )
 
 
-def _levar_para_o_computador(caminho_csv: str, entregar, output_fn) -> str | None:
+def _levar_para_o_computador(caminho_csv: str, entregar, output_fn, extras=()) -> str | None:
     """Entrega o arquivo ao navegador.
 
     O Colab só envia o arquivo quando o quadro para de fazer perguntas, por isso
@@ -1344,6 +1620,7 @@ def _levar_para_o_computador(caminho_csv: str, entregar, output_fn) -> str | Non
     arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.perfil*.txt")))
     if history_path(csv).exists():
         arquivos.append(history_path(csv))
+    arquivos.extend(extras)
     try:
         entregar(arquivos)
     except Exception:
