@@ -59,6 +59,7 @@ def test_save_connector_result_rolls_back_csv_when_provenance_publish_fails(tmp_
     from types import SimpleNamespace
     import indicia.fluxo as fluxo
     import pytest
+    from indicia.acquisition import AcquisitionError
 
     result = SimpleNamespace(
         dataset_id="sample_dataset",
@@ -79,7 +80,7 @@ def test_save_connector_result_rolls_back_csv_when_provenance_publish_fails(tmp_
         return original_link(source, destination)
 
     monkeypatch.setattr(fluxo.os, "link", fail_second_link)
-    with pytest.raises(Exception, match="publicar o CSV"):
+    with pytest.raises(AcquisitionError, match="publicar o CSV"):
         fluxo.save_connector_result(result, tmp_path)
 
     assert not (tmp_path / "sample_dataset.csv").exists()
@@ -101,15 +102,15 @@ def test_save_connector_result_refuses_racing_existing_destination(tmp_path, mon
         frame=pd.DataFrame({"value": [1]}),
         provenance={},
     )
-    original_link = fluxo.os.link
+    from indicia.acquisition import AcquisitionError
+    from pathlib import Path
 
     def create_conflict(source, destination):
         Path(destination).write_text("created by another process", encoding="utf-8")
         raise FileExistsError(str(destination))
 
-    from pathlib import Path
     monkeypatch.setattr(fluxo.os, "link", create_conflict)
-    with pytest.raises(Exception, match="Já existe arquivo de saída"):
+    with pytest.raises(AcquisitionError, match="Já existe arquivo de saída"):
         fluxo.save_connector_result(result, tmp_path)
 
     assert (tmp_path / "sample_dataset.csv").read_text(encoding="utf-8") == "created by another process"
