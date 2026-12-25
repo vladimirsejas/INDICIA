@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 
 
 _MAX_ATTEMPTS = 3
+USER_AGENT = "INDICIA/0.3 (research reproducibility)"
 
 
 class AcquisitionError(ValueError):
@@ -122,7 +123,7 @@ def fetch_url_bytes(
     opener: Callable = urlopen,
     sleeper: Callable[[float], None] = time.sleep,
     backoff_seconds: float = 1.0,
-    user_agent: str = "INDICIA/0.4 (aquisição de dados científicos)",
+    user_agent: str = USER_AGENT,
     request: Request | None = None,
 ) -> bytes:
     """Obtém uma resposta HTTP em memória com política comum de repetição."""
