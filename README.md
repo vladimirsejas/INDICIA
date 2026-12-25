@@ -104,6 +104,19 @@ Depois de baixar microdados do SIM pelo assistente, você pode pedir uma explica
 
 As definições já cadastradas apontam para o Dicionário de Dados do SIM, versão 06/2025. LOCOCOR e CODMUNOCOR foram lidos no PDF oficial. Em IDADE, anos, meses e mais de 100 anos estão explicados; para menos de 1 mês os documentos consultados divergem, e o verbete avisa. Os demais verbetes vêm do esquema do PySUS; códigos só são validados quando há uma lista explícita no dicionário local. O CSV original não é recodificado nem copiado. No Colab, o relatório é incluído no ZIP de entrega.
 
+## Entender, juntar, comparar e investigar
+
+    indicia perfil arquivo.csv          # linhas, colunas, vazios, repetições; detalhes em .perfil.txt
+    indicia juntar a.csv b.csv          # diagnóstico primeiro; só junta com o seu "s"
+    indicia comparar antigo.csv novo.csv  # o que entrou, saiu ou mudou de tipo
+    indicia historico arquivo.csv       # o que já foi feito com o arquivo
+    indicia estudar ibge_sidra_population_gdp_2022.csv   # estudo exploratório com pacote de reprodução
+    indicia catalogo --buscar dengue --ficha
+
+No assistente, as palavras são `arquivo`, `juntar`, `comparar` e `investigar`.
+
+Limites: o perfil lê CSV, TSV, Parquet, JSON, XLSX e ZIP com um único arquivo de dados; "parece município, ano ou data" é palpite pelo nome e formato. A junção mantém todas as linhas do primeiro arquivo e exige uma linha por código no segundo. A comparação não sabe qual linha virou qual: uma alteração aparece como uma saída e uma entrada. O estudo pronto é só o de população e PIB por pessoa, descreve associação e não mostra causa. O significado das colunas só aparece quando foi lido em fonte, e o resto fica "sem definição".
+
 ## Inspecionar arquivos locais
 
 O comando `indicia inspecionar` (alias `indicia inspect`) lê CSV, Parquet, JSON, XLSX e ZIP sem extrair o conteúdo do arquivo compactado para o disco. Um ZIP deve conter exatamente um arquivo de dados suportado. A inspeção informa quantidade de linhas, colunas, tipos, valores ausentes, linhas duplicadas e codificação (quando aplicável). A opção `--chave` permite auditar duplicidade por uma ou mais colunas:
