@@ -16,6 +16,7 @@ from .connectors.datasus import validate_request
 
 
 PRIVACY_NOTICE = (
+    "Microdados são dados com uma linha por registro individual, sem nome. "
     "ATENÇÃO: este arquivo contém microdados. Não tente identificar pessoas, "
     "reidentificar registros ou cruzar informações com essa finalidade."
 )
