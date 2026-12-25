@@ -13,7 +13,7 @@ from typing import Callable
 from .acquisition import AcquisitionError
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
 from .connectors.datasus import PySUSSimConnector, PySUSSinascConnector, validate_request
-from .data import DataValidationError
+from .data import DataValidationError, merge_explicit, transformations_to_dict
 from .sources import DataStore
 
 
@@ -124,6 +124,104 @@ def save_connector_result(result, folder: str | Path) -> dict:
         "csv_sha256": csv_digest,
         "rows": int(len(result.frame)),
     }
+
+
+def build_city_population_gdp_2022(population_csv: str | Path, gdp_csv: str | Path, folder: str | Path) -> dict:
+    """Combina população e PIB municipais de 2022, preservando todos os municípios."""
+    import pandas as pd
+    from types import SimpleNamespace
+
+    destination = Path(folder).expanduser()
+    destination.mkdir(parents=True, exist_ok=True)
+    output_csv = destination / "ibge_sidra_population_gdp_2022.csv"
+    output_json = destination / "ibge_sidra_population_gdp_2022.origem.json"
+    if output_csv.exists() and output_json.exists():
+        metadata = json.loads(output_json.read_text(encoding="utf-8"))
+        return {
+            "csv": str(output_csv.resolve()), "provenance": str(output_json.resolve()),
+            "rows": len(pd.read_csv(output_csv)),
+            "unmatched_municipalities": metadata.get("unmatched_municipalities", {}),
+            "already_exists": True,
+        }
+
+    population_path, gdp_path = Path(population_csv), Path(gdp_csv)
+    population_meta_path = population_path.with_name(f"{population_path.stem}.origem.json")
+    gdp_meta_path = gdp_path.with_name(f"{gdp_path.stem}.origem.json")
+    for required in (population_path, gdp_path, population_meta_path, gdp_meta_path):
+        if not required.is_file():
+            raise DataValidationError(f"Arquivo necessário para combinar as fontes não encontrado: {required}")
+
+    population = pd.read_csv(population_path, dtype={"municipality_code": "string"})
+    gdp = pd.read_csv(gdp_path, dtype={"municipality_code": "string"})
+    required_population = {"municipality_code", "municipality_name", "populacao"}
+    required_gdp = {"municipality_code", "municipality_name", "pib"}
+    if not required_population.issubset(population.columns):
+        raise DataValidationError(f"Colunas ausentes na população: {sorted(required_population - set(population.columns))}")
+    if not required_gdp.issubset(gdp.columns):
+        raise DataValidationError(f"Colunas ausentes no PIB: {sorted(required_gdp - set(gdp.columns))}")
+
+    population = population[["municipality_code", "municipality_name", "populacao"]].copy()
+    gdp = gdp[["municipality_code", "municipality_name", "pib"]].copy()
+    for frame in (population, gdp):
+        frame["municipality_code"] = frame["municipality_code"].astype("string").str.strip()
+        if frame["municipality_code"].isna().any() or frame["municipality_code"].eq("").any():
+            raise DataValidationError("Há código municipal vazio; a combinação foi cancelada.")
+    population["populacao"] = pd.to_numeric(population["populacao"], errors="coerce")
+    gdp["pib"] = pd.to_numeric(gdp["pib"], errors="coerce")
+
+    merged, transformation = merge_explicit(
+        population, gdp, on=["municipality_code"], how="outer",
+        validate="one_to_one", require_all_matches=False,
+    )
+    merged["municipality_name"] = merged["municipality_name_left"].combine_first(
+        merged["municipality_name_right"]
+    )
+    # SIDRA 5938 / variável 37 informa PIB em mil reais.
+    merged["pib_por_pessoa_reais"] = (
+        merged["pib"] * 1000 / merged["populacao"].where(merged["populacao"] > 0)
+    )
+    merged = merged[
+        ["municipality_code", "municipality_name", "populacao", "pib", "pib_por_pessoa_reais"]
+    ].sort_values("municipality_code", kind="stable").reset_index(drop=True)
+
+    counts = transformation.details["distinct_key_match_counts"]
+    unmatched = {
+        "sem_pib": int(counts.get("left_only", 0)),
+        "sem_populacao": int(counts.get("right_only", 0)),
+    }
+    unmatched["total_sem_par"] = unmatched["sem_pib"] + unmatched["sem_populacao"]
+    source_metadata = [
+        json.loads(population_meta_path.read_text(encoding="utf-8")),
+        json.loads(gdp_meta_path.read_text(encoding="utf-8")),
+    ]
+    sources = [{
+        "dataset_id": item.get("dataset_id") or item.get("source_id"),
+        "institution": item.get("institution"), "source_url": item.get("source_url"),
+        "table": item.get("table"), "variable": item.get("variable"),
+        "parameters": item.get("parameters"), "file_sha256": item.get("file_sha256"),
+        "csv_sha256": item.get("csv_sha256"),
+    } for item in source_metadata]
+    result = SimpleNamespace(
+        dataset_id="ibge_sidra_population_gdp_2022", institution="IBGE",
+        source_url="IBGE SIDRA — tabelas 4709 e 5938",
+        parameters={"period": "2022", "join_key": "municipality_code", "join": "outer one_to_one"},
+        frame=merged,
+        provenance={
+            "dataset_id": "ibge_sidra_population_gdp_2022",
+            "name": "População, PIB municipal e PIB por pessoa — 2022",
+            "reference_year": 2022, "sources": sources,
+            "unmatched_municipalities": unmatched,
+            "merge_transformation": transformations_to_dict([transformation])[0],
+            "units": {"populacao": "pessoas", "pib": "mil reais correntes",
+                      "pib_por_pessoa_reais": "reais por pessoa"},
+            "pib_por_pessoa_formula": "pib * 1000 / populacao",
+            "note": "PIB por pessoa é uma razão descritiva do PIB municipal pelo total de residentes; não representa renda individual.",
+        },
+    )
+    receipt = save_connector_result(result, destination)
+    receipt["unmatched_municipalities"] = unmatched
+    receipt["already_exists"] = False
+    return receipt
 
 
 def acquire_dataset(
