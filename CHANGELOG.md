@@ -13,3 +13,4 @@
 - Duas execuções da mesma consulta não baixam duas vezes nem corrompem o cache.
 - `indicia juntar` e a opção "juntar" do assistente: diagnóstico antes, explicação de quando não juntar e junção só com o sim.
 - `indicia comparar` e a opção "comparar": linhas e colunas que entraram ou saíram e mudanças de tipo.
+- Ficha de cada base (responsável, periodicidade, período, território, verificação), `indicia catalogo --ficha`, e busca por dengue, câncer, população e inflação.

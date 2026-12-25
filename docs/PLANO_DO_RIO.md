@@ -11,7 +11,7 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 | 4 | Aquisição coerente | feita (`feature/rio-4-aquisicao`) |
 | 5 | Juntar com segurança | feita (`feature/rio-5-juntar`) |
 | 6 | O que mudou | feita (`feature/rio-6-mudou`) |
-| 7 | Catálogo como porta de entrada | falta |
+| 7 | Catálogo como porta de entrada | feita (`feature/rio-7-catalogo`) |
 | 8 | Investigar e reproduzir | falta |
 
 ## Decisões
@@ -59,3 +59,9 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - `indicia comparar ANTIGO NOVO` e a palavra `comparar` no assistente. Ordem de linhas e colunas não conta; "7" e "7.0" são o mesmo número; "007" e "7" não.
 - Linhas são comparadas pelas colunas que existem nas duas versões. Sem chave declarada, uma linha alterada aparece como uma saída e uma entrada, e a tela diz isso.
 - Nenhum valor é mostrado, só contagens e nomes de colunas.
+
+### Fase 7
+- A ficha (`catalog.CONFIRMADO`) só tem o que foi lido em 25/12/2026 nos metadados do IBGE, na página de dados abertos do Banco Central e nos metadados do Ipeadata. SIM, SINASC, portal IPEAData e a tabela combinada aparecem como "não verificado".
+- Os campos antigos de `DatasetRecord` não mudaram.
+- Dengue e câncer levam às mortes (SIM), com o aviso de que ali não há casos.
+- O atalho por palavra comum só vale quando a pergunta é sobre ela; "população e PIB" continua na busca normal. Um teste antigo mudou: "dengue" no primeiro menu agora leva à base em vez de só orientar.

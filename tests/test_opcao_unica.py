@@ -29,4 +29,5 @@ def test_unica_opcao_permite_voltar(resposta):
 
 def test_doenca_no_menu_indica_o_arquivo_de_mortes():
     _, telas = _conversar(["dengue", "sair"])
-    assert any("escolha 1 e depois mortes" in str(t) for t in telas)
+    assert any("não casos de dengue" in str(t) for t in telas)
+    assert any("Óbitos do Sistema" in str(t) for t in telas)

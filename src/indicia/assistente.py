@@ -9,7 +9,7 @@ import unicodedata
 from pathlib import Path
 from typing import Callable
 
-from .catalog import default_catalog, group_catalog_by_theme, search_catalog
+from .catalog import default_catalog, group_catalog_by_theme, search_catalog, aviso_da_busca, linhas_da_ficha
 from .connectors.datasus import validate_request
 from .acquisition import AcquisitionError
 from .data import DataValidationError
@@ -745,6 +745,8 @@ def assistente(
                         output_fn("Nenhum resultado encontrado. Escreva o número de uma das "
                                   "opções da lista, ou 'voltar' para trocar de assunto.")
                         continue
+                    if aviso_da_busca(query):
+                        output_fn(aviso_da_busca(query))
                     _exibir_resultados(results, output_fn, f"em {theme}")
                     selected_record = _selecionar_resultado(results, input_fn, output_fn)
                     if selected_record is not None:
@@ -777,6 +779,8 @@ def assistente(
                         "a causa de cada morte vem dentro do arquivo."
                     )
                     continue
+                if aviso_da_busca(theme_choice):
+                    output_fn(aviso_da_busca(theme_choice))
                 _exibir_resultados(results, output_fn, "no catálogo inteiro")
                 selected_record = _selecionar_resultado(results, input_fn, output_fn)
                 if selected_record == "sair":
@@ -793,6 +797,7 @@ def assistente(
             )
             continue
 
+        output_fn("\n" + "\n".join(linhas_da_ficha(record)))
         if record.dataset_id in TABELAS_POR_CIDADE:
             output_fn(
                 "\nVem o Brasil inteiro, com o nome de cada cidade. Você não precisa "
