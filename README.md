@@ -77,7 +77,7 @@ Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos ofi
 
 ## Catálogo organizado por tema
 
-Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano, ambos marcados como **não testados ao vivo pelo INDICIA**. População e Economia mantêm seus itens existentes.
+Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano. As fichas de referência usam AC/2022 e permanecem marcadas como **não testadas ao vivo para esses parâmetros**. Houve execuções manuais bem-sucedidas do assistente registradas acima para SIM AC/2013 e SINASC AC/2021; elas não validam todas as combinações de UF e ano. População e Economia mantêm seus itens existentes.
 
 A listagem textual é agrupada por tema, e a saída JSON de `indicia catalog list --json` mantém o campo `theme` em cada registro. A busca também considera o tema do item.
 
@@ -96,7 +96,7 @@ Para usar outra pasta, a função também aceita `assistente(pasta="./meus_dados
 
 ### Nota de privacidade sobre os microdados do SIM e do SINASC
 
-SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySUS em CSV sem decodificar, renomear, recodificar, filtrar ou transformar variáveis. Não tente identificar pessoas, reidentificar registros ou cruzar informações com essa finalidade. Os dois itens permanecem marcados como **não testado ao vivo pelo INDICIA**; os testes reais informados para o PySUS não equivalem a uma validação ao vivo destes conectores.
+SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySUS em CSV sem decodificar, renomear, recodificar, filtrar ou transformar variáveis. Não tente identificar pessoas, reidentificar registros ou cruzar informações com essa finalidade. Foram relatadas execuções manuais do assistente para SIM AC/2013 e SINASC AC/2021. As fichas de referência do catálogo, configuradas para AC/2022, continuam marcadas como não testadas ao vivo para esses parâmetros; nenhuma dessas verificações valida todas as combinações de UF e ano.
 
 ## Entenda seus dados — SIM
 
