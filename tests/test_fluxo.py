@@ -52,3 +52,66 @@ def test_assistant_uses_flow_without_calling_cli_main(tmp_path, monkeypatch):
     assert receipt["rows"] == 1 and not already and error is None
     assert called["provider"] == "ibge"
     assert called["parameters"]["table"] == "4709"
+
+
+
+def test_save_connector_result_rolls_back_csv_when_provenance_publish_fails(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import indicia.fluxo as fluxo
+    import pytest
+
+    result = SimpleNamespace(
+        dataset_id="sample_dataset",
+        institution="Fonte de teste",
+        source_url="https://example.org/data.csv",
+        parameters={"year": 2022},
+        frame=pd.DataFrame({"value": [1, 2]}),
+        provenance={"acquisition_date_utc": "2026-12-25T00:00:00+00:00"},
+    )
+    original_link = fluxo.os.link
+    calls = 0
+
+    def fail_second_link(source, destination):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated provenance publication failure")
+        return original_link(source, destination)
+
+    monkeypatch.setattr(fluxo.os, "link", fail_second_link)
+    with pytest.raises(Exception, match="publicar o CSV"):
+        fluxo.save_connector_result(result, tmp_path)
+
+    assert not (tmp_path / "sample_dataset.csv").exists()
+    assert not (tmp_path / "sample_dataset.origem.json").exists()
+    assert not list(tmp_path.glob("*.part"))
+    assert not list(tmp_path.glob(".*.part"))
+
+
+def test_save_connector_result_refuses_racing_existing_destination(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import indicia.fluxo as fluxo
+    import pytest
+
+    result = SimpleNamespace(
+        dataset_id="sample_dataset",
+        institution="Fonte de teste",
+        source_url="https://example.org/data.csv",
+        parameters={},
+        frame=pd.DataFrame({"value": [1]}),
+        provenance={},
+    )
+    original_link = fluxo.os.link
+
+    def create_conflict(source, destination):
+        Path(destination).write_text("created by another process", encoding="utf-8")
+        raise FileExistsError(str(destination))
+
+    from pathlib import Path
+    monkeypatch.setattr(fluxo.os, "link", create_conflict)
+    with pytest.raises(Exception, match="Já existe arquivo de saída"):
+        fluxo.save_connector_result(result, tmp_path)
+
+    assert (tmp_path / "sample_dataset.csv").read_text(encoding="utf-8") == "created by another process"
+    assert not (tmp_path / "sample_dataset.origem.json").exists()
+    assert not list(tmp_path.glob(".*.part"))
