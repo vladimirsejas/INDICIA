@@ -539,3 +539,16 @@ def test_assistente_entenda_sim_accepts_sair():
         input_fn=lambda _prompt: "quero sair",
         output_fn=lambda _message: None,
     ) == "sair"
+
+
+def test_assistente_entenda_sim_accepts_nao_sei_and_sentence_answers():
+    from indicia.assistente import _perguntar_entenda_sim
+
+    responses = iter(["não sei", "não quero"])
+    messages = []
+    answer = _perguntar_entenda_sim(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+    )
+    assert answer == "nao"
+    assert any("Se escrever s" in message and "Se escrever n" in message for message in messages)
