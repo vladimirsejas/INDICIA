@@ -53,7 +53,7 @@ def test_vinte_personas_conseguem_encontrar_uma_fonte_sem_programar(
 
     assistente(input_fn=responder, output_fn=mensagens.append)
 
-    conversa = "\\n".join(mensagens)
+    conversa = "\n".join(mensagens)
     assert esperado.casefold() in conversa.casefold(), persona
     assert "Download cancelado." in mensagens, persona
     assert perguntas, persona
