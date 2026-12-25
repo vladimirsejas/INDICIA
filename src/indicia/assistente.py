@@ -544,8 +544,10 @@ def _perguntar_entenda_sim(input_fn, output_fn) -> str:
         if "sair" in palavras or resposta == "sair":
             return "sair"
         if resposta == "ajuda":
-            output_fn("Pode responder sim, não ou sair. Se não souber, escreva 'não sei'.")
+            output_fn("Pode responder sim, não, voltar ou sair. Se não souber, escreva 'não sei'.")
             continue
+        if resposta == "voltar":
+            return "voltar"
         if palavras & PALAVRAS_NAO:
             return "nao"
         if palavras & PALAVRAS_SIM:
@@ -853,8 +855,8 @@ def assistente(
                 )
             if arguments[:2] == ["baixar", "datasus"] and dataset == "sim":
                 resposta_entenda = _perguntar_entenda_sim(input_fn, output_fn)
-                if resposta_entenda == "sair":
-                    depois = "sair"
+                if resposta_entenda in {"sair", "voltar"}:
+                    depois = resposta_entenda
                 else:
                     if resposta_entenda == "sim":
                         explicacao = explain_sim_csv(receipt["csv"])
