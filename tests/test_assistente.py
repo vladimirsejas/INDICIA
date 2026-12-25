@@ -5,11 +5,11 @@ from indicia.assistente import assistente
 from indicia.catalog import default_catalog
 
 
-def test_ipcag12_is_live_tested_with_563_records_in_catalog():
+def test_ipcag12_is_live_tested_with_563_rows_in_catalog():
     record = next(item for item in default_catalog() if item.dataset_id == "ipea_precos12_ipcag12")
     assert record.live_tested is True
     assert record.acquisition_date == "24/12/2026"
-    assert "563 registros" in record.description
+    assert "563 linhas de dados" in record.description
 
 
 def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
