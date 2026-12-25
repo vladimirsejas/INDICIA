@@ -749,7 +749,9 @@ def assistente(
                     output_fn(
                         f"Nenhum resultado encontrado para '{theme_choice}' no catálogo inteiro. "
                         "Se é o nome de uma cidade, escolha antes o assunto: 1 para mortes "
-                        "e nascimentos, 2 para moradores, 3 para PIB. A cidade eu pergunto depois."
+                        "e nascimentos, 2 para moradores, 3 para PIB. A cidade eu pergunto depois. "
+                        "Se é uma doença, como dengue ou câncer, escolha 1 e depois mortes: "
+                        "a causa de cada morte vem dentro do arquivo."
                     )
                     continue
                 _exibir_resultados(results, output_fn, "no catálogo inteiro")
@@ -963,6 +965,18 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
 
 
 def _selecionar_resultado(results, input_fn, output_fn):
+    if len(results) == 1:
+        # Com uma opção só, exigir o número "1" prende quem responde outra coisa.
+        resposta = input_fn(
+            "Só há essa opção. Aperte Enter para continuar (ou 'voltar'/'sair'): "
+        ).strip()
+        comando = _comando(resposta)
+        if comando == "sair":
+            output_fn("Assistente encerrado.")
+            return "sair"
+        if comando == "voltar" or _sem_acento(resposta).casefold() in {"n", "nao"}:
+            return None
+        return results[0]
     while True:
         choice = input_fn("Escolha o número do item, por exemplo 1 (ou 'voltar'/'sair'): ").strip()
         if _comando(choice) == "sair":
