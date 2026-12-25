@@ -8,7 +8,7 @@ INDICIA é uma biblioteca Python e uma ferramenta local para descobrir fontes p�
 
 Interfaces disponíveis:
 - CLI indicia;
-- assistente interativo em terminal, também utilizável em notebook/Colab;
+- assistente interativo em terminal, também utilizável em notebook/Colab. No Colab, a escolha do destino (Downloads do computador ou somente nuvem) ocorre antes do download, sem exibir caminhos internos da nuvem; a saída de progresso do PySUS é suprimida. O uso real no Colab ainda está em teste e não é considerado validado;
 - API Python importável.
 
 A versão do pacote está declarada como 0.2.0 em pyproject.toml, indicia.__version__ e CITATION.cff; o identificador HTTP User-Agent também foi alinhado para INDICIA/0.2.0. A versão 0.2.0 não oferece GUI desktop, aplicação web, serviço remoto, banco de dados remoto ou registry dinâmico de plugins. A arquitetura é um monólito modular local.
@@ -31,7 +31,7 @@ O serviço salva a tabela em CSV e um sidecar .origem.json. A publicação prepa
 
 ### 2.2 Cache e transporte
 
-sources.py contém DataStore, responsável pelo cache de respostas brutas, manifesto, hashes e modo offline. A chave considera identificador da fonte, parâmetros e URL. O conteúdo armazenado é verificado contra o SHA-256 registrado antes de ser reutilizado.
+sources.py contém DataStore, responsável pelo cache de respostas brutas, manifesto, hashes e modo offline. A chave considera identificador da fonte, parâmetros e URL. O conteúdo armazenado é verificado contra o SHA-256 registrado antes de ser reutilizado. Nos conectores SIDRA, SGS e Ipeadata, validadores de formato/conteúdo também rodam antes da publicação no cache: respostas vazias, JSON inválido ou payload que não corresponde aos dados esperados são recusados e não ficam armazenados. Se uma entrada legada do cache reprovar na validação, a consulta tenta obtê-la novamente; no modo offline, uma entrada inválida não é aceita como cache utilizável.
 
 O acesso concorrente é serializado por consulta e durante a leitura/atualização do manifesto, com mecanismos para threads e processos em Windows e POSIX. Arquivos de lock permanecem no diretório de cache.
 
@@ -45,7 +45,7 @@ Os dois caminhos compartilham fetch_url_bytes() como helper de transporte, mas n
 
 Os conectores SIM e SINASC dependem da instalação opcional do PySUS. No PySUS 2.12.4, a consulta padrão utiliza o catálogo DuckLake do PySUS e o espelho S3. O FTP do DATASUS é registrado como origem institucional dos dados espelhados, não como o transporte direto executado pelo INDICIA.
 
-O conector valida UF, ano e nome exato do arquivo retornado. Os dados são entregues em CSV sem recodificação das variáveis pelo INDICIA. A dependência PySUS é opcional e sua instalação é limitada pela especificação de Python do pacote.
+O conector valida UF, ano e nome exato do arquivo retornado. A saída de progresso do PySUS é redirecionada durante a aquisição para não ocupar a tela do assistente. Os dados são entregues em CSV sem recodificação das variáveis pelo INDICIA. A dependência PySUS é opcional e sua instalação é limitada pela especificação de Python do pacote.
 
 ### 2.4 Arquivos locais: inspeção, perfil e preparação
 
