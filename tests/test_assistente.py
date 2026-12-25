@@ -494,7 +494,8 @@ def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
     assert counted
     assert any("Não consegui explicar esta planilha agora" in message for message in messages)
     assert any("Vou continuar para a contagem por cidade" in message for message in messages)
-    assert delivered == [[csv_path, metadata_path, tmp_path / "datasus_sim_AC_2022.perfil.txt"]]
+    assert delivered == [[csv_path, metadata_path, tmp_path / "datasus_sim_AC_2022.perfil.txt",
+                          tmp_path / "datasus_sim_AC_2022.csv.historico.json"]]
 
 
 def test_colab_delivery_includes_plain_text_sim_explanation(tmp_path):

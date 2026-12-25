@@ -33,6 +33,7 @@ def test_sim_entrega_tabela_e_comprovante_e_encerra(monkeypatch, tmp_path):
         "datasus_sinasc_DF_2010.csv",
         "datasus_sinasc_DF_2010.origem.json",
         "datasus_sinasc_DF_2010.perfil.txt",
+        "datasus_sinasc_DF_2010.csv.historico.json",
     ]
     assert "AINDA NÃO está no seu computador" in texto
     assert "Downloads" in texto

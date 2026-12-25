@@ -14,6 +14,7 @@ from .connectors.datasus import validate_request
 from .acquisition import AcquisitionError
 from .data import DataValidationError
 from .fluxo import acquire_dataset, build_city_population_gdp_2022
+from .history import history_path
 from .perfil import salvar_perfil
 from .sim_explain import explain_sim_csv
 
@@ -1040,6 +1041,8 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
         arquivos.append(origem)
     arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.entenda*.txt")))
     arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.perfil*.txt")))
+    if history_path(csv).exists():
+        arquivos.append(history_path(csv))
     try:
         entregar(arquivos)
     except Exception:

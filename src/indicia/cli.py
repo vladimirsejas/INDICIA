@@ -14,6 +14,7 @@ from .connectors.datasus import validate_request
 from .fluxo import acquire_dataset, save_connector_result
 _save_connector_result = save_connector_result
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
+from .history import describe, record as registrar
 from .perfil import perfil_do_arquivo, salvar_perfil, telas
 
 
@@ -63,6 +64,8 @@ def _parser() -> argparse.ArgumentParser:
     profile = commands.add_parser("perfil", help="Resumo de um arquivo: linhas, colunas, vazios e repetições.")
     profile.add_argument("path", type=Path)
     profile.add_argument("--sem-relatorio", action="store_true", help="Só mostrar na tela, sem gravar o .txt.")
+    past = commands.add_parser("historico", help="Ver o que já foi feito com um arquivo.")
+    past.add_argument("path", type=Path)
     convert = commands.add_parser("converter", help="Converter entre CSV e Parquet sem sobrescrever.")
     convert.add_argument("origem", type=Path); convert.add_argument("--para", required=True, choices=["csv", "parquet"])
     convert.add_argument("--saida", type=Path)
@@ -133,6 +136,8 @@ def _convert(source: Path, target_format: str, output: Path | None,
         temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temp_output.replace(destination)
         temp_metadata.replace(metadata_path)
+        registrar("conversao", inputs=[source], outputs=[destination],
+               parameters={"para": target_format, "separador": output_separator, "decimal": output_decimal})
     finally:
         temp_output.unlink(missing_ok=True)
         temp_metadata.unlink(missing_ok=True)
@@ -210,6 +215,8 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         receipt = DownloadManager().download(DownloadRequest(
             source_id=args.source_id, url=args.url, destination=args.output, expected_sha256=args.sha256,
             max_bytes=args.max_bytes, timeout=args.timeout, overwrite=args.overwrite))
+        registrar("download", outputs=[args.output],
+               parameters={"source_id": args.source_id, "source_url": receipt.to_dict().get("source_url")})
         print(json.dumps(receipt.to_dict(), ensure_ascii=False, indent=2)); return 0
     if args.command in {"catalog", "catalogo"}:
         records = default_catalog()
@@ -258,6 +265,9 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
             resultado = salvar_perfil(args.path)
             print("\n".join(resultado["tela"]))
             print(f"Detalhes: {resultado['relatorio']}")
+        return 0
+    if args.command == "historico":
+        print("\n".join(describe(args.path)))
         return 0
     if args.command == "converter":
         print(json.dumps(_convert(args.origem, args.para, args.saida, args.separador, args.decimal),

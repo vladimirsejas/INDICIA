@@ -14,6 +14,7 @@ import pandas as pd
 
 from .data import IBGE_UF_CODES, DataValidationError, _detect_delimiter
 from .dictionaries import VERIFICACAO, column_definition, dictionaries_for
+from .history import record
 
 SUFIXOS = (".csv", ".tsv", ".parquet", ".pq", ".json", ".xlsx")
 LINHAS_DE_TELA = 12
@@ -256,4 +257,5 @@ def salvar_perfil(caminho: str | Path) -> dict:
         numero += 1
     with destino.open("x", encoding="utf-8", newline="\n") as saida:
         saida.write(relatorio_completo(perfil))
+    record("perfil", inputs=[arquivo], outputs=[destino], beside=arquivo)
     return {"relatorio": str(destino.resolve()), "perfil": perfil, "tela": telas(perfil)}
