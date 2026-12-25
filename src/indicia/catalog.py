@@ -53,7 +53,7 @@ def search_catalog(records: list[DatasetRecord], query: str) -> list[DatasetReco
     for record in records:
         searchable = _normalize_search(" ".join((
             record.dataset_id, record.institution, record.name, record.description,
-            record.code, record.file_identifier,
+            record.code, record.file_identifier, record.theme,
         )))
         if all(term in searchable for term in terms):
             matches.append(record)
