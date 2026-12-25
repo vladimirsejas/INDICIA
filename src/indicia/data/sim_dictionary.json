@@ -1,0 +1,97 @@
+{
+  "document": {
+    "title": "Dicionário de Dados do SIM — Declaração de Óbito",
+    "publisher": "Ministério da Saúde — CGIAE / SIM",
+    "version": "06/2025",
+    "official_url": "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/Dicionario_SIM_2025.pdf",
+    "transcription_note": "Definições transcritas do dicionário oficial do SIM conforme o esquema curado do PySUS 2.12.4. O esquema documenta somente os campos listados abaixo; os demais permanecem sem definição."
+  },
+  "fields": {
+    "DTOBITO": {
+      "name_pt": "Data do óbito",
+      "meaning": "Data em que ocorreu o óbito.",
+      "accepted_codes": [],
+      "format": "ddmmaaaa",
+      "care": "O campo é armazenado como texto no formato dia, mês e ano. Não o trate como número nem presuma formato ISO.",
+      "status": "verified"
+    },
+    "DTNASC": {
+      "name_pt": "Data de nascimento",
+      "meaning": "Data de nascimento do falecido, no formato ddmmaaaa; em óbito fetal, é igual à data do óbito.",
+      "accepted_codes": [],
+      "format": "ddmmaaaa",
+      "care": "Em óbito fetal, a data de nascimento coincide com a data do óbito; não interprete isso como erro automaticamente.",
+      "status": "verified"
+    },
+    "IDADE": {
+      "name_pt": "Idade",
+      "meaning": null,
+      "accepted_codes": null,
+      "format": null,
+      "care": null,
+      "status": "unavailable"
+    },
+    "SEXO": {
+      "name_pt": "Sexo",
+      "meaning": "Sexo do falecido.",
+      "accepted_codes": {
+        "0": "Ignorado",
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado",
+        "M": "Masculino",
+        "F": "Feminino",
+        "I": "Ignorado"
+      },
+      "format": null,
+      "care": "Os códigos 0 e 9, assim como I, representam informação ignorada; não os converta em masculino ou feminino.",
+      "status": "verified"
+    },
+    "RACACOR": {
+      "name_pt": "Raça/cor",
+      "meaning": "Cor informada pelo responsável pelas informações do falecido.",
+      "accepted_codes": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena"
+      },
+      "format": null,
+      "care": "É a informação registrada na declaração; não representa uma classificação inferida pelo INDICIA. Não atribua significado a códigos fora da lista.",
+      "status": "verified"
+    },
+    "CODMUNRES": {
+      "name_pt": "Município de residência",
+      "meaning": "Código do município de residência; em óbito fetal, considerar o município de residência da mãe.",
+      "accepted_codes": null,
+      "format": "Código numérico do município; o verbete consultado não enumera todos os códigos válidos.",
+      "care": "Em óbito fetal, o município refere-se à residência da mãe. O dicionário não fornece, neste verbete, uma lista fechada para validar cada código.",
+      "status": "verified"
+    },
+    "CODMUNOCOR": {
+      "name_pt": "Município de ocorrência",
+      "meaning": null,
+      "accepted_codes": null,
+      "format": null,
+      "care": null,
+      "status": "unavailable"
+    },
+    "LOCOCOR": {
+      "name_pt": "Local de ocorrência",
+      "meaning": null,
+      "accepted_codes": null,
+      "format": null,
+      "care": null,
+      "status": "unavailable"
+    },
+    "CAUSABAS": {
+      "name_pt": "Causa básica",
+      "meaning": "Causa básica da Declaração de Óbito (DO), registrada com asterisco, letras e números.",
+      "accepted_codes": null,
+      "format": "Código alfanumérico conforme registro do SIM; o verbete consultado não apresenta uma lista fechada de códigos.",
+      "care": "Não trate o conteúdo como uma descrição em texto livre nem tente validar códigos por uma lista incompleta. Consulte a classificação oficial aplicável ao período.",
+      "status": "verified"
+    }
+  }
+}
