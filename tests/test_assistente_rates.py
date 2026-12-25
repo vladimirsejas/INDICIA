@@ -37,7 +37,7 @@ def test_resident_city_and_state_rates_use_codmunres_and_census_population(
         "_baixar",
         lambda *_args, **_kwargs: ({"csv": str(population)}, False, None),
     )
-    answers = iter(["Campinas", ""])
+    answers = iter(["Campinas", "", ""])
     messages = []
     assistant_module._contar_na_cidade(
         data, system, "SP", 2021, tmp_path,
@@ -66,7 +66,7 @@ def test_missing_city_population_keeps_count_and_explains_absent_rate(tmp_path, 
         "_baixar",
         lambda *_args, **_kwargs: ({"csv": str(population)}, False, None),
     )
-    answers = iter(["Campinas", ""])
+    answers = iter(["Campinas", "", ""])
     messages = []
     assistant_module._contar_na_cidade(
         data, "sim", "SP", 2021, tmp_path,
@@ -104,7 +104,7 @@ def test_rates_are_one_decimal_and_written_as_plain_sentences(tmp_path, monkeypa
         assistant_module, "_baixar",
         lambda *_args, **_kwargs: ({"csv": str(population)}, False, None),
     )
-    answers = iter(["Campinas", ""])
+    answers = iter(["Campinas", "", ""])
     messages = []
     assistant_module._contar_na_cidade(
         data, "sim", "SP", 2022, tmp_path,
@@ -131,7 +131,7 @@ def test_year_mismatch_warning_only_appears_when_data_year_is_not_2022(tmp_path,
         lambda *_args, **_kwargs: ({"csv": str(population)}, False, None),
     )
     for year, should_warn in [(2021, True), (2022, False), (2023, True)]:
-        answers = iter(["Campinas", ""])
+        answers = iter(["Campinas", "", ""])
         messages = []
         assistant_module._contar_na_cidade(
             data, "sim", "SP", year, tmp_path,
