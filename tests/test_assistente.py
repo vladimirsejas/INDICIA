@@ -66,7 +66,7 @@ def test_assistente_repeats_invalid_choice_and_respects_negative_confirmation(tm
 
 
 def test_assistente_shows_network_error_without_traceback(tmp_path):
-    responses = iter(["2", "PRECOS12_IPCAG12", "1", "s", "sair"])
+    responses = iter(["3", "PRECOS12_IPCAG12", "1", "s", "sair"])
     messages = []
 
     def failing_get(url, timeout):
