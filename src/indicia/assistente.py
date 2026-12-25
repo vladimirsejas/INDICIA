@@ -109,11 +109,11 @@ def assistente(
             )
             continue
 
-        confirmation = input_fn("Confirma o download? [s/N] (ou 'sair'): ").strip()
-        if confirmation.casefold() == "sair":
-            output_fn("Assistente encerrado.")
-            return
-        if confirmation.casefold() not in {"s", "sim"}:
+        confirmation = input_fn("Confirma o download? [s/N]: ").strip().casefold()
+        while confirmation not in {"s", "n"}:
+            output_fn("Resposta inválida. Digite somente 's' para confirmar ou 'n' para cancelar.")
+            confirmation = input_fn("Confirma o download? [s/N]: ").strip().casefold()
+        if confirmation == "n":
             output_fn("Download cancelado.")
             continue
 
