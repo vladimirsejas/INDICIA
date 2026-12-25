@@ -100,7 +100,7 @@ SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySU
 
 ## Entenda seus dados — SIM
 
-Depois de baixar microdados do SIM pelo assistente, você pode pedir uma explicação da planilha. O INDICIA lê o CSV sem alterá-lo e grava um relatório Markdown ao lado do arquivo, com dimensões, significado das colunas documentadas, valores vazios, códigos não reconhecidos e os campos de origem que já constam no arquivo `.origem.json`. O dicionário fica dentro do pacote e funciona sem internet.
+Depois de baixar microdados do SIM pelo assistente, você pode pedir uma explicação da planilha. O INDICIA lê o CSV sem alterá-lo e grava um relatório de texto simples ao lado do arquivo, com dimensões, significado das colunas documentadas, valores vazios, códigos não reconhecidos e os campos de origem que já constam no arquivo `.origem.json`. O dicionário fica dentro do pacote e funciona sem internet.
 
 As definições verificadas nesta versão vêm do Dicionário de Dados do SIM, versão 06/2025. Campos sem definição oficial verificada permanecem explicitamente sem definição; códigos só são validados quando há uma lista oficial explícita. O CSV original não é recodificado nem copiado. No Colab, o relatório é incluído no ZIP de entrega.
 
