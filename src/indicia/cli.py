@@ -202,12 +202,11 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
             print(json.dumps(serialized, ensure_ascii=False, indent=2))
         else:
             for theme, theme_records in group_catalog_by_theme(records).items():
-                print(f"\\n{theme}")
+                print()
+                print(theme)
                 for record in theme_records:
-                    print(
-                        f"  {record.institution} | {record.dataset_id} | {record.name}\\n"
-                        f"    {record.source_url}"
-                    )
+                    print(f"  {record.institution} | {record.dataset_id} | {record.name}")
+                    print(f"    {record.source_url}")
         return 0
     if args.command in {"inspect", "inspecionar"}:
         print(json.dumps(_inspect(args.path, args.key, args.separador, args.decimal),
