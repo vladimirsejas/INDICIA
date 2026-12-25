@@ -54,6 +54,24 @@ ESTADOS = {
 }
 
 # coluna de valor -> como mostrar o número de uma cidade
+PREPOSICOES_ESTADOS = {
+    "AC": "do Acre", "AL": "de Alagoas", "AP": "do Amapá", "AM": "do Amazonas",
+    "BA": "da Bahia", "CE": "do Ceará", "DF": "do Distrito Federal",
+    "ES": "do Espírito Santo", "GO": "de Goiás", "MA": "do Maranhão",
+    "MT": "de Mato Grosso", "MS": "de Mato Grosso do Sul", "MG": "de Minas Gerais",
+    "PA": "do Pará", "PB": "da Paraíba", "PR": "do Paraná", "PE": "de Pernambuco",
+    "PI": "do Piauí", "RJ": "do Rio de Janeiro", "RN": "do Rio Grande do Norte",
+    "RS": "do Rio Grande do Sul", "RO": "de Rondônia", "RR": "de Roraima",
+    "SC": "de Santa Catarina", "SP": "de São Paulo", "SE": "de Sergipe",
+    "TO": "do Tocantins",
+}
+
+
+def _preposicao_estado(uf: str) -> str:
+    """Retorna o nome da UF com a contração/preposição natural do português."""
+    return PREPOSICOES_ESTADOS[uf]
+
+
 UNIDADES_CIDADE = {"populacao": "moradores", "pib": "mil reais (PIB)"}
 
 
@@ -229,7 +247,7 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
     import pandas as pd
 
     o_que = "mortes" if sistema == "sim" else "nascimentos"
-    indicador = "óbitos" if sistema == "sim" else "nascimentos"
+    indicador = "mortes" if sistema == "sim" else "nascimentos"
     cidades = None
     codigos = None
     total_estado = 0
@@ -312,11 +330,8 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
             ).iloc[0]
             if pd.notna(populacao_cidade) and populacao_cidade > 0:
                 taxa_cidade = total_cidade / float(populacao_cidade) * 1000
-                taxa_formatada = f"{taxa_cidade:.6f}".replace(".", ",")
-                output_fn(
-                    f"Taxa municipal de {indicador} por 1.000 habitantes "
-                    f"(população do Censo 2022): {taxa_formatada}"
-                )
+                taxa_formatada = f"{taxa_cidade:.1f}".replace(".", ",")
+                output_fn(f"{taxa_formatada} {indicador} a cada 1.000 habitantes.")
             else:
                 output_fn(
                     "Não há taxa municipal porque a população de 2022 deste município "
@@ -325,11 +340,10 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
 
             if populacao_estado is not None and populacao_estado > 0:
                 taxa_estado = total_estado / populacao_estado * 1000
-                taxa_formatada = f"{taxa_estado:.6f}".replace(".", ",")
-                total_formatado = f"{total_estado:,}".replace(",", ".")
+                taxa_formatada = f"{taxa_estado:.1f}".replace(".", ",")
                 output_fn(
-                    f"Estado de {ESTADOS[estado]}: {total_formatado} {o_que} de residentes; "
-                    f"taxa por 1.000 habitantes (Censo 2022): {taxa_formatada}"
+                    f"No estado {_preposicao_estado(estado)}, são {taxa_formatada} "
+                    f"{indicador} a cada 1.000 habitantes."
                 )
             else:
                 output_fn(
@@ -337,9 +351,10 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
                     "municípios na consulta do IBGE."
                 )
 
-            output_fn(
-                f"A população usada é do Censo 2022 e pode ser de ano diferente dos dados de {ano}."
-            )
+            if str(ano) != "2022":
+                output_fn(
+                    f"A população usada é do Censo 2022 e pode ser de ano diferente dos dados de {ano}."
+                )
             if sistema == "sim":
                 output_fn(
                     "Cidades com mais idosos tendem a ter mais mortes; por isso, a taxa "

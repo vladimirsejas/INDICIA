@@ -140,7 +140,7 @@ class DataStore:
     def get(self, source_id: str, *, url: str, params: dict[str, Any],
             fetcher: Callable[[], bytes], suffix: str = ".json") -> CachedFile:
         if not isinstance(source_id, str) or not source_id or any(
-            marker in source_id for marker in ("/", "\\\\", "..")
+            marker in source_id for marker in ("/", "\\", "..")
         ):
             raise DataValidationError("Cache source_id must be a non-empty path-safe identifier.")
         key = self.cache_key(source_id, params)
