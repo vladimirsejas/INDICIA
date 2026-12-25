@@ -41,3 +41,34 @@ jobs:
           python -c "import pysus; print('PySUS import OK')"
       - name: Run DATASUS connector tests
         run: python -m pytest -q tests/test_datasus.py
+
+  institutional-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+      - name: Run live institutional smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          output_dir="$(mktemp -d)"
+          printf 's\\n' | indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta "$output_dir"
+          printf 's\\n' | indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta "$output_dir"
+          printf 's\\n' | indicia baixar ipea --serie PRECOS12_IPCA12 --pasta "$output_dir"
+          printf 's\\n' | indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta "$output_dir"
+          python - "$output_dir" <<'PY'
+          from pathlib import Path
+          import sys
+          folder = Path(sys.argv[1])
+          csv_files = list(folder.glob("*.csv"))
+          sidecars = list(folder.glob("*.origem.json"))
+          if len(csv_files) != 4 or len(sidecars) != 4:
+              raise SystemExit(f"Expected 4 CSVs and 4 provenance sidecars; got {len(csv_files)} and {len(sidecars)}")
+          print(f"Live smoke tests produced {len(csv_files)} CSVs and {len(sidecars)} provenance sidecars.")
+          PY
