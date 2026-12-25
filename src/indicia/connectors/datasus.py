@@ -89,7 +89,7 @@ class PySUSDatasusConnector:
         try:
             # In PySUS 2.12.4 as_dataframe=False returns a FileBag whose
             # .paths expose the downloaded Parquet paths before data loading.
-            file_bag = fetcher(state, year, as_dataframe=False)
+            file_bag = fetcher(state, year, as_dataframe=False, download=False)
             paths = self._paths(file_bag)
             if len(paths) != 1:
                 received = ", ".join(PurePosixPath(path).name for path in paths) or "nenhum arquivo"
