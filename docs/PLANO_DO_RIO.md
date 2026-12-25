@@ -45,6 +45,7 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - Conectores e download genérico continuam separados; ambos têm `.standard()`, com os mesmos campos, e é esse bloco que vai para o histórico. O `.origem.json` e a saída de `indicia download` não mudaram.
 - Cada conector declara `capabilities` (parâmetros, colunas, dependência opcional, cache).
 - O cache trava por consulta (threads e processos): a segunda execução espera e usa o que a primeira baixou. Os arquivos `.lock` ficam no cache.
+- A leitura do manifesto também é travada: sem isso, o teste de concorrência falhava às vezes no Windows (defeito já presente na `main`).
 - Não mudou: se duas execuções gravarem na mesma pasta, a segunda continua recusando sobrescrever a tabela.
 
 ### Fase 5
