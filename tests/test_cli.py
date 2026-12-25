@@ -197,3 +197,12 @@ def test_real_http_get_network_failure_is_localized_without_traceback(tmp_path, 
     assert captured.out == ""
     assert "tentativas" in captured.err
     assert "Traceback" not in captured.err
+
+
+
+def test_catalog_finds_selic_and_juros_terms(capsys):
+    for term in ("selic", "juros"):
+        assert main(["catalogo", "--buscar", term]) == 0
+        output = capsys.readouterr().out
+        assert "SGS 4390" in output
+        assert "Taxa de juros Selic acumulada no mês (% a.m.)" in output
