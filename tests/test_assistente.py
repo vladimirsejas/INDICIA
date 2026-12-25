@@ -441,3 +441,31 @@ def test_assistente_entenda_sim_accepts_nao_sei_and_sentence_answers():
     )
     assert answer == "nao"
     assert any("Pode responder sim" in message for message in messages)
+
+
+def test_colab_delivery_includes_sim_explanation_report(tmp_path):
+    from indicia.assistente import _levar_para_o_computador
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    provenance_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    report_path = tmp_path / "datasus_sim_AC_2022.entenda.md"
+    for path in (csv_path, provenance_path, report_path):
+        path.write_text("arquivo", encoding="utf-8")
+    delivered = []
+    result = _levar_para_o_computador(
+        str(csv_path),
+        delivered.append,
+        input_fn=lambda _prompt: "sim, pode baixar",
+        output_fn=lambda _message: None,
+    )
+    assert result == "entregue"
+    assert delivered == [[csv_path, provenance_path, report_path]]
+
+
+def test_assistente_entenda_sim_accepts_sair():
+    from indicia.assistente import _perguntar_entenda_sim
+
+    assert _perguntar_entenda_sim(
+        input_fn=lambda _prompt: "quero sair",
+        output_fn=lambda _message: None,
+    ) == "sair"
