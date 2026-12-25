@@ -62,7 +62,7 @@ def save_connector_result(result, folder: str | Path) -> dict:
             "registration_date_utc": result.provenance.get("acquisition_date_utc"),
         }
         temporary_json.write_text(
-            json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\\n",
+            json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\n",
             encoding="utf-8",
         )
         try:
@@ -95,6 +95,7 @@ def save_connector_result(result, folder: str | Path) -> dict:
         "csv_sha256": csv_digest,
         "rows": int(len(result.frame)),
     }
+
 
 def acquire_dataset(
     provider: str,
