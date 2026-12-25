@@ -64,6 +64,26 @@ def default_catalog() -> list[DatasetRecord]:
     """Return explicit source metadata; live-tested flags apply only to exact queries."""
     return [
         DatasetRecord(
+            "datasus_sim_uf_ano", "Ministério da Saúde — DATASUS",
+            "Óbitos do Sistema de Informações sobre Mortalidade (SIM) por UF e ano",
+            "Microdados públicos de mortalidade do SIM, consultados por UF e ano via PySUS. As colunas são preservadas como retornadas pelo PySUS; o INDICIA não decodifica, renomeia, recodifica ou transforma variáveis. São microdados: não tente identificar pessoas nem cruzar informações para reidentificação.",
+            "https://ftp.datasus.gov.br/dissemin/publicos/SIM/",
+            "A partir de 1979; disponibilidade depende da UF e do ano",
+            "Brasil; uma UF por consulta", "registro individual de óbito (microdado)",
+            "não obtido", "PySUS >= 2.12.4; API pysus.ftp.sim",
+            "SIM:DO:UF:ANO",
+            ("Não testado ao vivo pelo INDICIA.", "A disponibilidade e a completude variam por UF/ano.",
+             "Microdados potencialmente sensíveis; não tente identificar pessoas.",
+             "O CSV preserva os nomes e valores das colunas retornadas pelo PySUS."),
+            "Dados públicos do DATASUS. Respeitar a finalidade estatística, a privacidade e as regras aplicáveis; não tentar identificar pessoas.",
+            code="SIM — óbitos por UF e ano",
+            download_command="indicia baixar datasus sim --uf AC --ano 2022 --pasta ./dados",
+            live_tested=False,
+            official_url="https://datasus.saude.gov.br/mortalidade-desde-1996-pela-cid-10",
+            theme="Saúde",
+        ),
+    ]
+        DatasetRecord(
             "ibge_sidra_population_2022", "IBGE",
             "Censo Demográfico 2022 — população residente por município",
             "População residente total, SIDRA tabela 4709, variável 93.",
