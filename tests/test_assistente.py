@@ -48,7 +48,7 @@ def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
 
 
 def test_assistente_repeats_invalid_choice_and_respects_negative_confirmation(tmp_path):
-    responses = iter(["x", "2", "IPCA", "x", "1", "n", "sair"])
+    responses = iter(["9", "2", "IPCA", "x", "1", "n", "sair"])
     messages = []
     calls = []
 
