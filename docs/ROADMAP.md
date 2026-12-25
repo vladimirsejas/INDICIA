@@ -66,7 +66,7 @@ A configuração .github/workflows/ci.yml executa:
 - instalação/importação de PySUS 2.12.4 com o extra [test,datasus] e testes DATASUS;
 - smoke tests reais dos quatro pedidos institucionais registrados abaixo.
 
-Na execução candidata observada (run 409, commit de branch df5a05b), os dez jobs terminaram com sucesso. Os oito jobs da matriz aprovaram 428 testes cada e Ruff passou em todos. O job opcional instalou e importou PySUS 2.12.4 e aprovou 23 testes DATASUS, com um aviso.
+Na execução atual da candidata (CI run 420, commit 031f46aa9b3ca8ebe9cf51c130faba6628893afb), os dez jobs terminaram com sucesso. Os oito jobs da matriz aprovaram 435 testes cada e Ruff passou em todos. O job opcional instalou e importou PySUS 2.12.4 e aprovou 23 testes DATASUS, com um aviso.
 
 ### Smoke tests institucionais
 
@@ -97,7 +97,7 @@ Os itens abaixo não são blockers comprovados para o escopo atual e não autori
 11. Parte dos verbetes SIM/SINASC e fichas de catálogo ainda tem verificação documental parcial ou não verificada, conforme o README e os próprios dicionários.
 12. Validação ao vivo dos conectores continua restrita às consultas explicitamente registradas no README.
 13. Uso real e repetido do fluxo no notebook/Colab ainda está em teste; a CI não valida o comportamento do navegador, a entrega ao computador ou a experiência real de uso.
-14. O endpoint do IBGE retornou HTTP 403 em uma execução de smoke test (run 411), apesar de duas execuções anteriores bem-sucedidas; o smoke test externo é não bloqueante porque depende da disponibilidade e das políticas de acesso da instituição.
+14. Uma execução intermediária do smoke test recebeu HTTP 403 do IBGE; a execução atual (run 420) concluiu os quatro pedidos institucionais. O teste externo permanece não bloqueante porque depende da disponibilidade e das políticas de acesso da instituição.
 
 ## Regras para o fechamento da 0.2.0
 
