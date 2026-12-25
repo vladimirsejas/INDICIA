@@ -13,7 +13,7 @@ from .catalog import default_catalog, group_catalog_by_theme, search_catalog
 from .connectors.datasus import validate_request
 from .acquisition import AcquisitionError
 from .data import DataValidationError
-from .fluxo import acquire_dataset
+from .fluxo import acquire_dataset, build_city_population_gdp_2022
 
 
 PRIVACY_NOTICE = (
@@ -28,6 +28,7 @@ NOMES_SIMPLES = {
     "datasus_sinasc_uf_ano": "Nascimentos, por estado e ano (SINASC)",
     "ibge_sidra_population_2022": "Quantas pessoas moram em cada cidade (Censo 2022)",
     "ibge_sidra_gdp_2022": "Riqueza produzida em cada cidade, o PIB (2022)",
+    "ibge_sidra_population_gdp_2022": "População e PIB de cada cidade, juntos (2022)",
     "ipea_data_portal": "Outras séries do Ipea (só o endereço para consulta)",
     "bcb_sgs_4390_2020_2024": "Juros Selic, mês a mês (2020 a 2024)",
     "ipea_precos12_ipca12": "Preços: índice da inflação oficial (IPCA)",
@@ -35,7 +36,7 @@ NOMES_SIMPLES = {
 }
 
 
-TABELAS_POR_CIDADE = {"ibge_sidra_population_2022", "ibge_sidra_gdp_2022"}
+TABELAS_POR_CIDADE = {"ibge_sidra_population_2022", "ibge_sidra_gdp_2022", "ibge_sidra_population_gdp_2022"}
 
 
 AJUDA_ERRO = (
@@ -123,6 +124,7 @@ SINONIMOS = {
     "datasus_sinasc_uf_ano": "nascimento nascimentos nacimento nacimentos nascidos nasceu nasceram bebe bebes natalidade parto partos",
     "ibge_sidra_population_2022": "populacao populacoa habitantes moradores pessoas gente censo cidade cidades municipio",
     "ibge_sidra_gdp_2022": "pib riqueza produto interno bruto",
+    "ibge_sidra_population_gdp_2022": "populacao pib pessoa pessoas riqueza produto interno bruto juntos",
     "bcb_sgs_4390_2020_2024": "juros juro selic selci taxa",
     "ipea_precos12_ipca12": "precos preco ipca indice",
     "ipea_precos12_ipcag12": "inflacao inflacao mensal porcentagem taxa",
@@ -175,7 +177,7 @@ def _procurar(records, consulta: str):
     palavras = {
         palavra for palavra in re.findall(r"[a-z0-9]+", _sem_acento(consulta))
         if palavra not in {"a", "o", "as", "os", "de", "do", "da", "em", "no", "na",
-                           "por", "para", "pra", "qual", "quais", "quanto", "quantos",
+                           "por", "para", "pra", "e", "qual", "quais", "quanto", "quantos",
                            "quantas", "quero", "gostaria", "saber", "ver", "me", "diga",
                            "mostre", "teve", "tem", "houve", "ano", "cidade", "municipio"}
     }
@@ -395,6 +397,9 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
             return "sair"
         if procurado in {"", "voltar"} | PALAVRAS_NAO:
             return None
+        if procurado == "ajuda":
+            output_fn("Escreva o nome de uma cidade, como Rio Claro, ou 'voltar' para continuar.")
+            continue
         procurado = _consulta_cidade(procurado)
         if not procurado:
             output_fn("Escreva somente o nome da cidade, por exemplo: Campinas.")
@@ -406,8 +411,19 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
             output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
             continue
         for _, linha in achadas.head(15).iterrows():
-            numero = f"{linha[coluna]:,.0f}".replace(",", ".")
-            output_fn(f"{linha['municipality_name']}: {numero} {UNIDADES_CIDADE[coluna]}")
+            if "populacao" in tabela.columns and "pib" in tabela.columns:
+                def formatar(valor, casas=0):
+                    if pd.isna(valor):
+                        return "sem dado"
+                    return f"{float(valor):,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                output_fn(
+                    f"{linha['municipality_name']}: população {formatar(linha.get('populacao'))} moradores; "
+                    f"PIB {formatar(linha.get('pib'), 1)} mil reais; "
+                    f"PIB por pessoa {formatar(linha.get('pib_por_pessoa_reais'), 2)} reais."
+                )
+            else:
+                numero = f"{linha[coluna]:,.0f}".replace(",", ".")
+                output_fn(f"{linha['municipality_name']}: {numero} {UNIDADES_CIDADE[coluna]}")
         if len(achadas) > 15:
             output_fn("Há mais cidades com esse pedaço de nome. Escreva o nome inteiro.")
 
@@ -635,7 +651,7 @@ def assistente(
             continue
 
         record = selected_record
-        if not record.source:
+        if not record.source and record.dataset_id != "ibge_sidra_population_gdp_2022":
             output_fn(
                 "Esta opção ainda não baixa arquivo. "
                 f"Consulte o site oficial: {record.official_url}"
@@ -649,6 +665,9 @@ def assistente(
             )
 
         arguments = ["baixar", *record.source.split()]
+        if record.dataset_id == "ibge_sidra_population_gdp_2022":
+            destination = Path(pasta).expanduser() if pasta is not None else Path("./dados")
+            arguments = ["baixar", "ibge", "--pasta", str(destination)]
         for parameter, value in record.parameters:
             arguments.extend([f"--{parameter}", str(value)])
 
@@ -693,11 +712,41 @@ def assistente(
 
         output_fn("Baixando... pode demorar alguns minutos. Não feche esta janela.")
         try:
-            receipt, ja_existia, erro = _baixar(arguments, http_get)
-            if erro:
-                output_fn(erro)
-                output_fn(AJUDA_ERRO)
-                continue
+            if record.dataset_id == "ibge_sidra_population_gdp_2022":
+                population_args = [
+                    "baixar", "ibge", "--tabela", "4709", "--variavel", "93",
+                    "--periodo", "2022", "--coluna", "populacao", "--pasta", str(destination),
+                ]
+                gdp_args = [
+                    "baixar", "ibge", "--tabela", "5938", "--variavel", "37",
+                    "--periodo", "2022", "--coluna", "pib", "--pasta", str(destination),
+                ]
+                population_receipt, _, error = _baixar(population_args, http_get)
+                if error:
+                    output_fn(error)
+                    output_fn(AJUDA_ERRO)
+                    continue
+                gdp_receipt, _, error = _baixar(gdp_args, http_get)
+                if error:
+                    output_fn(error)
+                    output_fn(AJUDA_ERRO)
+                    continue
+                receipt = build_city_population_gdp_2022(
+                    population_receipt["csv"], gdp_receipt["csv"], destination
+                )
+                ja_existia = receipt.get("already_exists", False)
+                unmatched = receipt.get("unmatched_municipalities", {})
+                output_fn(
+                    f"Municípios sem par: {unmatched.get('total_sem_par', 0)} "
+                    f"(sem PIB: {unmatched.get('sem_pib', 0)}; "
+                    f"sem população: {unmatched.get('sem_populacao', 0)})."
+                )
+            else:
+                receipt, ja_existia, erro = _baixar(arguments, http_get)
+                if erro:
+                    output_fn(erro)
+                    output_fn(AJUDA_ERRO)
+                    continue
             if ja_existia:
                 output_fn(f"Você já tinha baixado este arquivo: {receipt['csv']}")
             else:
