@@ -5,7 +5,7 @@
     "version": "06/2025",
     "official_url": "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/Dicionario_SIM_2025.pdf",
     "transcription_note": "Definições transcritas do dicionário oficial do SIM conforme o esquema curado do PySUS 2.12.4. O esquema documenta somente os campos listados abaixo; os demais permanecem sem definição. LOCOCOR e CODMUNOCOR foram conferidos depois diretamente no PDF oficial, com redação própria.",
-    "access_note": "LOCOCOR e CODMUNOCOR foram lidos no PDF oficial 06/2025. Os demais verbetes vêm do esquema do PySUS e não foram revalidados no PDF nesta etapa. IDADE continua sem definição."
+    "access_note": "LOCOCOR e CODMUNOCOR foram lidos no PDF oficial 06/2025. Em IDADE, anos (4), meses (3) e mais de 100 (5) coincidem entre o PDF oficial e outros dicionários do SIM; para menos de 1 mês há divergência, informada no verbete. Os demais verbetes vêm do esquema do PySUS e não foram revalidados no PDF."
   },
   "fields": {
     "DTOBITO": {
@@ -26,11 +26,11 @@
     },
     "IDADE": {
       "name_pt": "Idade",
-      "meaning": null,
+      "meaning": "Idade em código de 3 dígitos: o primeiro diz a unidade e os dois últimos dizem a quantidade. Não é o número de anos.",
       "accepted_codes": null,
-      "format": null,
-      "care": null,
-      "status": "unavailable"
+      "format": "3 dígitos. 4 indica anos (457 = 57 anos); 5 indica mais de 100 anos (505 = 105 anos); 3 indica meses (305 = 5 meses)",
+      "care": "Nunca faça média da coluna como ela está. Códigos que começam com 0, 1 ou 2 são de menos de 1 mês (000 pode ser idade ignorada), mas os documentos consultados divergem sobre quais são minutos, horas ou dias: confira antes de separar essas faixas. 9 indica ignorada.",
+      "status": "verified"
     },
     "SEXO": {
       "name_pt": "Sexo",

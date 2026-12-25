@@ -28,7 +28,7 @@ def test_sim_explanation_shows_all_defined_columns_and_one_unknown_summary(tmp_p
 def test_report_is_plain_txt_for_a_nontechnical_reader_and_origin_is_in_sentences(tmp_path):
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
     csv_path.write_text(
-        "DTOBITO,SEXO,RACACOR,IDADE,OUTRA\n"
+        "DTOBITO,SEXO,RACACOR,ESC,OUTRA\n"
         "01012022,M,1,34,x\n"
         "02012022,X,8,,y\n"
         ",9,5,40,z\n",
@@ -57,8 +57,8 @@ def test_report_is_plain_txt_for_a_nontechnical_reader_and_origin_is_in_sentence
     assert "Códigos não reconhecidos: X (1 ocorrência(s))." in report
     assert "Códigos não reconhecidos: 8 (1 ocorrência(s))." in report
     assert "Valores vazios: 1." in report
-    assert "Colunas sem explicação: 2. Nomes: IDADE, OUTRA." in report, report
-    assert "Valores vazios: IDADE: 1 vazio(s); OUTRA: 0 vazio(s)." in report
+    assert "Colunas sem explicação: 2. Nomes: ESC, OUTRA." in report, report
+    assert "Valores vazios: ESC: 1 vazio(s); OUTRA: 0 vazio(s)." in report
     assert "Instituição: Ministério da Saúde — DATASUS (SIM)." in report
     assert "Endereço usado pelo INDICIA: https://example.invalid/pysus." in report
     assert "Parâmetros da consulta: uf: AC; ano: 2022." in report
@@ -78,9 +78,9 @@ def test_missing_sidecar_and_unknown_column_are_explained_without_inventing(tmp_
     assert "CODMUNRES" not in report
 
 
-def test_age_and_fields_without_pdf_verification_remain_unavailable():
+def test_age_and_place_fields_are_defined():
     fields = load_sim_dictionary()["fields"]
-    assert fields["IDADE"]["status"] == "unavailable"
+    assert fields["IDADE"]["status"] == "verified"
     assert fields["CODMUNOCOR"]["status"] == "verified"
     assert fields["LOCOCOR"]["status"] == "verified"
 
@@ -98,7 +98,7 @@ def test_dictionary_contains_verified_and_unavailable_sim_fields():
     assert fields["DTOBITO"]["format"] == "ddmmaaaa"
     assert fields["SEXO"]["accepted_codes"]["9"] == "Ignorado"
     assert fields["RACACOR"]["accepted_codes"]["5"] == "Indígena"
-    assert fields["IDADE"]["status"] == "unavailable"
+    assert fields["IDADE"]["status"] == "verified"
     assert fields["CODMUNOCOR"]["status"] == "verified"
     assert fields["LOCOCOR"]["status"] == "verified"
 
@@ -106,7 +106,7 @@ def test_dictionary_contains_verified_and_unavailable_sim_fields():
 def test_explanation_reports_known_unknown_columns_codes_and_empty_values(tmp_path):
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
     csv_path.write_text(
-        "DTOBITO,SEXO,RACACOR,IDADE,OUTRA\n"
+        "DTOBITO,SEXO,RACACOR,ESC,OUTRA\n"
         "01012022,M,1,34,x\n"
         "02012022,X,8,,y\n"
         ",9,5,40,z\n",
@@ -130,7 +130,7 @@ def test_explanation_reports_known_unknown_columns_codes_and_empty_values(tmp_pa
     assert _hash(csv_path) == original_hash
     assert result["report"].endswith(".entenda.txt")
     assert "Não encontrei uma definição oficial cadastrada" not in report
-    assert "Colunas sem explicação: 2. Nomes: IDADE, OUTRA." in report
+    assert "Colunas sem explicação: 2. Nomes: ESC, OUTRA." in report
     assert "Códigos não reconhecidos: X (1 ocorrência(s))." in report
     assert "Códigos não reconhecidos: 8 (1 ocorrência(s))." in report
     assert "Valores vazios: 1." in report
@@ -158,3 +158,17 @@ def test_place_of_death_keeps_hospital_apart_from_other_health_units():
     assert codes["1"] == "Hospital"
     assert codes["2"] == "Outro estabelecimento de saúde"
     assert set(codes) == {"1", "2", "3", "4", "5", "6", "9"}
+
+
+def test_age_definition_warns_that_the_code_is_not_years():
+    import json
+    from pathlib import Path
+
+    import indicia
+
+    path = Path(indicia.__file__).parent / "data" / "sim_dictionary.json"
+    age = json.loads(path.read_text(encoding="utf-8"))["fields"]["IDADE"]
+    assert "457 = 57 anos" in age["format"]
+    assert "Nunca faça média" in age["care"]
+    assert "divergem" in age["care"]
+    assert age["accepted_codes"] is None

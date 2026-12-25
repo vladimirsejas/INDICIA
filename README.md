@@ -102,7 +102,7 @@ SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySU
 
 Depois de baixar microdados do SIM pelo assistente, você pode pedir uma explicação da planilha. O INDICIA lê o CSV sem alterá-lo e grava um relatório de texto simples ao lado do arquivo, com dimensões, significado das colunas documentadas, valores vazios, códigos não reconhecidos e os campos de origem que já constam no arquivo `.origem.json`. O dicionário fica dentro do pacote e funciona sem internet.
 
-As definições já cadastradas apontam para o Dicionário de Dados do SIM, versão 06/2025. Não consegui abrir o PDF oficial nesta correção para revalidar os verbetes. IDADE, CODMUNOCOR e LOCOCOR continuam sem definição; códigos só são validados quando há uma lista explícita no dicionário local. O CSV original não é recodificado nem copiado. No Colab, o relatório é incluído no ZIP de entrega.
+As definições já cadastradas apontam para o Dicionário de Dados do SIM, versão 06/2025. LOCOCOR e CODMUNOCOR foram lidos no PDF oficial. Em IDADE, anos, meses e mais de 100 anos estão explicados; para menos de 1 mês os documentos consultados divergem, e o verbete avisa. Os demais verbetes vêm do esquema do PySUS; códigos só são validados quando há uma lista explícita no dicionário local. O CSV original não é recodificado nem copiado. No Colab, o relatório é incluído no ZIP de entrega.
 
 ## Inspecionar arquivos locais
 
