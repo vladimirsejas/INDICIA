@@ -58,10 +58,10 @@ jobs:
         run: |
           set -euo pipefail
           output_dir="$(mktemp -d)"
-          printf 's\\n' | indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta "$output_dir"
-          printf 's\\n' | indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta "$output_dir"
-          printf 's\\n' | indicia baixar ipea --serie PRECOS12_IPCA12 --pasta "$output_dir"
-          printf 's\\n' | indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta "$output_dir"
+          printf 's\n' | indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta "$output_dir"
+          printf 's\n' | indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta "$output_dir"
+          printf 's\n' | indicia baixar ipea --serie PRECOS12_IPCA12 --pasta "$output_dir"
+          printf 's\n' | indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta "$output_dir"
           python - "$output_dir" <<'PY'
           from pathlib import Path
           import sys
