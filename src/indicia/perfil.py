@@ -13,6 +13,7 @@ from zipfile import BadZipFile, ZipFile
 import pandas as pd
 
 from .data import IBGE_UF_CODES, DataValidationError, _detect_delimiter
+from .dictionaries import VERIFICACAO, column_definition, dictionaries_for
 
 SUFIXOS = (".csv", ".tsv", ".parquet", ".pq", ".json", ".xlsx")
 LINHAS_DE_TELA = 12
@@ -154,6 +155,7 @@ def perfil_da_tabela(tabela: pd.DataFrame) -> dict:
 def perfil_do_arquivo(caminho: str | Path) -> dict:
     perfil = perfil_da_tabela(ler_como_texto(caminho))
     perfil["arquivo"] = Path(caminho).name
+    perfil["origem"] = _origem(Path(caminho).expanduser())
     return perfil
 
 
@@ -194,6 +196,39 @@ def telas(perfil: dict) -> list[str]:
     return linhas[:LINHAS_DE_TELA]
 
 
+def _significados(perfil: dict) -> list[str]:
+    """Definições só existem quando a origem diz qual é o conjunto."""
+    origem = perfil.get("origem") or {}
+    conjunto = str(origem.get("dataset_id") or origem.get("source_id") or "")
+    if not dictionaries_for(conjunto):
+        return []
+    linhas, sem, fontes = ["", "O QUE CADA COLUNA SIGNIFICA"], [], {}
+    for coluna in perfil["colunas"]:
+        definicao = column_definition(conjunto, coluna["nome"], origem.get("value_column"))
+        if definicao is None:
+            sem.append(coluna["nome"])
+            continue
+        texto = f"- {coluna['nome']}: {definicao['meaning']}"
+        if definicao["care"]:
+            texto += f" Cuidado: {definicao['care']}"
+        linhas.append(f"{texto} [{VERIFICACAO[definicao['verification']]}]")
+        if definicao["verification"] != "codigo_do_indicia":
+            fontes[definicao["source_title"]] = (definicao["source_url"], definicao["consulted_on"])
+    if sem:
+        linhas.append(f"- Sem definição: {', '.join(sem)}.")
+    linhas += [f"Fonte: {titulo} — {url} (consultada em {data})." for titulo, (url, data) in fontes.items()]
+    return linhas
+
+
+def _origem(arquivo: Path) -> dict:
+    registro = arquivo.with_name(f"{arquivo.stem}.origem.json")
+    try:
+        dados = json.loads(registro.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
 def relatorio_completo(perfil: dict) -> str:
     linhas = ["PERFIL DO ARQUIVO", "", *telas(perfil), "", "COLUNA POR COLUNA"]
     for coluna in perfil["colunas"]:
@@ -204,6 +239,7 @@ def relatorio_completo(perfil: dict) -> str:
             notas.append("tem zeros à esquerda")
         notas += [f"parece {indicio}" for indicio in coluna["parece"]]
         linhas.append(f"- {coluna['nome']}: {', '.join(notas)}.")
+    linhas += _significados(perfil)
     linhas += ["", "\"Parece\" é um palpite pelo nome e pelo formato; confira na documentação da "
                "fonte.", "Nenhum registro é mostrado aqui. O arquivo original não foi alterado."]
     return "\n".join(linhas) + "\n"

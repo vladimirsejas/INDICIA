@@ -1,0 +1,32 @@
+{
+  "dictionary_id": "bcb_sgs_4390",
+  "version": 1,
+  "document": {
+    "title": "Taxa de juros - Selic acumulada no mês (SGS 4390)",
+    "publisher": "Banco Central do Brasil/Demab",
+    "version": "consulta de 25/12/2026",
+    "official_url": "https://dadosabertos.bcb.gov.br/dataset/4390-taxa-de-juros---selic-acumulada-no-mes",
+    "consulted_on": "2026-12-25",
+    "access_note": ""
+  },
+  "fields": {
+    "date": {
+      "name_pt": "Data da observação",
+      "meaning": "Data de cada observação da série; coluna nomeada pelo INDICIA.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "value": {
+      "name_pt": "Selic acumulada no mês",
+      "meaning": "Taxa de juros Selic acumulada no mês, em percentual ao mês.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "documento_oficial"
+    }
+  }
+}
