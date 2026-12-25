@@ -19,8 +19,8 @@ class FakeFileBag:
 
 def fake_pysus(dataset_frames, calls, paths_override=None):
     def make_fetcher(dataset):
-        def fetcher(state, year, *, as_dataframe=False):
-            calls.append((dataset, state, year, as_dataframe))
+        def fetcher(state, year, *, as_dataframe=False, download=True):
+            calls.append((dataset, state, year, as_dataframe, download))
             if not as_dataframe:
                 paths = (
                     paths_override
@@ -52,8 +52,8 @@ def test_sim_connector_preserves_columns_checks_exact_file_and_caches(tmp_path, 
     assert result.frame.columns.tolist() == ["DTOBITO", "CAUSABAS", "CODMUNRES"]
     assert result.frame.to_dict("records") == original.to_dict("records")
     assert calls == [
-        ("sim", "AC", 2022, False),
-        ("sim", "AC", 2022, True),
+        ("sim", "AC", 2022, False, False),
+        ("sim", "AC", 2022, True, True),
     ]
     assert versions == ["pysus"]
     assert result.provenance["pysus_version"] == "2.12.4"
@@ -90,8 +90,8 @@ def test_sinasc_connector_uses_exact_dn_file_and_records_provenance(tmp_path, mo
     assert result.dataset_id == "datasus_sinasc_SP_2022"
     assert result.frame.columns.tolist() == ["DTNASC", "SEXO"]
     assert calls == [
-        ("sinasc", "SP", 2022, False),
-        ("sinasc", "SP", 2022, True),
+        ("sinasc", "SP", 2022, False, False),
+        ("sinasc", "SP", 2022, True, True),
     ]
     assert result.provenance["accepted_pysus_file"] == "DNSP2022.parquet"
     assert result.provenance["live_status"] == "não testado ao vivo"
@@ -116,7 +116,7 @@ def test_wrong_pysus_file_is_rejected_before_dataframe_or_indicia_cache(
     connector = connector_type(DataStore(tmp_path / ".indicia-cache"), pysus_module=pysus)
     with pytest.raises(DataValidationError, match="Arquivo recusado"):
         connector.fetch(uf="AC", ano=2022)
-    assert calls == [(dataset, "AC", 2022, False)]
+    assert calls == [(dataset, "AC", 2022, False, False)]
     assert not (tmp_path / ".indicia-cache" / "manifest.json").exists()
 
 
@@ -132,7 +132,7 @@ def test_multiple_pysus_files_are_rejected(tmp_path):
     )
     with pytest.raises(DataValidationError, match="era esperado somente"):
         PySUSSimConnector(DataStore(tmp_path), pysus_module=pysus).fetch(uf="AC", ano=2022)
-    assert calls == [("sim", "AC", 2022, False)]
+    assert calls == [("sim", "AC", 2022, False, False)]
 
 
 def test_pysus_is_imported_lazily_and_missing_dependency_is_explained(tmp_path):
@@ -218,7 +218,7 @@ def test_sinasc_cli_command_saves_expected_dataset(tmp_path, capsys, monkeypatch
     capsys.readouterr()
     assert (tmp_path / "datasus_sinasc_AC_2022.csv").exists()
     assert (tmp_path / "datasus_sinasc_AC_2022.origem.json").exists()
-    assert calls == [("sinasc", "AC", 2022, False), ("sinasc", "AC", 2022, True)]
+    assert calls == [("sinasc", "AC", 2022, False, False), ("sinasc", "AC", 2022, True, True)]
 
 
 @pytest.mark.parametrize("answer", ["n", "não", "nao", "sair"])
