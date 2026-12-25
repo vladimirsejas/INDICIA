@@ -40,7 +40,7 @@ def test_pysus_is_imported_lazily_and_missing_dependency_is_explained(tmp_path):
         calls.append(name)
         raise ModuleNotFoundError(name)
     connector = PySUSSimConnector(DataStore(tmp_path), module_loader=missing)
-    with pytest.raises(DataValidationError, match=r"indicia\\[datasus\\]"):
+    with pytest.raises(DataValidationError, match=r"indicia\[datasus\]"):
         connector.fetch(uf="AC", ano=2022)
     assert calls == ["pysus"]
 
