@@ -72,7 +72,7 @@ CONFIRMADO: dict[str, dict[str, str]] = {
         "verificado_em": "25/12/2026", "fonte": _METADADOS_SIDRA.format("5938")},
     "bcb_sgs_4390_2020_2024": {
         "responsavel": "Banco Central do Brasil/Demab", "periodicidade": "mensal",
-        "periodo": "desde 31/07/1986 (o catálogo baixa 2020 a 2024)", "verificado_em": "25/12/2026",
+        "periodo": "desde 31/07/1986", "verificado_em": "25/12/2026",
         "fonte": "https://dadosabertos.bcb.gov.br/dataset/4390-taxa-de-juros---selic-acumulada-no-mes"},
     "ipea_precos12_ipca12": {
         "responsavel": "IPEA (fonte primária: IBGE/SNIPC)", "periodicidade": "mensal",
@@ -209,7 +209,7 @@ def default_catalog() -> list[DatasetRecord]:
         ),
         DatasetRecord(
             "ibge_sidra_gdp_2022", "IBGE",
-            "Produto Interno Bruto dos Municípios — 2022",
+            "Produto Interno Bruto dos Municípios",
             "PIB municipal a preços correntes, SIDRA tabela 5938, variável 37 (mil reais).",
             "https://apisidra.ibge.gov.br/values/t/5938/n6/all/v/37/p/2022",
             "2022", "Brasil; municípios", "município", "não obtido",
