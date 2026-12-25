@@ -51,7 +51,7 @@ A listagem textual é agrupada por tema, e a saída JSON de `indicia catalog lis
 
 ## Assistente interativo
 
-O assistente começa apresentando somente os temas que possuem itens no catálogo. Depois da escolha do tema, pergunta o que a pessoa procura, apresenta os resultados numerados e pede confirmação antes do download. Digite `voltar` para escolher outro tema ou `sair` para encerrar. O arquivo CSV e seu registro de proveniência são salvos na pasta indicada pelo item do catálogo (por padrão, `./dados`).
+O assistente começa apresentando somente os temas que possuem itens no catálogo. Na pergunta inicial, a pessoa pode escolher um tema pelo número ou digitar diretamente uma palavra (por exemplo, `selic`) para pesquisar no catálogo inteiro. Os números continuam selecionando temas; uma palavra inicia a busca global. Os resultados são apresentados em uma lista numerada e a pessoa escolhe o item pelo número antes de confirmar o download. Se nada for encontrado, o assistente avisa e solicita outra palavra. Dentro de um tema, também é possível pesquisar por termo. Digite `voltar` para retornar à escolha anterior ou `sair` para encerrar. O arquivo CSV e seu registro de proveniência são salvos na pasta indicada pelo item do catálogo (por padrão, `./dados`).
 
     indicia assistente
 
@@ -146,3 +146,4 @@ Os módulos de comparação de cenários, descoberta robusta, estabilidade de de
 ## Licença
 
 INDICIA é distribuído sob a licença MIT (consulte `LICENSE`).
+INDICIA is open source under the MIT License (see `LICENSE`). It is a standalone library: it can be used together with other projects and repositories, but it does not depend on any of them.
