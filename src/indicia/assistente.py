@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import difflib
 import io
 import json
 import re
@@ -146,7 +147,18 @@ def _procurar(records, consulta: str):
     if achados:
         return achados
     palavras = set(_sem_acento(consulta).split())
-    return [r for r in records if palavras & set(SINONIMOS.get(r.dataset_id, "").split())]
+    encontrados = []
+    for record in records:
+        sinonimos = set(SINONIMOS.get(record.dataset_id, "").split())
+        correspondencia_direta = bool(palavras & sinonimos)
+        correspondencia_aproximada = any(
+            len(palavra) >= 5
+            and difflib.get_close_matches(palavra, sinonimos, n=1, cutoff=0.78)
+            for palavra in palavras
+        )
+        if correspondencia_direta or correspondencia_aproximada:
+            encontrados.append(record)
+    return encontrados
 
 
 def _baixar(arguments, http_get):
