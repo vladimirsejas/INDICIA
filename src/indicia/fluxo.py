@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Callable
@@ -16,11 +17,41 @@ from .data import DataValidationError
 from .sources import DataStore
 
 
+def _copy_exclusive(source: Path, destination: Path) -> None:
+    """Fallback sem hard links; cria o destino exclusivamente e nunca o substitui."""
+    with source.open("rb") as origin:
+        descriptor = os.open(
+            destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666
+        )
+        try:
+            with os.fdopen(descriptor, "wb") as output:
+                shutil.copyfileobj(origin, output, length=1024 * 1024)
+                output.flush()
+                os.fsync(output.fileno())
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise
+
+
+def _publish_no_replace(source: Path, destination: Path) -> None:
+    """Publica sem sobrescrever: hard link quando disponível, cópia exclusiva senão."""
+    try:
+        os.link(source, destination)
+    except FileExistsError:
+        raise
+    except OSError:
+        # FAT/exFAT e alguns volumes virtuais não oferecem hard links.
+        # O_EXCL reserva o nome sem corrida e impede substituir um arquivo existente.
+        _copy_exclusive(source, destination)
+
+
 def save_connector_result(result, folder: str | Path) -> dict:
     """Grava CSV + proveniência sem sobrescrever saídas existentes.
 
-    Cada arquivo é publicado por hard link atômico. Se a publicação do
-    comprovante falhar depois da publicação do CSV, o CSV é revertido.
+    Os dois arquivos são preparados em temporários no diretório de destino.
+    A publicação usa hard link quando suportado e cópia exclusiva como fallback.
+    Se o sidecar falhar, o CSV recém-publicado é revertido. Não há transação
+    multi-arquivo resistente a encerramento abrupto entre as duas publicações.
     """
     folder = Path(folder).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
@@ -66,11 +97,9 @@ def save_connector_result(result, folder: str | Path) -> dict:
             encoding="utf-8",
         )
         try:
-            # os.link publishes each completed temporary file atomically and
-            # fails rather than replacing a file created by another process.
-            os.link(temporary_csv, csv_path)
+            _publish_no_replace(temporary_csv, csv_path)
             csv_published = True
-            os.link(temporary_json, metadata_path)
+            _publish_no_replace(temporary_json, metadata_path)
         except FileExistsError as exc:
             if csv_published:
                 csv_path.unlink(missing_ok=True)

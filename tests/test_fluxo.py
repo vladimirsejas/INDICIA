@@ -1,11 +1,13 @@
 """Regressions for the shared acquisition application service."""
+import hashlib
 import json
-import pandas as pd
 
-from indicia.fluxo import acquire_dataset
+import pandas as pd
 
 
 def test_shared_flow_fetches_ibge_and_saves_csv_with_provenance(tmp_path):
+    from indicia.fluxo import acquire_dataset
+
     payload = [
         {"NC": "Nível Territorial (Código)", "D1C": "Município (Código)",
          "D1N": "Município", "D2C": "Variável (Código)", "V": "Valor"},
@@ -54,14 +56,10 @@ def test_assistant_uses_flow_without_calling_cli_main(tmp_path, monkeypatch):
     assert called["parameters"]["table"] == "4709"
 
 
-
-def test_save_connector_result_rolls_back_csv_when_provenance_publish_fails(tmp_path, monkeypatch):
+def _sample_result():
     from types import SimpleNamespace
-    import indicia.fluxo as fluxo
-    import pytest
-    from indicia.acquisition import AcquisitionError
 
-    result = SimpleNamespace(
+    return SimpleNamespace(
         dataset_id="sample_dataset",
         institution="Fonte de teste",
         source_url="https://example.org/data.csv",
@@ -69,19 +67,28 @@ def test_save_connector_result_rolls_back_csv_when_provenance_publish_fails(tmp_
         frame=pd.DataFrame({"value": [1, 2]}),
         provenance={"acquisition_date_utc": "2026-12-25T00:00:00+00:00"},
     )
-    original_link = fluxo.os.link
+
+
+def test_save_connector_result_rolls_back_csv_when_provenance_publish_fails(
+    tmp_path, monkeypatch
+):
+    import pytest
+    import indicia.fluxo as fluxo
+    from indicia.acquisition import AcquisitionError
+
+    original_publish = fluxo._publish_no_replace
     calls = 0
 
-    def fail_second_link(source, destination):
+    def fail_second_publish(source, destination):
         nonlocal calls
         calls += 1
         if calls == 2:
             raise OSError("simulated provenance publication failure")
-        return original_link(source, destination)
+        return original_publish(source, destination)
 
-    monkeypatch.setattr(fluxo.os, "link", fail_second_link)
+    monkeypatch.setattr(fluxo, "_publish_no_replace", fail_second_publish)
     with pytest.raises(AcquisitionError, match="publicar o CSV"):
-        fluxo.save_connector_result(result, tmp_path)
+        fluxo.save_connector_result(_sample_result(), tmp_path)
 
     assert not (tmp_path / "sample_dataset.csv").exists()
     assert not (tmp_path / "sample_dataset.origem.json").exists()
@@ -90,18 +97,8 @@ def test_save_connector_result_rolls_back_csv_when_provenance_publish_fails(tmp_
 
 
 def test_save_connector_result_refuses_racing_existing_destination(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    import indicia.fluxo as fluxo
     import pytest
-
-    result = SimpleNamespace(
-        dataset_id="sample_dataset",
-        institution="Fonte de teste",
-        source_url="https://example.org/data.csv",
-        parameters={},
-        frame=pd.DataFrame({"value": [1]}),
-        provenance={},
-    )
+    import indicia.fluxo as fluxo
     from indicia.acquisition import AcquisitionError
     from pathlib import Path
 
@@ -111,8 +108,32 @@ def test_save_connector_result_refuses_racing_existing_destination(tmp_path, mon
 
     monkeypatch.setattr(fluxo.os, "link", create_conflict)
     with pytest.raises(AcquisitionError, match="Já existe arquivo de saída"):
-        fluxo.save_connector_result(result, tmp_path)
+        fluxo.save_connector_result(_sample_result(), tmp_path)
 
-    assert (tmp_path / "sample_dataset.csv").read_text(encoding="utf-8") == "created by another process"
+    assert (tmp_path / "sample_dataset.csv").read_text(encoding="utf-8") == (
+        "created by another process"
+    )
     assert not (tmp_path / "sample_dataset.origem.json").exists()
+    assert not list(tmp_path.glob(".*.part"))
+
+
+def test_save_connector_result_falls_back_when_hard_links_are_unsupported(
+    tmp_path, monkeypatch
+):
+    import indicia.fluxo as fluxo
+
+    def unsupported_link(_source, _destination):
+        raise OSError("Operation not supported")
+
+    monkeypatch.setattr(fluxo.os, "link", unsupported_link)
+    receipt = fluxo.save_connector_result(_sample_result(), tmp_path)
+
+    csv_path = tmp_path / "sample_dataset.csv"
+    metadata_path = tmp_path / "sample_dataset.origem.json"
+    assert csv_path.exists()
+    assert metadata_path.exists()
+    assert pd.read_csv(csv_path)["value"].tolist() == [1, 2]
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    assert metadata["csv_sha256"] == hashlib.sha256(csv_path.read_bytes()).hexdigest()
+    assert receipt["csv_sha256"] == metadata["csv_sha256"]
     assert not list(tmp_path.glob(".*.part"))

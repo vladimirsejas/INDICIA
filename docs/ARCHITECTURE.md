@@ -1,122 +1,95 @@
-# INDICIA — Architecture
+# INDICIA — arquitetura implementada
 
-## Product definition
+## Definição
 
-INDICIA is a Python-first, local data tool and reusable library for discovering curated public datasets, acquiring them, inspecting local files, and preparing data for analysis.
+INDICIA é um pacote Python local para consultar um catálogo curado de dados públicos, adquirir dados por conectores institucionais, baixar arquivos HTTP(S), inspecionar arquivos locais e preparar tabelas para análise. O pacote também contém módulos de análise e documentação científica.
 
-The currently implemented user interfaces are:
-- a command-line interface (CLI);
-- a text-based interactive assistant;
-- the public Python package API.
+O sistema é um monólito modular. Não há microsserviços, filas, banco de dados servidor, API web ou interface gráfica desktop implementados.
 
-A desktop GUI or browser application is not implemented. The library remains usable without either interface.
+## Interfaces existentes
 
-## Current end-to-end workflows
+- **CLI:** comandos de catálogo, aquisição, download genérico, inspeção e conversão.
+- **Assistente interativo de terminal:** busca no catálogo e conduz aquisições; usa o mesmo serviço de aplicação da CLI para os conectores institucionais.
+- **API Python:** módulos e funções do pacote podem ser importados por scripts e notebooks.
 
-### Institutional dataset workflow
+## Fluxos implementados
 
-Catalog selection or direct CLI parameters → explicit confirmation in the CLI (or assistant confirmation) → shared application service in `fluxo.py` → institutional connector → local raw cache in `DataStore` → CSV publication and `.origem.json` receipt.
+### Aquisição institucional
 
-The CLI and assistant call the same acquisition service. The assistant does not call the CLI, capture its output, or parse printed JSON.
+Seleção no catálogo ou parâmetros informados pela CLI/assistente → confirmação explícita → `fluxo.acquire_dataset()` → conector da instituição → `DataStore` e cache local → publicação de CSV e arquivo `.origem.json`.
 
-### Generic file download workflow
+O serviço compartilhado em `fluxo.py` suporta IBGE/SIDRA, Banco Central SGS, Ipeadata e, opcionalmente, DATASUS SIM/SINASC por meio de PySUS. Os conectores retornam um `ConnectorResult` com DataFrame e metadados.
 
-Explicit `indicia download` request → `DownloadManager` → streamed HTTP(S) transfer to a temporary file → size and optional SHA-256 validation → atomic publication of one file → `DownloadReceipt`.
+### Download genérico
 
-This generic downloader is a separate path from the institution-specific connector workflow. Both paths share the low-level HTTP retry helper `fetch_url_bytes`, but connector results are cached through `DataStore` and published by `fluxo.py`.
+Comando explícito `indicia download` → `DownloadManager` → transferência HTTP(S) em blocos para arquivo temporário → validação de tamanho e, quando fornecido, SHA-256 → publicação do arquivo e `DownloadReceipt`.
 
-### Local inspection and preparation workflow
+Esse fluxo é separado da aquisição institucional. Ambos reutilizam a função de transporte/repetição HTTP, mas possuem contratos distintos.
 
-Local path → `data.py` reader → format detection and tabular loading → optional schema validation, key audit, municipality-code validation, or explicit join → CLI JSON summary or conversion output.
+### Inspeção e preparação local
 
-Inspection does not upload the local file. ZIP inspection reads one supported member in memory; it does not extract the archive to disk.
+Caminho local → leitores em `data.py` → detecção e leitura dos formatos suportados → validações ou operações solicitadas → resumo ou arquivo convertido.
 
-## Implemented modules and actual responsibilities
+Os leitores implementados cobrem CSV/TSV, Parquet, JSON, XLSX e ZIP. A inspeção de ZIP lê um membro suportado em memória; não extrai automaticamente o arquivo. As operações disponíveis incluem validação de esquema, auditoria de chaves, normalização de códigos municipais e junções explícitas. Arquivos locais não são enviados para serviço remoto por esse fluxo.
 
-| Area | Current implementation | Boundary and limitation |
+### Análise
+
+Os módulos científicos implementam cenários, comparação, avaliação de decisões, varredura de associações, pesquisa, validação, relatórios, manuscritos e pacotes de reprodutibilidade. Essas capacidades são posteriores à aquisição e não são necessárias para baixar ou inspecionar dados.
+
+## Módulos e responsabilidades atuais
+
+| Área | Implementação existente | Limite atual |
 |---|---|---|
-| Catalog | `catalog.py` — `DatasetRecord`, curated records, theme grouping and local text search | Not a remote discovery engine. `source` and `parameters` are structured; `download_command` is a derived compatibility field. |
-| Discovery | `discovery.py`, plus catalog search | Scientific scenario discovery and local catalog search are distinct capabilities. Institution-wide crawling is not implemented. |
-| Connectors | `connectors/` — SIDRA, Banco Central SGS, Ipeadata and optional DATASUS SIM/SINASC adapters | Adapters validate and parse provider responses and currently depend directly on `DataStore`. They return `ConnectorResult` with a pandas DataFrame and metadata. |
-| Shared acquisition service | `fluxo.py` — `acquire_dataset` and `save_connector_result` | Orchestrates supported connectors and publishes CSV plus a provenance sidecar. It is the common entry point for the CLI and assistant. |
-| Generic transport | `acquisition.py` — `DownloadManager`, request/receipt types and `fetch_url_bytes` | Streams generic HTTP(S) files, enforces limits and optional hash checks. It does not provide resumable downloads or archive extraction. |
-| Cache and storage | `sources.py` — `DataStore`, raw files and `manifest.json` | The cache is separate from the user-facing CSV destination. The module also still contains SIDRA query construction and response parsing. |
-| Inspection and preparation | `data.py` — CSV/TSV, Parquet, JSON, XLSX and ZIP readers; schema/key audits; municipality-code validation; explicit joins | Reading, validation and transformation helpers currently share one module. There is no independent preparation package yet. |
-| Provenance | `connectors/*`, `fluxo.py`, `sources.py`, `provenance.py` | Acquisition metadata is assembled by connectors and written as a sidecar by the shared flow. `provenance.py` provides canonical JSON, fingerprints and execution manifests; it is not yet a single provenance service for every workflow. |
-| Scientific evidence | `comparison.py`, `decisions.py`, `discovery.py`, `scan.py`, `scenarios.py`, `study.py`, `reporting.py`, `research.py`, `manuscript.py`, `validation.py` | Downstream analytical capabilities. Data acquisition and inspection do not require the scientific engine. |
+| Catálogo | `catalog.py`: registros tipados, catálogo curado, agrupamento por tema e busca local | Não é um mecanismo genérico de descoberta remota de instituições. |
+| Descoberta | `discovery.py` e busca do catálogo | Busca local e descoberta/comparação de cenários científicos são funções diferentes. |
+| Conectores | `connectors/`: SIDRA, SGS/BCB, Ipeadata e adaptadores opcionais SIM/SINASC | Os conectores dependem diretamente de `DataStore`. |
+| Serviço de aquisição | `fluxo.py`: `acquire_dataset` e `save_connector_result` | Orquestra os conectores e publica CSV mais comprovante de proveniência. |
+| Transporte genérico | `acquisition.py`: `DownloadManager`, tipos de pedido/recibo e `fetch_url_bytes` | Não implementa retomada de downloads nem extração automática de arquivos. |
+| Cache e armazenamento | `sources.py`: `DataStore`, arquivos brutos e manifesto | O mesmo módulo ainda contém construção de consultas e parsing específicos do SIDRA. |
+| Inspeção e preparação | `data.py`: leitores, validação, auditoria, códigos municipais e junções | Leitura, validação e transformação ainda compartilham um módulo. |
+| Proveniência | `provenance.py`, conectores e `fluxo.py` | Há JSON canônico, fingerprints e manifestos de execução; os metadados de aquisição também são montados pelos conectores/fluxo. |
+| Análise científica | `models.py`, `scenarios.py`, `comparison.py`, `decisions.py`, `discovery.py`, `scan.py`, `study.py`, `research.py`, `validation.py`, `reporting.py`, `manuscript.py` e `package.py` | Não constitui um serviço separado nem uma aplicação hospedada. |
 
-## Current dependency direction
-
-The implemented institutional path is:
+## Direção real das dependências
 
 ```text
 CLI ───────────────┐
-                   ├──> fluxo.acquire_dataset()
-Assistant ─────────┘             │
-                                 v
-                         institution connector
-                                 │
-                                 v
-                         DataStore (sources.py)
-                                 │
-                                 v
-                         raw cache + manifest
+                  ├──> fluxo.acquire_dataset()
+Assistente ───────┘             |
+                                v
+                       conector institucional
+                                |
+                                v
+                         DataStore / cache
+                                |
+                                v
+                       CSV + .origem.json
 
-fluxo.save_connector_result()
-          │
-          ├──> CSV in the chosen output folder
-          └──> matching .origem.json receipt
-
-CLI generic download ──> DownloadManager (acquisition.py)
-
-CLI inspect/convert ──> data.py
-Scientific modules ────> analysis inputs and metadata
+CLI download ───────> DownloadManager
+CLI inspect/convert -> data.py
+Módulos científicos -> tabelas, metadados e proveniência
 ```
 
-This is a modular monolith. There are no services, queues, remote backend, or database server.
+O assistente não chama `cli.main`, não captura a saída do terminal e não interpreta JSON impresso. CLI e assistente usam o serviço compartilhado para aquisição institucional.
 
-## Important implementation details
+## Integridade e proveniência
 
-- **SIDRA:** `SidraConnector` delegates query construction, cache access and parsing to the legacy SIDRA functions in `sources.py`.
-- **Banco Central:** `BcbSgsConnector` currently uses the JSON SGS endpoint. Its live validation applies only to the exact queries recorded in the README; it should not be described as validation of every SGS series or endpoint.
-- **Ipeadata:** `IpeadataConnector` uses the documented OData v4 API, including metadata, numeric observations and pagination constrained to the official API host.
-- **DATASUS:** SIM and SINASC are optional connectors using PySUS. The effective delivery path is PySUS DuckLake/S3; the FTP address is recorded as the institutional origin, not represented as the direct transport used by INDICIA.
-- **Cache identity:** source ID, parameters and endpoint URL identify a cache entry. Legacy entries are reused only when their recorded URL and parameters match the current request.
-- **Publication:** the shared flow stages both output files and publishes them without replacing existing destinations. If publication of the provenance sidecar fails after the CSV is linked, the CSV publication is rolled back. This is not a crash-proof multi-file transaction.
-- **Provenance:** the sidecar records source, parameters, acquisition metadata and the SHA-256 of the published CSV. Raw response hashes are retained in connector metadata when available.
+- A identidade de cache considera identificador da fonte, parâmetros e URL do endpoint; entradas legadas só são reutilizadas quando URL e parâmetros conferem.
+- Identificadores e sufixos usados na construção de caminhos são validados.
+- O download genérico é transmitido em blocos, respeita limites e valida SHA-256 quando solicitado.
+- A publicação de CSV e `.origem.json` prepara os dois arquivos em temporários no diretório de destino e não substitui saídas existentes. Usa hard link quando suportado; se o sistema de arquivos não oferecer hard links, usa criação exclusiva (`O_EXCL`) e cópia. Se a publicação do comprovante falhar, o CSV recém-publicado é removido.
+- A publicação dos dois arquivos não é uma transação resistente a encerramento abrupto entre as operações.
+- O sidecar registra fonte, parâmetros, metadados de aquisição e SHA-256 do CSV.
 
-## Architectural debt intentionally left visible
+## Limites e dívida técnica observados
 
-1. `sources.py` combines the generic cache/store with SIDRA-specific query and parsing code.
-2. Connectors depend directly on `DataStore`; transport, cache policy and provider parsing are not yet independently replaceable.
-3. `data.py` combines file readers, validation, auditing and explicit transformation helpers.
-4. Provenance is a set of compatible dictionaries and sidecars, not yet one versioned typed contract across every operation.
-5. Cache fetch/write operations are not yet serialized per dataset key across competing processes.
-6. The generic downloader and connector acquisition pipeline are related but remain separate application paths.
-7. The interactive assistant is a terminal interface; a desktop GUI is future work.
+1. `sources.py` combina o armazenamento/cache genérico com funções específicas do SIDRA.
+2. Os conectores dependem diretamente de `DataStore`; ainda não existe uma porta de armazenamento independente.
+3. `data.py` reúne leitores, validação, auditoria e operações de preparação.
+4. A proveniência ainda usa dicionários e sidecars compatíveis, não um contrato tipado e versionado único para todas as operações.
+5. As operações de busca e gravação do cache não são serializadas integralmente por chave entre processos concorrentes.
+6. Download genérico e aquisição institucional continuam sendo fluxos distintos.
+7. A leitura de arquivos locais grandes ainda pode carregar o conteúdo em memória.
+8. Não há GUI desktop, aplicação web, serviço remoto ou mecanismo institucional genérico de crawling.
 
-These are known boundaries for later refactoring, not claims that the corresponding abstractions already exist.
-
-## Security and integrity baseline
-
-- Network acquisition is opt-in; showing a catalog item does not start a transfer.
-- Generic downloads are streamed, size-limited, hashed and atomically published as individual files.
-- Existing output files are not overwritten by default.
-- Cache identifiers and file suffixes are validated before constructing paths.
-- Cache entries are checked against their recorded endpoint, parameters and content hash.
-- ZIP inspection reads a single supported member without extracting it to the filesystem.
-- DATASUS microdata remain sensitive at the record level; the tool does not attempt re-identification.
-
-## Non-goals
-
-- indiscriminate scraping or bulk harvesting;
-- executing downloaded code or macros;
-- silently extracting archives;
-- uploading local datasets to a remote service;
-- requiring a cloud account or hosted backend;
-- replacing specialist statistical, GIS or visualization software;
-- introducing microservices before scale or deployment needs justify them.
-
-## Compatibility
-
-The package remains Python-first. Existing public analytical APIs are preserved. The CLI and assistant are clients of the shared acquisition service, and the library does not require a graphical interface.
+Esses itens descrevem limites do código atual; não são funcionalidades prometidas nem componentes que já existam.
