@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 import threading
 from contextlib import contextmanager
@@ -134,8 +135,12 @@ class DataStore:
         _atomic_write(self._manifest_path, payload)
 
     @staticmethod
-    def cache_key(source_id: str, params: dict[str, Any]) -> str:
-        return _sha256(canonical_json({"source_id": source_id, "params": params}).encode("utf-8"))[:20]
+    def cache_key(source_id: str, params: dict[str, Any], url: str | None = None) -> str:
+        """Identifica a consulta; URL participa da chave para evitar cache de endpoint antigo."""
+        identity = {"source_id": source_id, "params": params}
+        if url is not None:
+            identity["url"] = url
+        return _sha256(canonical_json(identity).encode("utf-8"))[:20]
 
     def get(self, source_id: str, *, url: str, params: dict[str, Any],
             fetcher: Callable[[], bytes], suffix: str = ".json") -> CachedFile:
@@ -143,11 +148,35 @@ class DataStore:
             marker in source_id for marker in ("/", "\\", "..")
         ):
             raise DataValidationError("Cache source_id must be a non-empty path-safe identifier.")
-        key = self.cache_key(source_id, params)
+        if not isinstance(suffix, str) or not re.fullmatch(r"\\.[A-Za-z0-9][A-Za-z0-9._-]{0,19}", suffix):
+            raise DataValidationError("Cache suffix must be a file extension without path separators.")
+        key = self.cache_key(source_id, params, url)
         path = self.root / "raw" / source_id / f"{key}{suffix}"
         manifest = self._read_manifest()
         entry = manifest.get(key)
+
+        # Reuse pre-URL-key cache entries only when their recorded endpoint matches.
+        # This keeps existing offline caches usable without serving stale endpoints.
+        if entry is None:
+            legacy_key = self.cache_key(source_id, params)
+            legacy_entry = manifest.get(legacy_key)
+            if (
+                legacy_entry is not None
+                and legacy_entry.get("source_id") == source_id
+                and legacy_entry.get("url") == url
+                and legacy_entry.get("params") == params
+            ):
+                key = legacy_key
+                path = self.root / "raw" / source_id / f"{key}{suffix}"
+                entry = legacy_entry
+
         if path.exists() and entry is not None:
+            if (
+                entry.get("source_id") != source_id
+                or entry.get("url") != url
+                or entry.get("params") != params
+            ):
+                raise CacheIntegrityError("Cached request metadata does not match the requested source.")
             data = path.read_bytes()
             if _sha256(data) != entry["sha256"]:
                 raise CacheIntegrityError(f"Cached file changed after registration: {path}")
