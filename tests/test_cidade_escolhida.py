@@ -1,3 +1,4 @@
+import gzip
 import json
 
 import pandas as pd
@@ -5,48 +6,40 @@ import pandas as pd
 from indicia import assistente as modulo
 
 
-def _tabela(tmp_path):
-    csv = tmp_path / "populacao.csv"
-    pd.DataFrame({
-        "municipality_code": ["3509502", "3543907", "3304409"],
-        "municipality_name": ["Campinas - SP", "Rio Claro - SP", "Rio Claro - RJ"],
-        "populacao": [1139047, 200000, 17000],
-    }).to_csv(csv, index=False)
-    (tmp_path / "populacao.origem.json").write_text('{"fonte": "IBGE"}', encoding="utf-8")
-    return csv
+LISTA = json.dumps([
+    {"municipio-id": 3509502, "municipio-nome": "Campinas", "UF-sigla": "SP"},
+    {"municipio-id": 3543907, "municipio-nome": "Rio Claro", "UF-sigla": "SP"},
+    {"municipio-id": 3304409, "municipio-nome": "Rio Claro", "UF-sigla": "RJ"},
+]).encode("utf-8")
 
 
-def _consultar(csv, respostas):
+def _perguntar(tmp_path, respostas, http_get=lambda _u, _t: LISTA):
     fila = iter(respostas)
     saida = []
-    caminho = modulo._consultar_cidades(str(csv), lambda _p: next(fila), saida.append)
-    return caminho, "\n".join(saida)
+    cidade = modulo._perguntar_cidade(tmp_path, lambda _p: next(fila), saida.append, http_get)
+    return cidade, "\n".join(saida)
 
 
-def test_nome_da_cidade_gera_arquivo_so_dela_com_comprovante(tmp_path):
-    csv = _tabela(tmp_path)
-    caminho, _ = _consultar(csv, ["campinas"])
-    assert pd.read_csv(caminho)["municipality_name"].tolist() == ["Campinas - SP"]
-    origem = json.loads(open(caminho[:-4] + ".origem.json", encoding="utf-8").read())
-    assert origem["recorte_de"] == "populacao.csv"
-    assert origem["origem_do_arquivo_completo"] == {"fonte": "IBGE"}
-    assert len(pd.read_csv(csv)) == 3  # o completo não muda
+def test_nome_vira_codigo_sem_a_pessoa_saber(tmp_path):
+    assert _perguntar(tmp_path, ["campinas"])[0] == ("Campinas - SP", "3509502")
 
 
 def test_nome_repetido_em_dois_estados_pede_o_numero(tmp_path):
-    caminho, texto = _consultar(_tabela(tmp_path), ["rio claro", "9", "2"])
+    cidade, texto = _perguntar(tmp_path, ["rio claro", "9", "2"])
     assert "1. Rio Claro - SP" in texto and "2. Rio Claro - RJ" in texto
-    assert pd.read_csv(caminho)["municipality_name"].tolist() == ["Rio Claro - RJ"]
-    assert caminho.endswith("populacao_rio-claro-rj.csv")
+    assert cidade == ("Rio Claro - RJ", "3304409")
 
 
-def test_enter_fica_com_o_brasil_inteiro_e_nome_errado_pergunta_de_novo(tmp_path):
-    csv = _tabela(tmp_path)
-    assert _consultar(csv, [""])[0] is None
-    caminho, texto = _consultar(csv, ["xyz", ""])
-    assert caminho is None and "Não achei essa cidade" in texto
-    assert _consultar(csv, ["sair"])[0] == "sair"
-    assert list(tmp_path.glob("populacao_*")) == []
+def test_enter_e_brasil_nome_errado_pergunta_de_novo_e_falha_nao_prende(tmp_path):
+    assert _perguntar(tmp_path, [""])[0] is None
+    cidade, texto = _perguntar(tmp_path, ["xyz", "sair"])
+    assert cidade == "sair" and "Não achei essa cidade" in texto
+
+    def sem_internet(_url, _timeout):
+        raise OSError("sem rede")
+
+    cidade, texto = _perguntar(tmp_path / "outra", ["campinas", ""], sem_internet)
+    assert cidade is None and "Não consegui buscar os nomes" in texto
 
 
 def test_saude_entrega_so_as_linhas_da_cidade(tmp_path, monkeypatch):
@@ -66,3 +59,8 @@ def test_saude_entrega_so_as_linhas_da_cidade(tmp_path, monkeypatch):
     recorte = pd.read_csv(caminho, dtype=str)
     assert recorte["CODMUNRES"].tolist() == ["350950", "350950"]
     assert recorte["SEXO"].tolist() == ["1", "2"]
+
+
+def test_lista_de_cidades_compactada_tambem_e_lida(tmp_path):
+    cidade, _ = _perguntar(tmp_path, ["campinas"], lambda _u, _t: gzip.compress(LISTA))
+    assert cidade == ("Campinas - SP", "3509502")

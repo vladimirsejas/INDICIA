@@ -70,6 +70,11 @@ CONFIRMADO: dict[str, dict[str, str]] = {
         "responsavel": "IBGE", "periodicidade": "anual", "periodo": "2002 a 2023",
         "territorio": "Brasil, grandes regiões, estados, municípios e outros recortes (N8, N9)",
         "verificado_em": "25/12/2026", "fonte": _METADADOS_SIDRA.format("5938")},
+    "ibge_sidra_population_gdp_2022": {
+        "responsavel": "IBGE", "periodicidade": "anual", "periodo": "2022",
+        "territorio": "Brasil, grandes regiões, estados e municípios",
+        "verificado_em": "25/12/2026",
+        "fonte": f"{_METADADOS_SIDRA.format('4709')} e {_METADADOS_SIDRA.format('5938')}"},
     "bcb_sgs_4390_2020_2024": {
         "responsavel": "Banco Central do Brasil/Demab", "periodicidade": "mensal",
         "periodo": "desde 31/07/1986", "verificado_em": "25/12/2026",
