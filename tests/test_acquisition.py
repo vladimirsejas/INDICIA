@@ -269,7 +269,7 @@ def test_fetch_url_bytes_does_not_retry_http_400():
 
 
 
-def test_all_download_paths_send_the_single_ascii_user_agent(monkeypatch):
+def test_all_download_paths_send_the_single_ascii_user_agent(monkeypatch, tmp_path):
     from indicia.acquisition import USER_AGENT, fetch_url_bytes
     import indicia.sources as sources
 
@@ -284,7 +284,7 @@ def test_all_download_paths_send_the_single_ascii_user_agent(monkeypatch):
 
     fetch_url_bytes("https://example.org/shared", 5, opener=opener)
     DownloadManager(opener=opener).download(
-        DownloadRequest("dataset", "https://example.org/download", "unused-test-target")
+        DownloadRequest("dataset", "https://example.org/download", tmp_path / "download.bin")
     )
     monkeypatch.setattr(sources, "urlopen", opener)
     sources._http_get("https://example.org/source-connector", 5)
