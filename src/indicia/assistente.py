@@ -1,10 +1,7 @@
 """Assistente interativo em português, organizado por tema do catálogo."""
 from __future__ import annotations
 
-import contextlib
 import difflib
-import io
-import json
 import re
 import shlex
 import unicodedata
@@ -13,6 +10,9 @@ from typing import Callable
 
 from .catalog import default_catalog, group_catalog_by_theme, search_catalog
 from .connectors.datasus import validate_request
+from .acquisition import AcquisitionError
+from .data import DataValidationError
+from .fluxo import acquire_dataset
 
 
 PRIVACY_NOTICE = (
@@ -175,27 +175,55 @@ def _procurar(records, consulta: str):
 
 
 def _baixar(arguments, http_get):
-    """Executa o download. Devolve (comprovante, ja_existia, erro)."""
-    from .cli import main
+    """Executa diretamente o caso de uso de aquisição; não chama a CLI nem captura stdout."""
+    def value(flag, default=None):
+        if flag not in arguments:
+            return default
+        index = arguments.index(flag)
+        return arguments[index + 1] if index + 1 < len(arguments) else default
 
-    captured_out, captured_err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(captured_err):
-        status = main(arguments, http_get=http_get, input_fn=lambda _prompt: "s")
-    saida, erro = captured_out.getvalue(), captured_err.getvalue().strip()
-    if status != 0:
-        mensagem = erro or saida.strip() or "Não foi possível concluir o download."
-        repetido = re.search(r"Já existe arquivo de saída para (\S+): (.+)", mensagem)
+    try:
+        if len(arguments) < 2 or arguments[0] != "baixar":
+            raise DataValidationError("Comando de aquisição inválido.")
+        provider = arguments[1]
+        destination = value("--pasta", "./dados")
+        if provider == "datasus":
+            receipt = acquire_dataset(
+                "datasus", destination,
+                dataset=arguments[2], uf=value("--uf"), ano=int(value("--ano")),
+            )
+        elif provider == "ibge":
+            receipt = acquire_dataset(
+                "ibge", destination, http_get=http_get,
+                table=value("--tabela"), variable=value("--variavel"),
+                period=value("--periodo"), value_column=value("--coluna", "valor"),
+                level=value("--nivel", "n6"), territory=value("--territorio", "all"),
+                unit=value("--unidade", ""),
+            )
+        elif provider == "bcb":
+            receipt = acquire_dataset(
+                "bcb", destination, http_get=http_get, code=int(value("--codigo")),
+                start=value("--inicio"), end=value("--fim"),
+                name=value("--nome", "Série SGS"), unit=value("--unidade", ""),
+            )
+        elif provider == "ipea":
+            receipt = acquire_dataset(
+                "ipea", destination, http_get=http_get,
+                series_code=value("--serie"), name=value("--nome"),
+            )
+        else:
+            raise DataValidationError(f"Fonte de aquisição desconhecida: {provider!r}.")
+        return receipt, False, None
+    except AcquisitionError as exc:
+        repetido = re.search(r"Já existe arquivo de saída para (\S+): (.+)", str(exc))
         if repetido:
             seguro = re.sub(r"[^A-Za-z0-9_.-]", "_", repetido.group(1))
             caminho = Path(repetido.group(2).strip()) / f"{seguro}.csv"
             if caminho.exists():
                 return {"csv": str(caminho)}, True, None
-        return None, False, mensagem
-    inicio = saida.find("{")
-    if inicio < 0:
-        return None, False, erro or "A CLI não retornou o comprovante do download."
-    return json.loads(saida[inicio:]), False, None
-
+        return None, False, str(exc)
+    except (DataValidationError, OSError, ValueError, KeyError, IndexError) as exc:
+        return None, False, str(exc) or exc.__class__.__name__
 
 def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output_fn, http_get):
     """Conta, no arquivo do estado, os registros de quem morava numa cidade."""

@@ -190,7 +190,7 @@ def test_jornada_datasus_arquivo_ja_baixado_nao_prende_e_pode_sair(
     tmp_path, monkeypatch
 ):
     import pandas as pd
-    import indicia.cli as cli_module
+    import indicia.fluxo as fluxo_module
     from types import SimpleNamespace
     from indicia.connectors.datasus import PySUSSimConnector
 
@@ -203,7 +203,7 @@ def test_jornada_datasus_arquivo_ja_baixado_nao_prende_e_pode_sair(
         return frame.copy() if as_dataframe else FileBag()
 
     monkeypatch.setattr(
-        cli_module,
+        fluxo_module,
         "PySUSSimConnector",
         lambda store: PySUSSimConnector(
             store, pysus_module=SimpleNamespace(ftp=SimpleNamespace(sim=sim))

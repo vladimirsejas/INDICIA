@@ -5,15 +5,14 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-import re
 import sys
 from typing import Callable
 from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
 from .catalog import default_catalog, group_catalog_by_theme, search_catalog
-from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
-from .connectors.datasus import PySUSSimConnector, PySUSSinascConnector, validate_request
+from .connectors.datasus import validate_request
+from .fluxo import acquire_dataset, save_connector_result
+_save_connector_result = save_connector_result
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
-from .sources import DataStore
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -63,29 +62,6 @@ def _parser() -> argparse.ArgumentParser:
     convert.add_argument("--separador", choices=[",", ";", "\t", "|"])
     convert.add_argument("--decimal", choices=[",", "."])
     return parser
-
-
-def _save_connector_result(result, folder: Path) -> dict:
-    folder = folder.expanduser(); folder.mkdir(parents=True, exist_ok=True)
-    safe_id = re.sub(r"[^A-Za-z0-9._-]+", "_", result.dataset_id).strip("._")
-    csv_path, metadata_path = folder / f"{safe_id}.csv", folder / f"{safe_id}.origem.json"
-    if csv_path.exists() or metadata_path.exists():
-        raise FileExistsError(f"Já existe arquivo de saída para {result.dataset_id}: {folder}")
-    temporary_csv, temporary_json = folder / f".{safe_id}.csv.part", folder / f".{safe_id}.origem.json.part"
-    try:
-        result.frame.to_csv(temporary_csv, index=False, encoding="utf-8")
-        csv_digest = hashlib.sha256(temporary_csv.read_bytes()).hexdigest()
-        metadata = {**result.provenance, "source_id": result.dataset_id, "source_url": result.source_url,
-                    "parameters": result.parameters, "institution": result.institution,
-                    "saved_csv": str(csv_path.resolve()), "csv_sha256": csv_digest,
-                    "csv_size_bytes": temporary_csv.stat().st_size,
-                    "registration_date_utc": result.provenance.get("acquisition_date_utc")}
-        temporary_json.write_text(json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
-        temporary_csv.replace(csv_path); temporary_json.replace(metadata_path)
-    finally:
-        temporary_csv.unlink(missing_ok=True); temporary_json.unlink(missing_ok=True)
-    return {"csv": str(csv_path.resolve()), "provenance": str(metadata_path.resolve()),
-            "csv_sha256": csv_digest, "rows": int(len(result.frame))}
 
 
 def _inspect(path: Path, key: str | None, separator: str | None = None,
@@ -198,26 +174,31 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         print(f"Sistema: {dataset.upper()} | UF: {state} | Ano: {year} | Destino: {args.pasta.expanduser()}")
         if not _confirm("Confirma o download? [s/N] ", input_fn):
             return 1
-        store = DataStore(args.pasta / ".indicia-cache")
-        connector = PySUSSimConnector if dataset == "sim" else PySUSSinascConnector
-        result = connector(store).fetch(uf=state, ano=year)
-        print(json.dumps(_save_connector_result(result, args.pasta), ensure_ascii=False, indent=2))
+        receipt = acquire_dataset(
+            "datasus", args.pasta, dataset=dataset, uf=state, ano=year
+        )
+        print(json.dumps(receipt, ensure_ascii=False, indent=2))
         return 0
     if args.command == "baixar":
         if not _confirm(f"Confirma consulta à fonte {args.provider.upper()} e gravação em {args.pasta}? [s/N] ", input_fn):
             return 1
-        store = DataStore(args.pasta / ".indicia-cache")
-        injection = {"http_get": http_get} if http_get else {}
         if args.provider == "ibge":
-            result = SidraConnector(store, **injection).fetch(
-                table=args.tabela, variable=args.variavel, period=args.periodo, value_column=args.coluna,
-                level=args.nivel, territory=args.territorio, unit=args.unidade)
+            receipt = acquire_dataset(
+                "ibge", args.pasta, http_get=http_get, table=args.tabela,
+                variable=args.variavel, period=args.periodo, value_column=args.coluna,
+                level=args.nivel, territory=args.territorio, unit=args.unidade,
+            )
         elif args.provider == "bcb":
-            result = BcbSgsConnector(store, **injection).fetch(
-                code=args.codigo, start=args.inicio, end=args.fim, name=args.nome, unit=args.unidade)
+            receipt = acquire_dataset(
+                "bcb", args.pasta, http_get=http_get, code=args.codigo,
+                start=args.inicio, end=args.fim, name=args.nome, unit=args.unidade,
+            )
         else:
-            result = IpeadataConnector(store, **injection).fetch(series_code=args.serie, name=args.nome)
-        print(json.dumps(_save_connector_result(result, args.pasta), ensure_ascii=False, indent=2)); return 0
+            receipt = acquire_dataset(
+                "ipea", args.pasta, http_get=http_get, series_code=args.serie, name=args.nome,
+            )
+        print(json.dumps(receipt, ensure_ascii=False, indent=2))
+        return 0
     if args.command == "download":
         receipt = DownloadManager().download(DownloadRequest(
             source_id=args.source_id, url=args.url, destination=args.output, expected_sha256=args.sha256,
