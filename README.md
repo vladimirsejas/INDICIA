@@ -43,9 +43,15 @@ O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravado
 
 Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos oficiais antes de interpretar os resultados. As séries Ipeadata podem ser macroeconômicas, regionais ou sociais; o conector preserva as colunas territoriais quando presentes.
 
+## Catálogo organizado por tema
+
+Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. A listagem apresenta somente temas que já possuem itens cadastrados. Neste momento, há itens em População e Economia; Saúde permanece reservado para futuras fontes, sem registros exibidos ou incluídos nesta versão. Fontes DATASUS ainda não fazem parte do catálogo.
+
+A listagem textual é agrupada por tema, e a saída JSON de `indicia catalog list --json` mantém o campo `theme` em cada registro. A busca também considera o tema do item.
+
 ## Assistente interativo
 
-O assistente pesquisa o catálogo em português, apresenta os resultados numerados, pede a escolha e solicita confirmação antes do download. Digite `sair` para encerrar. O arquivo CSV e seu registro de proveniência são salvos na pasta indicada pelo item do catálogo (por padrão, `./dados`).
+O assistente começa apresentando somente os temas que possuem itens no catálogo. Depois da escolha do tema, pergunta o que a pessoa procura, apresenta os resultados numerados e pede confirmação antes do download. Digite `voltar` para escolher outro tema ou `sair` para encerrar. O arquivo CSV e seu registro de proveniência são salvos na pasta indicada pelo item do catálogo (por padrão, `./dados`).
 
     indicia assistente
 
