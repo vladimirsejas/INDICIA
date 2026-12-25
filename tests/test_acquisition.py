@@ -273,7 +273,7 @@ def test_all_download_paths_send_the_single_ascii_user_agent(monkeypatch, tmp_pa
     from indicia.acquisition import USER_AGENT, fetch_url_bytes
     import indicia.sources as sources
 
-    assert USER_AGENT == "INDICIA/0.3 (research reproducibility)"
+    assert USER_AGENT == "INDICIA/0.2.0 (research reproducibility)"
     assert USER_AGENT.isascii()
 
     seen = []

@@ -13,6 +13,8 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 
 Clique no botão e aperte o ▶ de cada passo. É preciso ter uma conta Google.
 
+No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. O uso real e repetido desse fluxo no Colab ainda está em teste; não o considere validado.
+
 ## Conectores com fluxo de aquisição
 
 - **IBGE SIDRA:** consulta de tabela, variável, período e recorte territorial.
@@ -36,18 +38,24 @@ Essas marcações se aplicam somente às consultas, códigos e períodos listado
 
 ## Instalação
 
+A versão 0.2.0 requer Python 3.10 ou superior. No diretório do repositório, instale o pacote localmente:
+
+    python -m pip install .
+
+Para desenvolvimento e execução dos testes:
+
     python -m pip install -e ".[test]"
     python -m pytest
 
 Para habilitar os conectores DATASUS SIM e SINASC, use Python 3.11, 3.12, 3.13 ou 3.14 (PySUS 2.12.4 requer Python >=3.11 e <3.15) e instale a dependência opcional:
 
-    python -m pip install -e ".[datasus]"
+    python -m pip install ".[datasus]"
 
 O PySUS é distribuído sob a licença GNU GPL versão 3 (GPL-3.0). Ele não é incorporado nem redistribuído pelo INDICIA: é uma dependência opcional instalada separadamente pelo usuário. O núcleo e o código próprio do INDICIA permanecem sob MIT; não há relicenciamento automático do projeto por essa integração. Se uma distribuição futura empacotar ou combinar o PySUS junto com o INDICIA, será necessário revisar as obrigações da GPL-3.0 para esse conjunto.
 
 ## Baixar dados pela linha de comando
 
-O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravados na pasta indicada: um CSV e um arquivo JSON `.origem.json` com instituição, URL, parâmetros, data, hash SHA-256 da resposta bruta e hash SHA-256 do CSV. O cache bruto fica em `.indicia-cache/` dentro da mesma pasta. Arquivos existentes não são sobrescritos.
+O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravados na pasta indicada: um CSV e um arquivo JSON `.origem.json` com instituição, URL, parâmetros, data, hash SHA-256 da resposta bruta e hash SHA-256 do CSV. O cache bruto fica em `.indicia-cache/` dentro da mesma pasta. Arquivos existentes não são sobrescritos. Para IBGE SIDRA, Banco Central SGS e Ipeadata, a resposta é conferida antes de ser guardada: página de manutenção, JSON quebrado, resposta vazia ou conteúdo fora do formato esperado não entra no cache. Se uma entrada antiga do cache não passar na validação, a consulta tenta baixar novamente.
 
 **IBGE SIDRA — população municipal, tabela 4709, variável 93, ano 2022:**
 
@@ -77,7 +85,7 @@ Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos ofi
 
 ## Catálogo organizado por tema
 
-Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano, ambos marcados como **não testados ao vivo pelo INDICIA**. População e Economia mantêm seus itens existentes.
+Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano. As fichas de referência usam AC/2022 e permanecem marcadas como **não testadas ao vivo para esses parâmetros**. Houve execuções manuais bem-sucedidas do assistente registradas acima para SIM AC/2013 e SINASC AC/2021; elas não validam todas as combinações de UF e ano. População e Economia mantêm seus itens existentes.
 
 A listagem textual é agrupada por tema, e a saída JSON de `indicia catalog list --json` mantém o campo `theme` em cada registro. A busca também considera o tema do item.
 
@@ -92,11 +100,13 @@ No Google Colab ou em um notebook:
     from indicia.assistente import assistente
     assistente()
 
-Para usar outra pasta, a função também aceita `assistente(pasta="./meus_dados")`.
+No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. O uso real desse fluxo no Colab ainda está em teste, portanto não é apresentado como validado.
+
+Para usar outra pasta fora do fluxo automático do Colab, a função também aceita `assistente(pasta="./meus_dados")`.
 
 ### Nota de privacidade sobre os microdados do SIM e do SINASC
 
-SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySUS em CSV sem decodificar, renomear, recodificar, filtrar ou transformar variáveis. Não tente identificar pessoas, reidentificar registros ou cruzar informações com essa finalidade. Os dois itens permanecem marcados como **não testado ao vivo pelo INDICIA**; os testes reais informados para o PySUS não equivalem a uma validação ao vivo destes conectores.
+SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySUS em CSV sem decodificar, renomear, recodificar, filtrar ou transformar variáveis. Não tente identificar pessoas, reidentificar registros ou cruzar informações com essa finalidade. Foram relatadas execuções manuais do assistente para SIM AC/2013 e SINASC AC/2021. As fichas de referência do catálogo, configuradas para AC/2022, continuam marcadas como não testadas ao vivo para esses parâmetros; nenhuma dessas verificações valida todas as combinações de UF e ano.
 
 ## Entenda seus dados — SIM
 

@@ -1,108 +1,140 @@
-# INDICIA — desenho do motor de dados e evidências
+# INDICIA — arquitetura implementada na versão 0.2.0
 
-Este documento descreve a implementação existente nesta branch. Um recurso só é tratado como implementado quando existe código correspondente; testes com respostas simuladas não equivalem a validação ao vivo na instituição.
+Este documento descreve a implementação observada no código da branch de estabilização. O código é a fonte de verdade: a presença de um módulo não prova que todo fluxo possível esteja integrado, e testes com fixtures não equivalem a validação ao vivo em uma instituição.
 
-## Objetivo e interfaces atuais
+## 1. Produto e limites
 
-INDICIA é uma biblioteca Python e uma ferramenta local para descobrir itens de um catálogo curado, adquirir dados públicos, inspecionar arquivos locais e preparar tabelas para análise.
+INDICIA é uma biblioteca Python e uma ferramenta local para descobrir fontes públicas em um catálogo curado, adquirir conjuntos de dados, inspecionar arquivos, preparar tabelas e executar alguns estudos exploratórios.
 
-As interfaces implementadas são:
-- CLI;
-- assistente interativo em terminal;
+Interfaces disponíveis:
+- CLI indicia;
+- assistente interativo em terminal, também utilizável em notebook/Colab. No Colab, a escolha do destino (Downloads do computador ou somente nuvem) ocorre antes do download, sem exibir caminhos internos da nuvem; a saída de progresso do PySUS é suprimida. O uso real no Colab ainda está em teste e não é considerado validado;
 - API Python importável.
 
-Não existe ainda interface gráfica desktop nem aplicação web.
+A versão do pacote está declarada como 0.2.0 em pyproject.toml, indicia.__version__ e CITATION.cff; o identificador HTTP User-Agent também foi alinhado para INDICIA/0.2.0. A versão 0.2.0 não oferece GUI desktop, aplicação web, serviço remoto, banco de dados remoto ou registry dinâmico de plugins. A arquitetura é um monólito modular local.
 
-## Fluxos implementados
+## 2. Fluxos principais
 
-### Aquisição institucional
+### 2.1 Descoberta e aquisição institucional
 
-O CLI e o assistente usam `fluxo.acquire_dataset()`. O serviço escolhe o conector institucional, que consulta a fonte e usa `DataStore` para cachear a resposta bruta. Depois, `save_connector_result()` publica um CSV e seu arquivo `.origem.json`.
+A CLI e o assistente consultam o catálogo curado em catalog.py. A busca é local; os registros descrevem fontes e parâmetros conhecidos, mas não são descobertos automaticamente a partir dos conectores.
 
-O assistente não chama `cli.main()`, não redireciona stdout/stderr e não interpreta JSON impresso pelo CLI.
+A aquisição institucional passa por fluxo.acquire_dataset(provider, folder, **parameters). O serviço faz despacho explícito para os conectores disponíveis:
+- IBGE SIDRA — SidraConnector;
+- Banco Central SGS — BcbSgsConnector;
+- Ipeadata OData v4 — IpeadataConnector;
+- DATASUS SIM e SINASC — conectores PySUS opcionais.
 
-### Download genérico
+Os conectores implementam o protocolo Connector, declaram Capabilities e retornam ConnectorResult. Todos dependem diretamente de DataStore; Capabilities descreve capacidades, mas não constitui um registry de plugins nem controla o despacho.
 
-O comando `indicia download` usa diretamente `DownloadManager`, em `acquisition.py`. O downloader transfere HTTP(S) em blocos, aplica timeout e limite de tamanho, verifica SHA-256 esperado quando fornecido e publica um único arquivo por operação atômica. Não oferece retomada de transferência nem extração de arquivos compactados.
+O serviço salva a tabela em CSV e um sidecar .origem.json. A publicação prepara arquivos temporários e evita sobrescrever destinos existentes. Se a publicação do sidecar falhar depois da publicação do CSV, o CSV recém-publicado é removido. Isso reduz saídas incompletas, mas não constitui transação multi-arquivo resistente a encerramento abrupto entre as duas publicações.
 
-Esse caminho é separado do fluxo de conectores institucionais. Os dois compartilham o helper de transporte `fetch_url_bytes()`, mas os conectores usam `DataStore` e o serviço `fluxo.py` para cache e publicação tabular.
+### 2.2 Cache e transporte
 
-### Inspeção e preparação local
+sources.py contém DataStore, responsável pelo cache de respostas brutas, manifesto, hashes e modo offline. A chave considera identificador da fonte, parâmetros e URL. O conteúdo armazenado é verificado contra o SHA-256 registrado antes de ser reutilizado. Nos conectores SIDRA, SGS e Ipeadata, validadores de formato/conteúdo também rodam antes da publicação no cache: respostas vazias, JSON inválido ou payload que não corresponde aos dados esperados são recusados e não ficam armazenados. Se uma entrada legada do cache reprovar na validação, a consulta tenta obtê-la novamente; no modo offline, uma entrada inválida não é aceita como cache utilizável.
 
-O CLI usa funções de `data.py` para ler arquivos, inspecionar colunas e ausências, auditar chaves e converter CSV/Parquet. O leitor aceita CSV, TSV, Parquet, JSON, XLSX e ZIP com exatamente um membro de dados suportado. O ZIP é lido sem extração para o disco.
+O acesso concorrente é serializado por consulta e durante a leitura/atualização do manifesto, com mecanismos para threads e processos em Windows e POSIX. Arquivos de lock permanecem no diretório de cache.
 
-## Componentes existentes
+O mesmo módulo ainda contém SidraQuery, montagem de URL, interpretação do payload e fetch_sidra(), usados pelo conector SIDRA. Portanto, cache genérico e partes específicas do SIDRA ainda compartilham um módulo.
 
-- **Catálogo** (`catalog.py`): `DatasetRecord` tipado, registros curados, temas e busca textual local. Os campos `source` e `parameters` são estruturados; `download_command` é gerado como campo de compatibilidade. Não há descoberta remota genérica.
-- **Conectores** (`connectors/`): contrato `Connector` e retorno `ConnectorResult`. Existem adaptadores para IBGE SIDRA, Banco Central SGS, Ipeadata OData v4 e DATASUS SIM/SINASC via dependência opcional PySUS. Cada conector valida e interpreta a resposta da instituição e atualmente depende diretamente de `DataStore`.
-- **Serviço de aquisição** (`fluxo.py`): `acquire_dataset()` coordena os conectores suportados; `save_connector_result()` escreve CSV e comprovante de proveniência para o destino escolhido.
-- **Transporte genérico** (`acquisition.py`): `DownloadManager`, `DownloadRequest`, `DownloadReceipt` e `fetch_url_bytes()`. O downloader genérico não substitui o cache dos conectores.
-- **Cache e fontes** (`sources.py`): `DataStore` guarda bytes brutos em `raw/<fonte>/`, mantém `manifest.json`, suporta `offline=True` e confere SHA-256. O mesmo módulo ainda contém `SidraQuery`, montagem de URL, leitura do payload e funções SIDRA legadas.
-- **Inspeção e preparação** (`data.py`): leitura de formatos, validação de esquema, validação de códigos municipais IBGE, auditoria de ausências/duplicidades e junções explícitas com cardinalidade declarada. Essas responsabilidades ainda compartilham um módulo.
-- **Proveniência** (`provenance.py`): serialização JSON canônica, impressão digital de metadados e manifesto de execução. A proveniência de aquisição também é montada pelos conectores e consolidada no sidecar por `fluxo.py`; ainda não existe um serviço tipado único para todas as operações.
-- **Evidência e robustez** (`discovery.py`, `scan.py`, `comparison.py`, `decisions.py`, `study.py`, `reporting.py`, `research.py`, `manuscript.py`, `validation.py`): comparação de cenários, estabilidade de decisões, varreduras exploratórias e relatórios. Associação não é causalidade.
+acquisition.py implementa o caminho separado de download HTTP(S) genérico por DownloadManager, DownloadRequest e DownloadReceipt. O download usa streaming em blocos, timeout, limite de bytes, repetição de falhas transitórias, SHA-256 e publicação sem sobrescrever por padrão. Não há retomada de transferência nem extração genérica de ZIP.
 
-## Direção real das dependências
+Os dois caminhos compartilham fetch_url_bytes() como helper de transporte, mas não compartilham um serviço único de cache/publicação tabular.
 
-```text
-CLI ───────────────┐
-                   ├──> fluxo.acquire_dataset()
-Assistente ────────┘             │
-                                 v
-                         conector institucional
-                                 │
-                                 v
-                         DataStore (sources.py)
-                                 │
-                                 v
-                         cache bruto + manifesto
+### 2.3 DATASUS
 
-fluxo.save_connector_result()
-          ├──> CSV no destino escolhido
-          └──> arquivo .origem.json
+Os conectores SIM e SINASC dependem da instalação opcional do PySUS. No PySUS 2.12.4, a consulta padrão utiliza o catálogo DuckLake do PySUS e o espelho S3. O FTP do DATASUS é registrado como origem institucional dos dados espelhados, não como o transporte direto executado pelo INDICIA.
 
-CLI download ──────> DownloadManager (acquisition.py)
-CLI inspect/convert ──> data.py
-Módulos científicos > tabelas e metadados
-```
+O conector valida UF, ano e nome exato do arquivo retornado. A saída de progresso do PySUS é redirecionada durante a aquisição para não ocupar a tela do assistente. Os dados são entregues em CSV sem recodificação das variáveis pelo INDICIA. A dependência PySUS é opcional e sua instalação é limitada pela especificação de Python do pacote.
 
-A arquitetura atual é um monólito modular. Não há microsserviços, filas, backend remoto ou servidor de banco de dados.
+### 2.4 Arquivos locais: inspeção, perfil e preparação
 
-## Particularidades por fonte
+data.py fornece leitura geral, inspeção, validação de esquema, auditoria de chaves, normalização de códigos municipais e junções explícitas. perfil.py implementa um perfil separado, lendo os dados como texto para preservar zeros à esquerda. O perfil cobre CSV, TSV, Parquet, JSON, XLSX e ZIP com exatamente um membro de dados suportado.
 
-- **IBGE SIDRA:** `SidraConnector` delega montagem da consulta, cache e interpretação do payload às funções SIDRA em `sources.py`.
-- **Banco Central:** `BcbSgsConnector` usa atualmente a rota JSON do SGS. Testes ao vivo documentados no README se aplicam apenas às séries e períodos explicitamente listados; não validam toda a API ou todas as séries.
-- **IPEA:** `IpeadataConnector` consulta a API OData v4, combina metadados e observações numéricas e segue paginação apenas dentro do host oficial. Séries alfanuméricas não são suportadas.
-- **DATASUS:** SIM e SINASC usam PySUS opcional. A entrega efetiva é pelo catálogo PySUS DuckLake e espelho S3; o endereço FTP é registrado como origem institucional, não como caminho direto de transporte do INDICIA.
+O perfil descreve dimensões, ausências, colunas constantes, repetições e candidatos a códigos/anos/datas. Essas identificações são heurísticas, não validação semântica. O relatório evita apresentar valores das linhas. Quando os nomes do cabeçalho parecem conter CPF, CNPJ ou e-mail, o relatório substitui os nomes por rótulos genéricos e alerta sobre possível ausência de cabeçalho.
 
-## Integridade e proveniência
+dictionaries.py resolve definições locais a partir do dataset_id conhecido no sidecar .origem.json. A presença de uma coluna com determinado nome, isoladamente, não basta para atribuir seu significado. O grau de verificação varia por verbete e deve ser lido junto à documentação de cada dicionário.
 
-- A chave do cache considera identificador, parâmetros e URL do endpoint. Entradas legadas só são reutilizadas quando URL e parâmetros registrados correspondem ao pedido atual.
-- O sufixo usado para formar o caminho de cache é validado e não aceita separadores de diretório.
-- O cache confere o hash do conteúdo com o manifesto antes de devolver uma resposta armazenada.
-- O sidecar `.origem.json` registra instituição, endereço, parâmetros, metadados de aquisição e SHA-256 do CSV publicado.
-- A publicação do CSV e do sidecar usa arquivos temporários e não substitui destinos existentes. Se a publicação do sidecar falhar depois da criação do CSV, o CSV é removido. Isso não é uma transação multi-arquivo resistente a encerramento abrupto do processo.
-- `provenance.py` gera fingerprints de JSON e manifestos de execução. Não calcula automaticamente hashes de quaisquer arquivos de entrada nem congela dependências.
+### 2.5 Histórico e proveniência
 
-## Limitações e dívida arquitetural conhecida
+Há três mecanismos relacionados, mas com responsabilidades diferentes:
 
-1. `sources.py` mistura armazenamento/cache genérico com consultas e parsing específicos do SIDRA.
-2. Conectores dependem diretamente de `DataStore`; cache e transporte ainda não são abstrações substituíveis por contrato independente.
-3. `data.py` combina leitura de arquivos, validação, auditoria e operações de preparação.
-4. A proveniência é representada por dicionários e sidecars compatíveis, mas não por um contrato tipado e versionado comum a todos os fluxos.
-5. O acesso ao cache e a publicação do manifesto não estão serializados por chave de dataset durante toda a operação de busca/gravação; concorrência simultânea para a mesma chave ainda merece endurecimento.
-6. O downloader genérico e a aquisição por conectores são caminhos separados.
-7. O assistente é uma interface de terminal; GUI desktop permanece futura.
-8. O leitor carrega arquivos em memória; não é adequado afirmar suporte a inspeção streaming de arquivos muito grandes.
+1. **Sidecar de origem (.origem.json)** — registra a fonte e os parâmetros de aquisição ou transformação, mantendo os campos legados usados pelos fluxos existentes.
+2. **Histórico por arquivo (history.py)** — define DatasetIdentity e Operation, com SCHEMA_VERSION = 1. O sidecar .historico.json guarda hashes, nomes de arquivo, parâmetros, data UTC e versão do INDICIA. Os tipos registrados são download, conversao, juncao, perfil e estudo. Não guarda valores das tabelas nem caminhos completos. É um histórico distribuído por arquivo, não um grafo global de linhagem.
+3. **Manifestos científicos (provenance.py)** — canonical_json(), content_fingerprint() e create_manifest() produzem fingerprints e manifestos de metadados de cenários/execuções. O fingerprint cobre os metadados JSON fornecidos; hashes de arquivos de entrada precisam ser fornecidos pelo chamador.
 
-## Validação
+connectors/base.py define PROVENANCE_SCHEMA = 1 e standard_provenance(), usado para normalizar metadados de conectores e downloads genéricos. Esse formato padronizado não substitui nem migra automaticamente o sidecar .origem.json legado. A normalização é usada, entre outros pontos, ao registrar parâmetros de operação no histórico.
 
-A suíte automatizada usa respostas locais controladas para a maior parte dos conectores e não depende de disponibilidade de rede. O README registra consultas específicas que foram testadas ao vivo; essas evidências não devem ser generalizadas para outros códigos, períodos, parâmetros ou endpoints.
+Falha ao registrar histórico não desfaz a operação principal. O histórico também não registra a operação comparar nesta versão.
 
-## Integração com outros projetos
+### 2.6 Junção, comparação e estudo
 
-Arquivos produzidos por outras ferramentas podem ser lidos com `read_local_source`, que registra o hash sem copiar o arquivo. INDICIA não recalcula automaticamente resultados específicos de outros projetos.
+- juncao.py diagnostica chaves e cardinalidade antes de juntar. A junção mantém as linhas do primeiro arquivo e exige unicidade da chave no segundo; não agrega automaticamente. Casos sem correspondência, com duplicidade impeditiva ou incompatibilidade de período são recusados. Códigos de seis e sete dígitos podem ser comparados pelos seis primeiros, com aviso, sem reescrever os valores originais.
+- mudancas.py compara duas versões, ignorando a ordem de linhas/colunas e identificando entradas, saídas, alterações de tipo e colunas. Sem chave declarada, uma linha alterada pode aparecer como saída e entrada. O relatório não apresenta valores individuais. A comparação ainda não integra os tipos registrados em history.py.
+- study.py oferece um estudo pronto específico para população e PIB por pessoa. study_from_file() exige arquivo preparado e sidecar de origem; o resultado inclui relatório e pacote de reprodução com metadados de origem/histórico. O estudo é exploratório e não permite inferir causalidade.
 
-## Limites científicos
+## 3. Direção das dependências
 
-Associação não é causalidade. Um resíduo elevado não define, por si só, uma prioridade. Frequências de seleção descrevem apenas os cenários fornecidos. Textos gerados são rascunhos técnicos e devem ser revisados pelo pesquisador.
+    CLI ───────────────┐
+                       ├──> catálogo / fluxo de aquisição
+    Assistente ────────┘              │
+                                      v
+                             despacho explícito
+                                      │
+                        ┌─────────────┼─────────────┐
+                        v             v             v
+                      SIDRA          BCB/IPEA      DATASUS
+                        │             │             │
+                        └─────────────┴─────────────┘
+                                      v
+                                  DataStore
+                                      │
+                                      v
+                             cache bruto + manifesto
+                                      │
+                                      v
+                         ConnectorResult / fluxo.py
+                                      │
+                             CSV + .origem.json
+                                      │
+                        histórico .historico.json
+
+    CLI download ──> DownloadManager ──> arquivo + recibo/histórico
+
+    CLI inspect/profile/convert/join/compare/study
+           └──> módulos locais de leitura, preparação e análise
+
+O diagrama representa os principais caminhos, não um objeto central que governa todas as operações. Os módulos científicos de cenários, robustez, decisões, relatórios e apoio a manuscritos continuam disponíveis pela biblioteca; não são todos etapas obrigatórias do fluxo de aquisição.
+
+## 4. Integrações existentes e limites comprovados
+
+- O catálogo é curado manualmente; Capabilities dos conectores não alimenta o catálogo automaticamente.
+- O despacho de acquire_dataset() é explícito e limitado aos providers implementados.
+- Conectores dependem diretamente de DataStore; não existe contrato substituível de armazenamento.
+- sources.py mantém funções específicas do SIDRA junto ao cache.
+- data.py combina leitura, validação, auditoria e preparação.
+- mudancas.py gera relatório de comparação, mas não registra esse tipo de operação em history.py.
+- O estudo pronto cobre população e PIB por pessoa, não tabelas arbitrárias.
+- O leitor de arquivos trabalha em memória; não há promessa de inspeção streaming de arquivos grandes.
+- O download genérico não retoma transferências interrompidas nem extrai ZIP.
+- O histórico é distribuído por sidecars, não um grafo global.
+- A publicação de CSV e .origem.json não é uma transação multi-arquivo resistente a interrupção abrupta.
+
+Esses pontos descrevem limites atuais. Não são, por si sós, defeitos bloqueadores ou autorização para refatoração nesta versão.
+
+## 5. Validação e evidência
+
+A CI configurada em .github/workflows/ci.yml executa Ruff (regras F) e pytest em Ubuntu e Windows, com Python 3.10, 3.11, 3.12 e 3.13. Também possui um job separado para instalar/importar o PySUS opcional e executar os testes DATASUS, além de um job de smoke tests que consulta fontes institucionais reais.
+
+Na execução atual da candidata (CI run 420, commit 031f46aa9b3ca8ebe9cf51c130faba6628893afb), os dez jobs terminaram com sucesso:
+- oito combinações de Windows/Ubuntu e Python 3.10–3.13; cada job aprovou 435 testes e a verificação Ruff terminou com “All checks passed”;
+- instalação do extra [test,datasus], PySUS 2.12.4 instalado e importável, com 23 testes DATASUS aprovados e um aviso;
+- quatro consultas reais concluídas: SIDRA 4709/93/2022 (5.570 linhas), SGS 4390/2020–2024 (60), Ipeadata PRECOS12_IPCA12 (564) e PRECOS12_IPCAG12 (563). O job confirmou quatro CSVs e quatro sidecars .origem.json.
+
+A suíte usa fixtures e respostas locais controladas para manter a maior parte dos testes determinística. Os smoke tests reais são separados e cobrem somente as consultas listadas; não validam todas as séries, períodos ou parâmetros. O README também registra execuções manuais do assistente para SIM AC/2013 e SINASC AC/2021, que não equivalem a uma validação geral de todas as combinações DATASUS. Uma execução intermediária anterior recebeu HTTP 403 do IBGE; a execução atual (run 420) concluiu os quatro pedidos. Por depender de disponibilidade e políticas externas, o smoke test é informativo e não transforma uma negativa intermitente da fonte em defeito do código.
+
+## 6. Segurança, privacidade e limites científicos
+
+O perfil não apresenta valores individuais. O histórico registra nomes de arquivos, hashes e parâmetros, não valores das tabelas nem caminhos completos. SIM e SINASC são microdados; o INDICIA não deve ser usado para identificar ou reidentificar pessoas.
+
+Associação não é causalidade. Um resíduo elevado não define, por si só, uma prioridade. Frequências de seleção descrevem apenas os cenários fornecidos. Textos gerados são apoio técnico e devem ser revisados pelo pesquisador.

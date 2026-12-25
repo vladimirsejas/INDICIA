@@ -1,17 +1,43 @@
 # Mudanças
 
-## Ainda sem lançamento (versão 0.2.0 em desenvolvimento)
+## 0.2.0 — 25/12/2026
 
-- Download de dados do IBGE SIDRA, do Banco Central (SGS) e do Ipeadata, com cache e registro de origem.
-- Mortes (SIM) e nascimentos (SINASC) do DATASUS por estado e ano, com a dependência opcional PySUS.
-- Assistente em português, com temas e opções numeradas em linguagem comum.
-- Comandos para inspecionar arquivos e converter CSV e Parquet.
-- Notebook para usar no Google Colab, ainda não testado no Colab.
-- `indicia perfil` e a opção "arquivo" do assistente: resumo de CSV, TSV, Parquet, JSON, XLSX ou ZIP (linhas, colunas, vazios, colunas constantes, linhas repetidas, colunas que parecem município, ano ou data), com detalhes em `.perfil.txt`. Os arquivos baixados pelo assistente ganham o mesmo resumo.
-- Dicionários versionados com fonte, data e grau de verificação (SIM, SINASC e as séries do catálogo do IBGE, Banco Central e IPEA), mostrados no `.perfil.txt` dos arquivos baixados.
-- Histórico de cada arquivo em `.historico.json` (downloads, conversões, junções, perfil e estudos) e o comando `indicia historico`.
-- Duas execuções da mesma consulta não baixam duas vezes nem corrompem o cache.
-- `indicia juntar` e a opção "juntar" do assistente: diagnóstico antes, explicação de quando não juntar e junção só com o sim.
-- `indicia comparar` e a opção "comparar": linhas e colunas que entraram ou saíram e mudanças de tipo.
-- Ficha de cada base (responsável, periodicidade, período, território, verificação), `indicia catalogo --ficha`, e busca por dengue, câncer, população e inflação.
-- `indicia estudar` e a palavra "investigar": estudo da tabela de população e PIB a partir do arquivo preparado; o pacote de reprodução leva origem e histórico.
+### Aquisição e descoberta
+- Catálogo curado com busca por tema e palavras em português.
+- Conectores institucionais para IBGE SIDRA, Banco Central SGS, Ipeadata OData v4 e DATASUS SIM/SINASC via PySUS opcional.
+- Download HTTP(S) genérico com limites, timeout, retries transitórios, SHA-256 e publicação sem sobrescrita por padrão.
+- Cache local com manifesto, hash, modo offline e bloqueios para concorrência.
+- Proveniência de origem em sidecar e normalização versionada dos metadados.
+
+### Inspeção, preparação e rastreabilidade
+- Inspeção e perfil de CSV, TSV, Parquet, JSON, XLSX e ZIP com um arquivo de dados suportado.
+- Dicionários locais versionados e vinculados ao identificador do conjunto de dados.
+- Conversão explícita CSV/Parquet.
+- Junção com diagnóstico de chaves e cardinalidade, sem multiplicação silenciosa.
+- Comparação de versões com relatório de entradas, saídas e alterações.
+- Histórico por arquivo com hashes, parâmetros e operações registradas.
+- Estudo exploratório reproduzível de população e PIB por pessoa.
+
+### Interfaces
+- CLI em português e assistente interativo em terminal.
+- API Python importável e suporte a fluxos de notebook/Colab.
+- Relatórios de perfil sem exposição de valores individuais e proteção para arquivos com possível cabeçalho ausente.
+
+### Validação da versão
+- CI em Windows e Ubuntu, Python 3.10–3.13: 435 testes aprovados por ambiente e Ruff aprovado (contagem da CI após a integração dos PRs #37 e #39).
+- Instalação e importação do PySUS 2.12.4 com 23 testes DATASUS aprovados (um aviso).
+- Smoke tests reais: SIDRA 4709/93/2022 (5.570 linhas), SGS 4390/2020–2024 (60), IPEA PRECOS12_IPCA12 (564) e PRECOS12_IPCAG12 (563), com quatro CSVs e quatro sidecars de proveniência.
+
+### Limitações conhecidas
+- O estudo pronto é específico para população e PIB por pessoa.
+- O catálogo é curado manualmente; não há registry dinâmico de plugins.
+- O histórico é distribuído por arquivo e não registra comparações.
+- Os conectores dependem diretamente de DataStore; partes SIDRA continuam em sources.py.
+- Leitura local carrega arquivos em memória; não há streaming.
+- O download genérico não retoma transferências nem extrai ZIP.
+- A validação ao vivo é restrita aos pedidos explicitamente registrados; outras séries e recortes não estão implicitamente validados.
+- Respostas inválidas ou inesperadas do IBGE, Banco Central e Ipeadata são validadas antes de entrar no cache; páginas de manutenção, JSON quebrado ou respostas vazias não ficam guardados. Uma entrada antiga inválida é descartada para que a consulta tente baixar novamente.
+- No Google Colab, o assistente pergunta antes do download se o arquivo deve ir para a pasta Downloads do computador ou ficar somente na nuvem. Não exibe caminhos internos da nuvem e suprime a barra de progresso do PySUS.
+- O uso real e repetido desse fluxo no Colab ainda está em teste; a supressão do progresso e o comportamento de entrega precisam de confirmação prática no ambiente.
+- O smoke test externo pode receber HTTP 403 ocasional do IBGE; duas execuções anteriores passaram. Esse teste é informativo e não bloqueia a suíte determinística.
+
