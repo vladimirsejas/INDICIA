@@ -89,3 +89,70 @@ def test_missing_codmunres_does_not_substitute_occurrence_municipality(tmp_path)
     )
     assert result is None
     assert any("CODMUNRES" in item for item in messages)
+
+
+
+def test_rates_are_one_decimal_and_written_as_plain_sentences(tmp_path, monkeypatch):
+    data = tmp_path / "microdados.csv"
+    pd.DataFrame({"CODMUNRES": ["350950"] * 55}).to_csv(data, index=False)
+    population = tmp_path / "population.csv"
+    pd.DataFrame({
+        "municipality_code": ["3509502", "3543907"],
+        "municipality_name": ["Campinas - SP", "Rio Claro - SP"],
+        "populacao": [10_000, 200_000],
+    }).to_csv(population, index=False)
+    monkeypatch.setattr(
+        assistant_module, "_baixar",
+        lambda *_args, **_kwargs: ({"csv": str(population)}, False, None),
+    )
+    answers = iter(["Campinas", ""])
+    messages = []
+    assistant_module._contar_na_cidade(
+        data, "sim", "SP", 2022, tmp_path,
+        lambda _prompt: next(answers), messages.append, None,
+    )
+    text = "\\n".join(messages)
+    assert "5,5 mortes a cada 1.000 habitantes" in text
+    assert "0,3 mortes a cada 1.000 habitantes" in text
+    assert "5,500000" not in text
+    assert "pode ser de ano diferente" not in text
+
+
+def test_year_mismatch_warning_only_appears_when_data_year_is_not_2022(tmp_path, monkeypatch):
+    data = tmp_path / "microdados.csv"
+    pd.DataFrame({"CODMUNRES": ["350950"] * 10}).to_csv(data, index=False)
+    population = tmp_path / "population.csv"
+    pd.DataFrame({
+        "municipality_code": ["3509502", "3543907"],
+        "municipality_name": ["Campinas - SP", "Rio Claro - SP"],
+        "populacao": [100_000, 200_000],
+    }).to_csv(population, index=False)
+    monkeypatch.setattr(
+        assistant_module, "_baixar",
+        lambda *_args, **_kwargs: ({"csv": str(population)}, False, None),
+    )
+    for year, should_warn in [(2021, True), (2022, False), (2023, True)]:
+        answers = iter(["Campinas", ""])
+        messages = []
+        assistant_module._contar_na_cidade(
+            data, "sim", "SP", year, tmp_path,
+            lambda _prompt: next(answers), messages.append, None,
+        )
+        joined = "\\n".join(messages)
+        assert ("pode ser de ano diferente" in joined) is should_warn
+
+
+def test_state_preposition_is_correct_for_all_27_federative_units():
+    expected = {
+        "AC": "do Acre", "AL": "de Alagoas", "AP": "do Amapá", "AM": "do Amazonas",
+        "BA": "da Bahia", "CE": "do Ceará", "DF": "do Distrito Federal",
+        "ES": "do Espírito Santo", "GO": "de Goiás", "MA": "do Maranhão",
+        "MT": "de Mato Grosso", "MS": "de Mato Grosso do Sul", "MG": "de Minas Gerais",
+        "PA": "do Pará", "PB": "da Paraíba", "PR": "do Paraná", "PE": "de Pernambuco",
+        "PI": "do Piauí", "RJ": "do Rio de Janeiro", "RN": "do Rio Grande do Norte",
+        "RS": "do Rio Grande do Sul", "RO": "de Rondônia", "RR": "de Roraima",
+        "SC": "de Santa Catarina", "SP": "de São Paulo", "SE": "de Sergipe",
+        "TO": "do Tocantins",
+    }
+    assert assistant_module._preposicao_estado("AC") == expected["AC"]
+    assert {uf: assistant_module._preposicao_estado(uf) for uf in expected} == expected
