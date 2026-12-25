@@ -80,20 +80,22 @@ def _ano_da_resposta(resposta: str) -> str | None:
 
 
 def _consulta_cidade(resposta: str) -> str:
-    """Remove ano, UF e expressões de apoio antes de procurar uma cidade."""
+    """Tira pedidos do começo e ano ou sigla do fim, sem mexer no meio do nome."""
     texto = _sem_acento(resposta)
-    texto = re.sub(r"\b(?:19|20)\d{2}\b", " ", texto)
-    for sigla, nome in ESTADOS.items():
-        texto = re.sub(rf"\b{re.escape(_sem_acento(nome))}\b", " ", texto)
-        texto = re.sub(rf"\b{sigla.casefold()}\b", " ", texto)
-    texto = re.sub(
-        r"\b(?:a cidade de|cidade de|municipio de|municipio|cidade|a|em|no|na|de|do|da|"
-        r"por favor|quero|gostaria de|me diga|me mostre|para|pra|no ano de|ano|ver|consultar|saber)\b",
-        " ",
-        texto,
-    )
-    texto = re.sub(r"[^a-z0-9 ]+", " ", texto)
-    return " ".join(texto.split())
+    # nome do estado só sai quando vem separado: "Rio Claro, São Paulo"
+    estados = "|".join(_sem_acento(nome) for nome in ESTADOS.values())
+    texto = re.sub(rf"(?<=\w)\s*(,|/|\(| - )\s*(estado de )?({estados})\b", " ", texto)
+    texto = " ".join(re.sub(r"[?!.,;:/()]+", " ", texto).split())
+    inicio = (r"^(por favor|quero saber|quero ver|quero|gostaria de saber|gostaria de ver|"
+              r"gostaria de|me diga|me mostre|mostre|consultar|ver|saber|a cidade de|cidade de|"
+              r"o municipio de|municipio de|na cidade de|em)(\s+|$)")
+    siglas = "|".join(sigla.casefold() for sigla in ESTADOS)
+    fim = rf"(\s+(por favor|(em |no ano de |de )?(19|20)\d\d|(- )?({siglas})))$"
+    anterior = None
+    while texto != anterior:
+        anterior = texto
+        texto = re.sub(fim, "", re.sub(inicio, "", texto)).strip()
+    return texto
 
 
 SINONIMOS = {

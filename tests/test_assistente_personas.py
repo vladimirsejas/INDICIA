@@ -84,3 +84,14 @@ def test_pedidos_fora_do_escopo_recebem_explicacao_e_alternativa(pedido):
     assert any("dados agregados por município" in item for item in mensagens)
     assert any("Exemplo: mortes em Rio Claro em 2021" in item for item in mensagens)
     assert mensagens[-1] == "Assistente encerrado."
+
+
+def test_nomes_de_cidade_nao_perdem_palavras():
+    from indicia.assistente import _consulta_cidade
+
+    for nome in ("São Paulo", "Rio de Janeiro", "Juiz de Fora", "São José do Rio Preto",
+                 "Santa Cruz do Sul", "Pará de Minas", "Espírito Santo do Pinhal"):
+        esperado = _consulta_cidade(nome)
+        assert len(esperado.split()) == len(nome.split()), (nome, esperado)
+    assert _consulta_cidade("quero ver a cidade de Rio Claro SP em 2021") == "rio claro"
+    assert _consulta_cidade("Campinas - SP, por favor") == "campinas"
