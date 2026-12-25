@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 
+import pytest
+
 from indicia.acquisition import AcquisitionError
 from indicia.assistente import assistente
 from indicia.catalog import default_catalog, group_catalog_by_theme
@@ -364,8 +366,8 @@ def test_assistente_counts_deaths_in_a_city_and_reuses_existing_file(tmp_path, m
          "D2C": "Variável (Código)"},
         {"NC": "6", "V": "1139047", "D1C": "3509502", "D1N": "Campinas - SP", "D2C": "93"},
     ]).encode("utf-8")
-    fila = iter(["1", "1", "SP", "2021", "s", "campinas", "",
-                 "1", "1", "SP", "2021", "s", "", "sair"])
+    fila = iter(["1", "1", "SP", "2021", "s", "n", "campinas", "",
+                 "1", "1", "SP", "2021", "s", "n", "", "sair"])
     saida = []
     assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append,
                pasta=tmp_path, http_get=lambda url, timeout: payload)
@@ -388,3 +390,168 @@ def test_assistente_accepts_numbers_and_yes_written_like_people_write():
     saida = []
     assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append)
     assert "Download cancelado." in saida
+
+
+def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import indicia.assistente as assistant_module
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    csv_path.write_text(
+        "DTOBITO,SEXO,RACACOR,IDADE\n01012022,M,1,34\n02012022,X,8,\n",
+        encoding="utf-8",
+    )
+    metadata_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    metadata_path.write_text(json.dumps({
+        "institution": "DATASUS SIM",
+        "source_url": "https://example.invalid/source",
+        "parameters": {"uf": "AC", "ano": 2022},
+    }), encoding="utf-8")
+    original_hash = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+
+    monkeypatch.setattr(
+        assistant_module,
+        "_baixar",
+        lambda *args, **kwargs: ({
+            "csv": str(csv_path), "provenance": str(metadata_path), "rows": 2
+        }, False, None),
+    )
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "n", "sair"])
+    messages = []
+    assistant_module.assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    report = tmp_path / "datasus_sim_AC_2022.entenda.txt"
+    assert report.exists()
+    assert any("Entenda seus dados do SIM: 2 linhas e 4 colunas" in message for message in messages)
+    assert any("Explicação completa salva em texto" in message for message in messages)
+    assert hashlib.sha256(csv_path.read_bytes()).hexdigest() == original_hash
+
+
+@pytest.mark.parametrize(
+    "responses, expected",
+    [
+        (["o que é isso?", "s"], "sim"),
+        (["não quero sair, quero sim"], "sim"),
+        (["pode ser"], "sim"),
+        (["agora não"], "nao"),
+        (["sair"], "sair"),
+        (["", "n"], "nao"),
+        (["não sei", "n"], "nao"),
+    ],
+)
+def test_entenda_sim_interprets_real_world_answers_without_reversing_them(
+    responses, expected
+):
+    from indicia.assistente import _perguntar_entenda_sim
+
+    queue = iter(responses)
+    messages = []
+    answer = _perguntar_entenda_sim(
+        input_fn=lambda _prompt: next(queue),
+        output_fn=messages.append,
+    )
+    assert answer == expected
+    if responses[0] in {"o que é isso?", "", "não sei"}:
+        assert messages
+    if responses[0] == "não sei":
+        assert any("Se escrever s" in message and "Se escrever n" in message for message in messages)
+
+
+def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
+    import indicia.assistente as assistant_module
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    csv_path.write_text("SEXO\n1\n", encoding="utf-8")
+    metadata_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    metadata_path.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        assistant_module, "_baixar",
+        lambda *args, **kwargs: ({"csv": str(csv_path), "provenance": str(metadata_path), "rows": 1}, False, None),
+    )
+    counted = []
+    monkeypatch.setattr(
+        assistant_module, "_contar_na_cidade",
+        lambda *args, **kwargs: counted.append(True),
+    )
+    monkeypatch.setattr(
+        assistant_module, "explain_sim_csv",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("erro simulado")),
+    )
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "s"])
+    messages = []
+    delivered = []
+    assistant_module.assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+        entregar=delivered.append,
+    )
+    assert counted
+    assert any("Não consegui explicar esta planilha agora" in message for message in messages)
+    assert any("Vou continuar para a contagem por cidade" in message for message in messages)
+    assert delivered == [[csv_path, metadata_path]]
+
+
+def test_colab_delivery_includes_plain_text_sim_explanation(tmp_path):
+    from indicia.assistente import _levar_para_o_computador
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    provenance_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    report_path = tmp_path / "datasus_sim_AC_2022.entenda.txt"
+    for path in (csv_path, provenance_path, report_path):
+        path.write_text("arquivo", encoding="utf-8")
+    delivered = []
+    result = _levar_para_o_computador(
+        str(csv_path),
+        delivered.append,
+        input_fn=lambda _prompt: "sim, pode baixar",
+        output_fn=lambda _message: None,
+    )
+    assert result == "entregue"
+    assert delivered == [[csv_path, provenance_path, report_path]]
+
+
+def test_colab_delivery_includes_sim_explanation_report(tmp_path):
+    from indicia.assistente import _levar_para_o_computador
+
+    csv_path = tmp_path / "datasus_sim_AC_2022.csv"
+    provenance_path = tmp_path / "datasus_sim_AC_2022.origem.json"
+    report_path = tmp_path / "datasus_sim_AC_2022.entenda.txt"
+    for path in (csv_path, provenance_path, report_path):
+        path.write_text("arquivo", encoding="utf-8")
+    delivered = []
+    result = _levar_para_o_computador(
+        str(csv_path),
+        delivered.append,
+        input_fn=lambda _prompt: "sim, pode baixar",
+        output_fn=lambda _message: None,
+    )
+    assert result == "entregue"
+    assert delivered == [[csv_path, provenance_path, report_path]]
+
+
+def test_assistente_entenda_sim_accepts_sair():
+    from indicia.assistente import _perguntar_entenda_sim
+
+    assert _perguntar_entenda_sim(
+        input_fn=lambda _prompt: "quero sair",
+        output_fn=lambda _message: None,
+    ) == "sair"
+
+
+def test_assistente_entenda_sim_accepts_nao_sei_and_sentence_answers():
+    from indicia.assistente import _perguntar_entenda_sim
+
+    responses = iter(["não sei", "não quero"])
+    messages = []
+    answer = _perguntar_entenda_sim(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+    )
+    assert answer == "nao"
+    assert any("Se escrever s" in message and "Se escrever n" in message for message in messages)

@@ -14,6 +14,7 @@ from .connectors.datasus import validate_request
 from .acquisition import AcquisitionError
 from .data import DataValidationError
 from .fluxo import acquire_dataset, build_city_population_gdp_2022
+from .sim_explain import explain_sim_csv
 
 
 PRIVACY_NOTICE = (
@@ -533,6 +534,44 @@ def _confirmar(input_fn, output_fn, prompt: str) -> str:
         )
 
 
+def _perguntar_entenda_sim(input_fn, output_fn) -> str:
+    """Interpreta respostas afirmativas, negativas, dúvidas e comandos sem ambiguidade."""
+    while True:
+        raw = input_fn(
+            "Quer que eu explique esta planilha? Escreva s (sim) ou n (não): "
+        )
+        resposta = _sem_acento(raw).strip().casefold()
+        resposta = re.sub(r"[.!]+$", "", resposta).strip()
+        palavras = re.findall(r"[a-z]+", resposta)
+
+        if not resposta:
+            output_fn("Não recebi uma resposta. S significa sim; n significa não. Pode responder de novo.")
+            continue
+        if resposta == "sair":
+            return "sair"
+        if resposta == "voltar":
+            return "voltar"
+        if "nao" in palavras and "sei" in palavras:
+            output_fn("Se escrever s, eu explico as colunas na tela e salvo um TXT. Se escrever n, pulo a explicação e continuo para a contagem por cidade.")
+            continue
+        if "?" in raw or resposta.startswith(("o que", "que e", "como assim", "qual")):
+            output_fn("Posso explicar a planilha. Responda s para ver a explicação ou n para pular.")
+            continue
+        if "sim" in palavras:
+            return "sim"
+        if "sair" in palavras and "nao" not in palavras:
+            return "sair"
+        if resposta in {"s", "pode ser", "claro", "quero", "quero sim", "isso mesmo"}:
+            return "sim"
+        if resposta in {"n", "nao", "agora nao", "nao quero", "prefiro nao", "depois"}:
+            return "nao"
+        if "nao" in palavras:
+            return "nao"
+        if "quero" in palavras and "nao" not in palavras:
+            return "sim"
+        output_fn("Não entendi. Escreva s para explicar ou n para pular. Se não souber, escreva 'não sei' e eu explico a diferença.")
+
+
 def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
     while True:
         uf = input_fn(
@@ -831,7 +870,27 @@ def assistente(
                 output_fn(
                     "Atenção: o arquivo está na nuvem do Google e AINDA NÃO está no seu computador."
                 )
-            if arguments[:2] == ["baixar", "datasus"]:
+            if arguments[:2] == ["baixar", "datasus"] and dataset == "sim":
+                resposta_entenda = _perguntar_entenda_sim(input_fn, output_fn)
+                if resposta_entenda in {"sair", "voltar"}:
+                    depois = resposta_entenda
+                else:
+                    if resposta_entenda == "sim":
+                        try:
+                            explicacao = explain_sim_csv(receipt["csv"])
+                            for mensagem in explicacao["screen"]:
+                                output_fn(mensagem)
+                            output_fn(f"Explicação completa salva em texto: {explicacao['report']}")
+                        except Exception as exc:
+                            output_fn(
+                                "Não consegui explicar esta planilha agora "
+                                f"({exc}). Vou continuar para a contagem por cidade."
+                            )
+                    depois = _contar_na_cidade(
+                        receipt["csv"], dataset, state, year, destination,
+                        input_fn, output_fn, http_get,
+                    )
+            elif arguments[:2] == ["baixar", "datasus"]:
                 depois = _contar_na_cidade(
                     receipt["csv"], dataset, state, year, destination,
                     input_fn, output_fn, http_get,
@@ -887,8 +946,12 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
 
     csv = Path(caminho_csv)
     origem = csv.with_name(f"{csv.stem}.origem.json")
+    arquivos = [csv]
+    if origem.exists():
+        arquivos.append(origem)
+    arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.entenda*.txt")))
     try:
-        entregar([csv, origem] if origem.exists() else [csv])
+        entregar(arquivos)
     except Exception:
         output_fn("Não consegui enviar o arquivo. Aperte o ▶ do passo 3 para levar ao computador.")
         return None
