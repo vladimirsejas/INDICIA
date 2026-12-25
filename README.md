@@ -16,6 +16,7 @@ A validação automatizada usa payloads falsos locais e bloqueia conexões exter
 | IBGE SIDRA — tabela 4709, variável 93, período 2022 | 5.570 | Testado ao vivo em 24/12/2026 |
 | Banco Central SGS — série 4390, 2020–2024 | 60 | Testado ao vivo em 24/12/2026 |
 | IPEA Ipeadata — `PRECOS12_IPCA12` | 564 | Testado ao vivo em 24/12/2026 |
+| IPEA Ipeadata — `PRECOS12_IPCAG12` | 563 | Testado ao vivo em 24/12/2026 |
 
 Essas marcações se aplicam somente às consultas, códigos e períodos listados acima; não significam que todas as séries, tabelas, parâmetros ou endpoints dessas instituições tenham sido testados.
 
@@ -41,6 +42,19 @@ O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravado
     indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados
 
 Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos oficiais antes de interpretar os resultados. As séries Ipeadata podem ser macroeconômicas, regionais ou sociais; o conector preserva as colunas territoriais quando presentes.
+
+## Assistente interativo
+
+O assistente pesquisa o catálogo em português, apresenta os resultados numerados, pede a escolha e solicita confirmação antes do download. Digite `sair` para encerrar. O arquivo CSV e seu registro de proveniência são salvos na pasta indicada pelo item do catálogo (por padrão, `./dados`).
+
+    indicia assistente
+
+No Google Colab ou em um notebook:
+
+    from indicia.assistente import assistente
+    assistente()
+
+Para usar outra pasta, a função também aceita `assistente(pasta="./meus_dados")`.
 
 ## Inspecionar arquivos locais
 
@@ -82,15 +96,16 @@ Pesquise por palavras em português ou sem acentos. A busca ignora maiúsculas/m
 
 O catálogo identifica separadamente os registros testados ao vivo e os itens apenas cadastrados com referência oficial. Um item marcado como **não testado ao vivo** não deve ser tratado como consulta validada; confira o link oficial antes de baixar e interpretar os dados.
 
-As três consultas efetivamente testadas ao vivo em 24/12/2026 são:
+As quatro consultas efetivamente testadas ao vivo em 24/12/2026 são:
 
 | Fonte | Código e parâmetros testados | Registros | Comando |
 |---|---|---:|---|
 | IBGE SIDRA | tabela 4709, variável 93, período 2022 | 5.570 | `indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta ./dados` |
 | Banco Central SGS | série 4390, 01/01/2020 a 31/12/2024 | 60 | `indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta ./dados` |
 | IPEA Ipeadata | `PRECOS12_IPCA12` | 564 | `indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados` |
+| IPEA Ipeadata | `PRECOS12_IPCAG12` | 563 | `indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta ./dados` |
 
-A série `PRECOS12_IPCAG12` (taxa de variação mensal do IPCA) foi incluída como descoberta de catálogo com link oficial, mas está marcada como **não testada ao vivo**. Não confundir o número-índice `PRECOS12_IPCA12` com a taxa percentual de inflação.
+A série `PRECOS12_IPCAG12` (taxa de variação mensal do IPCA) foi testada ao vivo em 24/12/2026 e retornou 563 registros. Não confundir o número-índice `PRECOS12_IPCA12` com a taxa percentual de inflação.
 
 ## Resiliência dos downloads
 
@@ -100,6 +115,7 @@ O conteúdo é gravado em arquivo temporário na pasta de destino. Só depois de
 
 ## Outros comandos
 
+    indicia assistente
     indicia catalog list
     indicia download --source-id exemplo --url https://exemplo.org/dados.csv --output ./dados.csv
 
