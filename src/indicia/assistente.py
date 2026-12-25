@@ -22,6 +22,7 @@ from .history import history_path
 from .juncao import NAO, juntar, nome_de_saida, sugerir, telas_da_juncao
 from .mudancas import salvar_comparacao
 from .perfil import ler_como_texto, salvar_perfil
+from .sources import DataStore, _http_get
 from .study import study_from_file, study_screen
 from .sim_explain import explain_sim_csv
 
@@ -715,32 +716,36 @@ def _escolher_cidade(achadas, input_fn, output_fn):
         output_fn(f"Escreva um número de 1 a {len(nomes)}.")
 
 
-def _consultar_cidades(caminho_csv: str, input_fn, output_fn):
-    """Deixa a pessoa ficar só com a cidade dela, escrevendo o nome; não exige código.
+LISTA_DE_CIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado"
 
-    Devolve o caminho do arquivo da cidade, "sair" ou None (Brasil inteiro).
+
+def _ler_lista_de_cidades(dados: bytes) -> list[dict]:
+    itens = json.loads(dados.decode("utf-8"))
+    if not isinstance(itens, list) or not itens:
+        raise ValueError("lista de cidades vazia")
+    return [{
+        "municipality_code": str(item["municipio-id"]),
+        "municipality_name": f"{item['municipio-nome']} - {item['UF-sigla']}",
+    } for item in itens]
+
+
+def _perguntar_cidade(pasta, input_fn, output_fn, http_get):
+    """Antes de baixar. Devolve (nome, código), None para o Brasil, "voltar" ou "sair".
+
+    Só a lista de nomes e códigos é consultada aqui; os dados vêm depois, da cidade escolhida.
     """
     import pandas as pd
 
-    tabela = pd.read_csv(caminho_csv, dtype={"municipality_code": str})
-    if "municipality_name" not in tabela.columns:
-        return
-    coluna = next((c for c in UNIDADES_CIDADE if c in tabela.columns), None)
-    if coluna is None:
-        return
-    nomes = tabela["municipality_name"].astype(str)
-    completos = nomes.map(_sem_acento)
-    # os nomes vêm como "Campinas - SP" ou "Campinas (SP)"
-    cidades = completos.str.replace(r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True)
+    lista = None
     while True:
         resposta = input_fn(
-            "Quer o arquivo de uma cidade só? Escreva o nome dela (exemplo: Campinas) "
-            "e aperte Enter. Para ficar com o Brasil inteiro, só aperte Enter: "
+            "De qual cidade? Escreva o nome dela (exemplo: Campinas) e aperte Enter. "
+            "Só ela será baixada. Para o Brasil inteiro, só aperte Enter: "
         )
         procurado = _comando(resposta)
-        if procurado == "sair":
-            return "sair"
-        if procurado in {"", "voltar"} | PALAVRAS_NAO:
+        if procurado in {"sair", "voltar"}:
+            return procurado
+        if procurado in {""} | PALAVRAS_NAO:
             return None
         if procurado == "ajuda":
             output_fn("Escreva o nome de uma cidade, como Rio Claro, ou 'voltar' para continuar.")
@@ -749,45 +754,107 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn):
         if not procurado:
             output_fn("Escreva somente o nome da cidade, por exemplo: Campinas.")
             continue
-        achadas = tabela[_achar_cidades(cidades, completos, procurado)]
+        if lista is None:
+            try:
+                buscar = http_get or _http_get
+                guardado = DataStore(Path(pasta) / ".indicia-cache").get(
+                    "ibge_localidades", url=LISTA_DE_CIDADES, params={},
+                    fetcher=lambda: buscar(LISTA_DE_CIDADES, 90), validar=_ler_lista_de_cidades,
+                )
+                lista = pd.DataFrame(_ler_lista_de_cidades(guardado.path.read_bytes()))
+            except Exception:
+                output_fn("Não consegui buscar os nomes das cidades no IBGE agora. Tente o nome "
+                          "de novo, escreva voltar, ou aperte Enter para o Brasil inteiro.")
+                continue
+        completos = lista["municipality_name"].map(_sem_acento)
+        cidades = completos.str.replace(r"\s+-\s+[a-z]{2}$", "", regex=True)
+        achadas = lista[_achar_cidades(cidades, completos, procurado)]
         if achadas.empty:
             output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
             continue
-        cidades_achadas = achadas.drop_duplicates("municipality_code")
-        if len(cidades_achadas) > 15:
+        if len(achadas) > 15:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
             continue
-        if len(cidades_achadas) > 1:
-            escolhida = _escolher_cidade(cidades_achadas, input_fn, output_fn)
-            if isinstance(escolhida, str):
-                if escolhida == "sair":
+        if len(achadas) > 1:
+            achadas = _escolher_cidade(achadas, input_fn, output_fn)
+            if isinstance(achadas, str):
+                if achadas == "sair":
                     return "sair"
                 continue
-            achadas = tabela[
-                tabela["municipality_code"] == escolhida.iloc[0]["municipality_code"]
-            ]
-        varios_anos = len(achadas) > 1 and "reference_year" in achadas.columns
-        for _, linha in achadas.iterrows():
-            if "populacao" in tabela.columns and "pib" in tabela.columns:
-                def formatar(valor, casas=0):
-                    if pd.isna(valor):
-                        return "sem dado"
-                    return f"{float(valor):,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-                output_fn(
-                    f"{linha['municipality_name']}: população {formatar(linha.get('populacao'))} moradores; "
-                    f"PIB {formatar(linha.get('pib'), 1)} mil reais; "
-                    f"PIB por pessoa {formatar(linha.get('pib_por_pessoa_reais'), 2)} reais."
-                )
-            else:
-                numero = f"{linha[coluna]:,.0f}".replace(",", ".")
-                quando = f" em {int(linha['reference_year'])}" if varios_anos else ""
-                output_fn(f"{linha['municipality_name']}{quando}: {numero} {UNIDADES_CIDADE[coluna]}")
         linha = achadas.iloc[0]
-        recorte = _salvar_recorte(
-            caminho_csv, achadas, str(linha["municipality_name"]), str(linha["municipality_code"])
+        output_fn(f"Cidade escolhida: {linha['municipality_name']}.")
+        return str(linha["municipality_name"]), str(linha["municipality_code"])
+
+
+def _baixar_cidade(dataset_id: str, cidade, anos, pasta, output_fn, http_get):
+    """Pede ao IBGE somente a cidade escolhida. Devolve (recibo, já existia, erro)."""
+    nome, codigo = cidade
+    apelido = re.sub(r"[^a-z0-9]+", "-", _sem_acento(nome)).strip("-")
+
+    def pedido(tabela, variavel, ano, coluna):
+        return ["baixar", "ibge", "--tabela", tabela, "--variavel", variavel,
+                "--periodo", str(ano), "--coluna", coluna, "--territorio", codigo]
+
+    if dataset_id == "ibge_sidra_population_2022":
+        partes = [("2022", pedido("4709", "93", 2022, "populacao"))]
+        return _baixar_anos(partes, pasta, f"ibge_populacao_2022_{apelido}", output_fn, http_get)
+    if dataset_id == "ibge_sidra_gdp_2022":
+        primeiro, ultimo = anos
+        faixa = str(primeiro) if primeiro == ultimo else f"{primeiro}_{ultimo}"
+        partes = [(str(ano), pedido("5938", "37", ano, "pib"))
+                  for ano in range(primeiro, ultimo + 1)]
+        return _baixar_anos(partes, pasta, f"ibge_pib_{apelido}_{faixa}", output_fn, http_get)
+
+    destino = Path(pasta)
+    destino.mkdir(parents=True, exist_ok=True)
+    final = destino / f"ibge_populacao_pib_2022_{apelido}.csv"
+    comprovante = final.with_name(f"{final.stem}.origem.json")
+    if final.exists() and comprovante.exists():
+        return {"csv": str(final.resolve()), "provenance": str(comprovante.resolve())}, True, None
+    with tempfile.TemporaryDirectory() as temporaria:
+        recibos = []
+        for tabela, variavel, coluna in (("4709", "93", "populacao"), ("5938", "37", "pib")):
+            recibo, _, erro = _baixar(
+                [*pedido(tabela, variavel, 2022, coluna), "--pasta", str(Path(temporaria) / coluna)],
+                http_get,
+            )
+            if erro:
+                return None, False, erro
+            recibos.append(recibo)
+        junto = build_city_population_gdp_2022(
+            recibos[0]["csv"], recibos[1]["csv"], Path(temporaria) / "junto"
         )
-        output_fn(f"Separei um arquivo só com essa cidade: {Path(recorte).name}")
-        return recorte
+        final.write_bytes(Path(junto["csv"]).read_bytes())
+        dados = json.loads(Path(junto["provenance"]).read_text(encoding="utf-8"))
+        dados.pop("saved_csv", None)
+        comprovante.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"csv": str(final.resolve()), "provenance": str(comprovante.resolve()),
+            "rows": junto["rows"]}, False, None
+
+
+def _mostrar_valores(caminho_csv: str, output_fn) -> None:
+    """Escreve na tela os números da cidade baixada."""
+    import pandas as pd
+
+    tabela = pd.read_csv(caminho_csv, dtype={"municipality_code": str})
+
+    def formatar(valor, casas=0):
+        if pd.isna(valor):
+            return "sem dado"
+        return f"{float(valor):,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    for _, linha in tabela.iterrows():
+        if "populacao" in tabela.columns and "pib" in tabela.columns:
+            output_fn(
+                f"{linha['municipality_name']}: população {formatar(linha.get('populacao'))} moradores; "
+                f"PIB {formatar(linha.get('pib'), 1)} mil reais; "
+                f"PIB por pessoa {formatar(linha.get('pib_por_pessoa_reais'), 2)} reais."
+            )
+        else:
+            coluna = next(c for c in UNIDADES_CIDADE if c in tabela.columns)
+            quando = f" em {int(linha['reference_year'])}" if len(tabela) > 1 else ""
+            output_fn(f"{linha['municipality_name']}{quando}: "
+                      f"{formatar(linha[coluna])} {UNIDADES_CIDADE[coluna]}")
 
 
 def _listar_opcoes(records, output_fn: Callable[[str], None], tema: str) -> None:
@@ -1101,8 +1168,8 @@ def assistente(
         output_fn("\n" + "\n".join(linhas_da_ficha(record)))
         if record.dataset_id in TABELAS_POR_CIDADE:
             output_fn(
-                "\nVocê pode ficar só com a sua cidade ou com o Brasil inteiro. Não precisa "
-                "de código: depois de baixar, eu pergunto o nome da cidade."
+                "\nVocê pode baixar só a sua cidade ou o Brasil inteiro. Não precisa de "
+                "código: antes de baixar, eu pergunto o nome da cidade."
             )
 
         arguments = ["baixar", *record.source.split()]
@@ -1205,9 +1272,30 @@ def assistente(
             output_fn("\nPronto. Quer mais alguma coisa? Escolha de novo ou escreva sair.")
             continue
 
+        cidade = None
+        if record.dataset_id in TABELAS_POR_CIDADE:
+            pasta_da_cidade = Path(pasta).expanduser() if pasta is not None else Path("./dados")
+            cidade = _perguntar_cidade(pasta_da_cidade, input_fn, output_fn, http_get)
+            if cidade == "sair":
+                output_fn("Assistente encerrado.")
+                return
+            if cidade == "voltar":
+                output_fn("Voltando à seleção do catálogo.")
+                continue
+
         output_fn("Baixando... pode demorar alguns minutos. Não feche esta janela.")
         try:
-            if record.dataset_id == "ibge_sidra_population_gdp_2022":
+            if cidade is not None:
+                receipt, ja_existia, erro = _baixar_cidade(
+                    record.dataset_id, cidade, anos, pasta_da_cidade, output_fn, http_get
+                )
+                if erro:
+                    output_fn(erro)
+                    output_fn(AJUDA_ERRO)
+                    continue
+                receipt.setdefault("rows", len(ler_como_texto(Path(receipt["csv"]))))
+                receipt.setdefault("provenance", str(Path(receipt["csv"]).with_suffix(".origem.json")))
+            elif record.dataset_id == "ibge_sidra_population_gdp_2022":
                 population_args = [
                     "baixar", "ibge", "--tabela", "4709", "--variavel", "93",
                     "--periodo", "2022", "--coluna", "populacao", "--pasta", str(destination),
@@ -1313,8 +1401,9 @@ def assistente(
                     receipt["csv"], dataset, state, year, destination,
                     input_fn, output_fn, http_get,
                 )
-            elif record.dataset_id in TABELAS_POR_CIDADE:
-                depois = _consultar_cidades(receipt["csv"], input_fn, output_fn)
+            elif cidade is not None:
+                _mostrar_valores(receipt["csv"], output_fn)
+                depois = None
             else:
                 depois = None
             # "depois" é o arquivo da cidade, quando a pessoa pediu um

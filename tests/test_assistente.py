@@ -290,25 +290,29 @@ def test_assistente_uses_plain_names_for_every_theme():
 def test_assistente_finds_city_by_name_without_code(tmp_path):
     import json
 
+    lista = json.dumps([
+        {"municipio-id": 3543907, "municipio-nome": "Rio Claro", "UF-sigla": "SP"},
+    ]).encode("utf-8")
     payload = json.dumps([
         {"NC": "Nível Territorial (Código)", "V": "Valor", "D1C": "Município (Código)",
          "D1N": "Município", "D2C": "Variável (Código)"},
-        {"NC": "6", "V": "1139047", "D1C": "3509502", "D1N": "Campinas - SP", "D2C": "93"},
-        {"NC": "6", "V": "5000", "D1C": "4204103", "D1N": "Campo Alegre - SC", "D2C": "93"},
         {"NC": "6", "V": "200000", "D1C": "3543907", "D1N": "Rio Claro (SP)", "D2C": "93"},
     ]).encode("utf-8")
+    enderecos = []
+
+    def http_get(url, timeout):
+        enderecos.append(url)
+        return lista if "localidades" in url else payload
+
     responses = iter(["2", "1", "s", "xyz", "rio claro", "sair"])
     saida = []
-    assistente(
-        input_fn=lambda _prompt: next(responses),
-        output_fn=saida.append,
-        pasta=tmp_path,
-        http_get=lambda url, timeout: payload,
-    )
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=saida.append,
+               pasta=tmp_path, http_get=http_get)
 
     assert "Rio Claro (SP): 200.000 moradores" in saida
     assert any("Não achei essa cidade" in message for message in saida)
-    assert any("Não precisa" in message or "não precisa" in message for message in saida)
+    assert "/n6/3543907/" in enderecos[-1]
+    assert not any("/n6/all/" in url for url in enderecos)
 
 
 def test_assistente_accepts_state_name_and_every_question_gives_example():

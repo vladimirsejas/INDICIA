@@ -6,13 +6,19 @@ from indicia import assistente as modulo
 
 
 def _ibge(url, timeout):
-    ano = url.rstrip("/").split("/p/")[1].split("/")[0].split("?")[0]
-    return json.dumps([
+    if "localidades" in url:
+        return json.dumps([
+            {"municipio-id": 3509502, "municipio-nome": "Campinas", "UF-sigla": "SP"},
+        ]).encode("utf-8")
+    ano = url.rstrip("/").split("/p/")[1]
+    linhas = [
         {"NC": "Nível Territorial (Código)", "V": "Valor", "D1C": "Município (Código)",
          "D1N": "Município", "D2C": "Variável (Código)"},
         {"NC": "6", "V": ano, "D1C": "3509502", "D1N": "Campinas - SP", "D2C": "37"},
-        {"NC": "6", "V": "7", "D1C": "3543907", "D1N": "Rio Claro - SP", "D2C": "37"},
-    ]).encode("utf-8")
+    ]
+    if "/n6/all/" in url:
+        linhas.append({"NC": "6", "V": "7", "D1C": "3543907", "D1N": "Rio Claro - SP", "D2C": "37"})
+    return json.dumps(linhas).encode("utf-8")
 
 
 def _rodar(tmp_path, respostas, http_get):
@@ -25,12 +31,12 @@ def _rodar(tmp_path, respostas, http_get):
 
 def test_pib_de_varios_anos_e_cidade_em_um_arquivo_so(tmp_path):
     texto = _rodar(tmp_path, ["pib", "1", "s", "2019 2021", "campinas", "sair"], _ibge)
-    cidade = pd.read_csv(tmp_path / "ibge_pib_cidades_2019_2021_campinas-sp.csv")
+    cidade = pd.read_csv(tmp_path / "ibge_pib_campinas-sp_2019_2021.csv")
     assert cidade["reference_year"].tolist() == [2019, 2020, 2021]
     assert cidade["pib"].tolist() == [2019, 2020, 2021]
     assert "Campinas - SP em 2019: 2.019 mil reais (PIB)" in texto
     origem = json.loads(
-        (tmp_path / "ibge_pib_cidades_2019_2021.origem.json").read_text(encoding="utf-8"))
+        (tmp_path / "ibge_pib_campinas-sp_2019_2021.origem.json").read_text(encoding="utf-8"))
     assert len(origem["partes"]) == 3
 
 

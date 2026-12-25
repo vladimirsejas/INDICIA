@@ -1,3 +1,4 @@
+from pathlib import Path
 """Jornadas completas de pessoas sem conhecimento de programação."""
 
 import pytest
@@ -122,12 +123,30 @@ def arquivo_populacao(tmp_path, monkeypatch):
         }
     ).to_csv(caminho, index=False)
 
-    def fake_download(_arguments, _http_get):
-        return {
-            "csv": str(caminho),
-            "rows": 6,
-            "provenance": str(tmp_path / "origem.json"),
-        }, False, None
+    import json
+
+    tabela = pd.read_csv(caminho, dtype=str)
+    lista = json.dumps([
+        {"municipio-id": linha.municipality_code,
+         "municipio-nome": linha.municipality_name.replace(" (SP)", "").split(" - ")[0],
+         "UF-sigla": linha.municipality_name[-3:-1] if linha.municipality_name.endswith(")")
+         else linha.municipality_name[-2:]}
+        for linha in tabela.itertuples()
+    ]).encode("utf-8")
+    monkeypatch.setattr(modulo, "_http_get", lambda _url, _timeout: lista)
+
+    def fake_download(argumentos, _http_get):
+        if "--territorio" not in argumentos:
+            return {"csv": str(caminho), "rows": 6,
+                    "provenance": str(tmp_path / "origem.json")}, False, None
+        codigo = argumentos[argumentos.index("--territorio") + 1]
+        pasta = Path(argumentos[argumentos.index("--pasta") + 1])
+        pasta.mkdir(parents=True, exist_ok=True)
+        recorte = pasta / "cidade.csv"
+        tabela[tabela["municipality_code"] == codigo].to_csv(recorte, index=False)
+        origem = pasta / "cidade.origem.json"
+        origem.write_text("{}", encoding="utf-8")
+        return {"csv": str(recorte), "rows": 1, "provenance": str(origem)}, False, None
 
     monkeypatch.setattr(modulo, "_baixar", fake_download)
     return caminho
@@ -171,7 +190,7 @@ def test_jornada_completa_cidade_inexistente_permite_voltar_sem_travar(
         pasta=tmp_path,
     )
     assert any("Não achei essa cidade" in item for item in mensagens)
-    assert any("Pronto. Quer mais alguma coisa?" in item for item in mensagens)
+    assert any("Voltando à seleção do catálogo." in item for item in mensagens)
     assert mensagens[-1] == "Assistente encerrado."
 
 

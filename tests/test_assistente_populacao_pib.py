@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from indicia.assistente import _procurar, assistente
+from indicia.assistente import _procurar
 from indicia.catalog import default_catalog
 from indicia.fluxo import build_city_population_gdp_2022
 
@@ -90,37 +90,41 @@ def test_pesquisa_leiga_encontra_opcao_por_populacao_pib_e_pib_por_pessoa():
         assert any(item.dataset_id == "ibge_sidra_population_gdp_2022" for item in results)
 
 
-def test_assistente_combina_fontes_consulta_cidade_e_entrega_csv_com_comprovante(
-    tmp_path, monkeypatch
-):
+def test_assistente_pergunta_a_cidade_antes_e_baixa_so_ela(tmp_path, monkeypatch):
+    import json
+
     import indicia.assistente as modulo
 
-    population, gdp = _fontes_sinteticas(tmp_path)
-    calls = []
+    lista = [{"municipio-id": 3543907, "municipio-nome": "Rio Claro", "UF-sigla": "SP"}]
+    enderecos = []
 
-    def fake_download(arguments, _http_get):
-        calls.append(arguments)
-        path = population if "--tabela" in arguments and arguments[arguments.index("--tabela") + 1] == "4709" else gdp
-        return {"csv": str(path), "provenance": str(path.with_name(f"{path.stem}.origem.json")),
-                "rows": 2}, False, None
+    def http_get(url, _timeout):
+        enderecos.append(url)
+        if "localidades" in url:
+            return json.dumps(lista).encode("utf-8")
+        valor, variavel = ("100", "93") if "/t/4709/" in url else ("2000", "37")
+        return json.dumps([
+            {"NC": "Nível Territorial (Código)", "V": "Valor", "D1C": "Município (Código)",
+             "D1N": "Município", "D2C": "Variável (Código)"},
+            {"NC": "6", "V": valor, "D1C": "3543907", "D1N": "Rio Claro (SP)", "D2C": variavel},
+        ]).encode("utf-8")
 
-    monkeypatch.setattr(modulo, "_baixar", fake_download)
-    responses = iter(["população e pib", "1", "sim", "1", "não sei", "Rio Claro", "voltar"])
+    responses = iter(["população e pib", "1", "sim", "1", "Rio Claro"])
     delivered = []
     messages = []
-    assistente(
+    modulo.assistente(
         input_fn=lambda _prompt: next(responses),
         output_fn=messages.append,
         pasta=tmp_path,
+        http_get=http_get,
         entregar=delivered.extend,
     )
 
     text = "\n".join(messages)
-    assert len(calls) == 2
-    assert "Municípios sem par: 2" in text
-    assert "Escreva o nome de uma cidade" in text
-    assert "Rio Claro: população 100 moradores; PIB 2.000,0 mil reais; PIB por pessoa 20.000,00 reais." in text
-    assert [path.name for path in delivered] == [
-        "ibge_sidra_population_gdp_2022_rio-claro.csv",
-        "ibge_sidra_population_gdp_2022_rio-claro.origem.json",
+    dados = [url for url in enderecos if "apisidra" in url]
+    assert len(dados) == 2 and all("/n6/3543907/" in url for url in dados)
+    assert "Rio Claro (SP): população 100 moradores; PIB 2.000,0 mil reais; PIB por pessoa 20.000,00 reais." in text
+    assert [path.name for path in delivered][:2] == [
+        "ibge_populacao_pib_2022_rio-claro-sp.csv",
+        "ibge_populacao_pib_2022_rio-claro-sp.origem.json",
     ]
