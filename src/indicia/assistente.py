@@ -341,8 +341,10 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
             if populacao_estado is not None and populacao_estado > 0:
                 taxa_estado = total_estado / populacao_estado * 1000
                 taxa_formatada = f"{taxa_estado:.1f}".replace(".", ",")
+                total_formatado = f"{total_estado:,}".replace(",", ".")
                 output_fn(
-                    f"No estado {_preposicao_estado(estado)}, são {taxa_formatada} "
+                    f"No estado {_preposicao_estado(estado)}, foram {total_formatado} "
+                    f"{o_que} de residentes. A taxa foi {taxa_formatada} "
                     f"{indicador} a cada 1.000 habitantes."
                 )
             else:

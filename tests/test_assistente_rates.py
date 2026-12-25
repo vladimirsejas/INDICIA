@@ -49,7 +49,7 @@ def test_resident_city_and_state_rates_use_codmunres_and_census_population(
     assert expected_state in text
     indicador = "mortes" if system == "sim" else "nascimentos"
     assert f"0,0 {indicador} a cada 1.000 habitantes." in text
-    assert f"No estado de São Paulo, são 0,0 {indicador} a cada 1.000 habitantes." in text
+    assert f"No estado de São Paulo, foram 6 {event} de residentes." in text
     assert "Censo 2022" in text
     if system == "sim":
         assert "mais idosos tendem a ter mais mortes" in text
