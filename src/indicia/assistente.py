@@ -83,15 +83,85 @@ def _sem_acento(texto: str) -> str:
     return "".join(c for c in decomposto if not unicodedata.combining(c)).casefold().strip()
 
 
+# siglas que também são palavras comuns ("to no Acre", "se for", "pe de serra")
+SIGLAS_AMBIGUAS = {"al", "am", "ap", "ce", "es", "ma", "pa", "pe", "se", "to"}
+
+
 def _sigla_do_estado(resposta: str) -> str:
-    """Encontra uma UF mencionada em qualquer parte da resposta."""
-    procurado = _sem_acento(resposta)
+    """Encontra a UF em uma frase. Na dúvida, devolve a resposta para perguntar de novo.
+
+    O nome por extenso vale mais que a sigla. Uma sigla que também é palavra comum
+    só vale sozinha ou escrita em maiúsculas no meio de uma frase normal. Se a
+    frase citar dois estados, nenhum é escolhido.
+    """
+    texto = _sem_acento(resposta)
+    so_isso = texto.strip(" .,!?")
+    if so_isso.upper() in ESTADOS:
+        return so_isso.upper()
+    achados = set()
     for sigla, nome in sorted(ESTADOS.items(), key=lambda par: -len(par[1])):
-        if re.search(rf"\b{re.escape(_sem_acento(nome))}\b", procurado):
-            return sigla
-        if re.search(rf"\b{sigla.casefold()}\b", procurado):
-            return sigla
-    return resposta
+        padrao = rf"\b{re.escape(_sem_acento(nome))}\b"
+        # "para" sem acento quase sempre é a preposição, não o Pará
+        if sigla == "PA" and not (
+            "pará" in unicodedata.normalize("NFC", resposta).casefold()
+            or so_isso == "para"
+            or re.search(r"\b(do|no) para\b", texto)
+        ):
+            continue
+        if re.search(padrao, texto):
+            achados.add(sigla)
+            texto = re.sub(padrao, " ", texto)
+    frase_em_maiusculas = resposta.isupper()
+    for palavra in re.findall(r"[^\W\d_]+", resposta):
+        sigla = palavra.upper()
+        if sigla not in ESTADOS or _sem_acento(palavra) not in texto.split():
+            continue
+        if palavra.casefold() not in SIGLAS_AMBIGUAS or (
+            palavra.isupper() and not frase_em_maiusculas
+        ):
+            achados.add(sigla)
+    return achados.pop() if len(achados) == 1 else resposta
+
+
+def _no_estado(uf: str) -> str:
+    """'no Acre', 'na Bahia', 'em São Paulo'."""
+    if uf in {"AC", "AP", "AM", "CE", "DF", "ES", "MA", "PA", "PR", "PI", "RJ", "RN", "RS", "TO"}:
+        artigo = "no"
+    elif uf in {"BA", "PB"}:
+        artigo = "na"
+    else:
+        artigo = "em"
+    return f"{artigo} {ESTADOS[uf]}"
+
+
+PALAVRAS_DE_PERGUNTA = re.compile(
+    r"\b(quant[oa]s?|moradores|habitantes|populacao|morreu|morreram|mortes|nasceu|nasceram|"
+    r"nascimentos|pib|tem|teve|capital)\b"
+)
+
+
+def _achar_cidades(limpos, completos, procurado: str):
+    """Marca as linhas cuja cidade corresponde ao que a pessoa escreveu.
+
+    Tenta, nesta ordem: nome exato; nome seguido do estado ("campinas são paulo");
+    pedaço do nome; e, só quando a resposta é uma pergunta, o nome dentro da frase.
+    """
+    achadas = (limpos == procurado) | (completos == procurado)
+    if achadas.any():
+        return achadas
+    for nome in sorted((_sem_acento(n) for n in ESTADOS.values()), key=len, reverse=True):
+        if procurado.endswith(" " + nome):
+            achadas = limpos == procurado[: -len(nome)].strip(" -")
+            if achadas.any():
+                return achadas
+    achadas = completos.str.contains(procurado, regex=False)
+    if achadas.any() or not PALAVRAS_DE_PERGUNTA.search(procurado):
+        return achadas
+    frase = f" {procurado} "
+    dentro = {nome for nome in limpos.unique() if f" {nome} " in frase}
+    # "claro" não conta quando "rio claro" também está na frase
+    dentro = {n for n in dentro if not any(n != m and f" {n} " in f" {m} " for m in dentro)}
+    return limpos.isin(dentro)
 
 
 def _ano_da_resposta(resposta: str) -> str | None:
@@ -252,6 +322,7 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
 
     o_que = "mortes" if sistema == "sim" else "nascimentos"
     indicador = "mortes" if sistema == "sim" else "nascimentos"
+    quantos = "quantas" if sistema == "sim" else "quantos"
     cidades = None
     codigos = None
     total_estado = 0
@@ -259,7 +330,7 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
 
     while True:
         resposta = input_fn(
-            f"Quer saber quantos {o_que} houve em uma cidade? Escreva o nome dela, por exemplo Rio Claro, "
+            f"Quer saber {quantos} {o_que} houve em uma cidade? Escreva o nome dela, por exemplo Rio Claro, "
             "e aperte Enter. Para pular, só aperte Enter: "
         )
         procurado = _comando(resposta)
@@ -267,6 +338,9 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
             return "sair"
         if procurado in {"", "voltar"} | PALAVRAS_NAO:
             return None
+        if procurado == "ajuda":
+            output_fn("Escreva o nome de uma cidade, como Rio Claro, ou aperte Enter para pular.")
+            continue
         procurado = _consulta_cidade(procurado)
         if not procurado:
             output_fn("Escreva somente o nome da cidade, por exemplo: Rio Claro.")
@@ -313,11 +387,10 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
         limpos = cidades["municipality_name"].map(_sem_acento).str.replace(
             r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True
         )
-        achadas = cidades[limpos == procurado]
+        # só o nome, sem "- SP": escrever a sigla sozinha não lista o estado inteiro
+        achadas = cidades[_achar_cidades(limpos, limpos, procurado)]
         if achadas.empty:
-            achadas = cidades[limpos.str.contains(procurado, regex=False)]
-        if achadas.empty:
-            output_fn(f"Não achei essa cidade em {ESTADOS[estado]}. Confira o nome.")
+            output_fn(f"Não achei essa cidade {_no_estado(estado)}. Confira o nome.")
             continue
         if len(achadas) > 10:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
@@ -404,9 +477,7 @@ def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
         if not procurado:
             output_fn("Escreva somente o nome da cidade, por exemplo: Campinas.")
             continue
-        achadas = tabela[(cidades == procurado) | (completos == procurado)]
-        if achadas.empty:
-            achadas = tabela[completos.str.contains(procurado, regex=False)]
+        achadas = tabela[_achar_cidades(cidades, completos, procurado)]
         if achadas.empty:
             output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
             continue
@@ -687,6 +758,7 @@ def assistente(
                 "--pasta", str(destination),
             ]
             output_fn(PRIVACY_NOTICE)
+            output_fn(f"Estado escolhido: {ESTADOS[state]} ({state}). Se estiver errado, escreva voltar.")
             output_fn(
                 f"Sistema: {dataset.upper()} | Estado: {state} | Ano: {year} | "
                 f"Pasta: {destination.resolve()}"
