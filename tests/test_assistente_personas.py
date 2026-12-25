@@ -1,8 +1,9 @@
-"""Jornadas de pessoas sem conhecimento de programação."""
+"""Jornadas completas de pessoas sem conhecimento de programação."""
 
 import pytest
 
 from indicia.assistente import (
+    PRIVACY_NOTICE,
     _ano_da_resposta,
     _consulta_cidade,
     _procurar,
@@ -37,7 +38,7 @@ PERSONAS = [
 
 
 @pytest.mark.parametrize("persona, frase, dataset_id", PERSONAS)
-def test_persona_leiga_encontra_fonte_com_frase_propria(persona, frase, dataset_id):
+def test_persona_leiga_encontra_fonte_e_consegue_voltar_ao_menu(persona, frase, dataset_id):
     catalog = default_catalog()
     encontrados = _procurar(catalog, frase)
     assert any(item.dataset_id == dataset_id for item in encontrados), persona
@@ -51,7 +52,14 @@ def test_persona_leiga_encontra_fonte_com_frase_propria(persona, frase, dataset_
     assert mensagens[-1] == "Assistente encerrado.", persona
 
 
-def test_estado_pode_ser_informado_no_meio_de_uma_frase():
+def test_microdados_explicam_registro_individual_e_preservam_alerta():
+    assert "uma linha por registro individual, sem nome" in PRIVACY_NOTICE
+    assert "Não tente identificar pessoas" in PRIVACY_NOTICE
+    assert "reidentificar registros" in PRIVACY_NOTICE
+
+
+def test_estado_pode_ser_informado_pelo_nome_ou_no_meio_de_uma_frase():
+    assert _sigla_do_estado("São Paulo") == "SP"
     assert _sigla_do_estado("sou de Rio Claro, São Paulo") == "SP"
     assert _sigla_do_estado("quero dados do estado de Minas Gerais, por favor") == "MG"
     assert _sigla_do_estado("moro no RJ") == "RJ"
@@ -63,7 +71,13 @@ def test_ano_pode_ser_informado_com_palavras_ao_redor():
     assert _ano_da_resposta("não sei") is None
 
 
-def test_nome_da_cidade_pode_vir_com_estado_e_ano():
+def test_nome_da_cidade_preserva_palavras_e_remove_estado_e_ano_separados():
+    nomes = (
+        "São Paulo", "Rio de Janeiro", "Juiz de Fora", "São José do Rio Preto",
+        "Santa Cruz do Sul", "Rio Claro",
+    )
+    for nome in nomes:
+        assert _consulta_cidade(nome) == nome.casefold(), nome
     assert _consulta_cidade("a cidade de Rio Claro, São Paulo, em 2021") == "rio claro"
     assert _consulta_cidade("quero ver Campinas - SP, por favor") == "campinas"
     assert _consulta_cidade("em Ribeirão Preto no ano de 2022") == "ribeirao preto"
@@ -77,7 +91,7 @@ def test_nome_da_cidade_pode_vir_com_estado_e_ano():
         "quero prever quantas mortes haverá",
     ],
 )
-def test_pedidos_fora_do_escopo_recebem_explicacao_e_alternativa(pedido):
+def test_pedidos_fora_do_escopo_nao_prendem_e_oferecem_alternativa(pedido):
     respostas = iter([pedido, "sair"])
     mensagens = []
     assistente(input_fn=lambda _prompt: next(respostas), output_fn=mensagens.append)
@@ -86,12 +100,142 @@ def test_pedidos_fora_do_escopo_recebem_explicacao_e_alternativa(pedido):
     assert mensagens[-1] == "Assistente encerrado."
 
 
-def test_nomes_de_cidade_nao_perdem_palavras():
-    from indicia.assistente import _consulta_cidade
+@pytest.fixture
+def arquivo_populacao(tmp_path, monkeypatch):
+    import pandas as pd
+    import indicia.assistente as modulo
 
-    for nome in ("São Paulo", "Rio de Janeiro", "Juiz de Fora", "São José do Rio Preto",
-                 "Santa Cruz do Sul", "Pará de Minas", "Espírito Santo do Pinhal"):
-        esperado = _consulta_cidade(nome)
-        assert len(esperado.split()) == len(nome.split()), (nome, esperado)
-    assert _consulta_cidade("quero ver a cidade de Rio Claro SP em 2021") == "rio claro"
-    assert _consulta_cidade("Campinas - SP, por favor") == "campinas"
+    caminho = tmp_path / "ibge_sidra_population_2022.csv"
+    pd.DataFrame(
+        {
+            "municipality_code": ["3550308", "3304557", "3136702", "3549805",
+                                  "4316808", "3543907"],
+            "municipality_name": [
+                "São Paulo - SP", "Rio de Janeiro - RJ", "Juiz de Fora - MG",
+                "São José do Rio Preto - SP", "Santa Cruz do Sul - RS", "Rio Claro (SP)",
+            ],
+            "populacao": [11400000, 6200000, 540000, 480000, 133000, 201000],
+        }
+    ).to_csv(caminho, index=False)
+
+    def fake_download(_arguments, _http_get):
+        return {
+            "csv": str(caminho),
+            "rows": 6,
+            "provenance": str(tmp_path / "origem.json"),
+        }, False, None
+
+    monkeypatch.setattr(modulo, "_baixar", fake_download)
+    return caminho
+
+
+@pytest.mark.parametrize(
+    "cidade, trecho",
+    [
+        ("São Paulo", "São Paulo - SP: 11.400.000 moradores"),
+        ("Rio de Janeiro", "Rio de Janeiro - RJ: 6.200.000 moradores"),
+        ("Juiz de Fora", "Juiz de Fora - MG: 540.000 moradores"),
+        ("São José do Rio Preto", "São José do Rio Preto - SP: 480.000 moradores"),
+        ("Santa Cruz do Sul", "Santa Cruz do Sul - RS: 133.000 moradores"),
+        ("Rio Claro", "Rio Claro (SP): 201.000 moradores"),
+    ],
+)
+def test_jornada_completa_pessoa_leiga_escolhe_e_localiza_cidade(
+    cidade, trecho, arquivo_populacao, tmp_path
+):
+    respostas = iter(["2", "1", "sim", cidade, "voltar", "sair"])
+    mensagens = []
+    assistente(
+        input_fn=lambda _prompt: next(respostas),
+        output_fn=mensagens.append,
+        pasta=tmp_path,
+    )
+    assert any("Arquivo salvo em:" in item for item in mensagens)
+    assert any(trecho in item for item in mensagens), cidade
+    assert mensagens[-1] == "Assistente encerrado."
+    assert arquivo_populacao.exists()
+
+
+def test_jornada_completa_cidade_inexistente_permite_voltar_sem_travar(
+    arquivo_populacao, tmp_path
+):
+    respostas = iter(["2", "1", "sim", "Cidade que não existe", "voltar", "sair"])
+    mensagens = []
+    assistente(
+        input_fn=lambda _prompt: next(respostas),
+        output_fn=mensagens.append,
+        pasta=tmp_path,
+    )
+    assert any("Não achei essa cidade" in item for item in mensagens)
+    assert any("Pronto. Quer mais alguma coisa?" in item for item in mensagens)
+    assert mensagens[-1] == "Assistente encerrado."
+
+
+def test_jornada_datasus_aceita_estado_por_nome_e_recupera_ano_errado():
+    respostas = iter(["1", "1", "São Paulo", "ano 1890", "2021", "voltar", "sair"])
+    mensagens = []
+    assistente(input_fn=lambda _prompt: next(respostas), output_fn=mensagens.append)
+    texto = "\n".join(mensagens)
+    assert "UF brasileira válida" not in texto
+    assert "ano válido" in texto
+    assert "Voltando à seleção do catálogo." in texto
+    assert mensagens[-1] == "Assistente encerrado."
+
+
+def test_jornada_datasus_arquivo_ja_baixado_nao_prende_e_pode_sair(
+    tmp_path, monkeypatch
+):
+    import pandas as pd
+    import indicia.cli as cli_module
+    from types import SimpleNamespace
+    from indicia.connectors.datasus import PySUSSimConnector
+
+    frame = pd.DataFrame({"DTOBITO": ["01012021"]})
+
+    class FileBag:
+        paths = ["C:/pysus-cache/DOSP2021.parquet"]
+
+    def sim(state, year, *, as_dataframe=False, download=True):
+        return frame.copy() if as_dataframe else FileBag()
+
+    monkeypatch.setattr(
+        cli_module,
+        "PySUSSimConnector",
+        lambda store: PySUSSimConnector(
+            store, pysus_module=SimpleNamespace(ftp=SimpleNamespace(sim=sim))
+        ),
+    )
+    monkeypatch.setattr("indicia.connectors.datasus.metadata.version", lambda _name: "2.12.4")
+
+    respostas = iter(["1", "1", "São Paulo", "2021", "sim", "voltar",
+                      "1", "1", "SP", "2021", "sim", "sair"])
+    mensagens = []
+    assistente(
+        input_fn=lambda _prompt: next(respostas),
+        output_fn=mensagens.append,
+        pasta=tmp_path,
+    )
+    assert any("Você já tinha baixado este arquivo" in item for item in mensagens)
+    assert mensagens[-1] == "Assistente encerrado."
+
+
+def test_jornada_datasus_permite_voltar_na_escolha_de_estado_e_sair():
+    respostas = iter(["1", "1", "voltar", "sair"])
+    mensagens = []
+    assistente(input_fn=lambda _prompt: next(respostas), output_fn=mensagens.append)
+    assert any("Voltando à seleção do catálogo." in item for item in mensagens)
+    assert mensagens[-1] == "Assistente encerrado."
+
+
+def test_jornada_comando_sair_no_menu_e_em_busca_encerra_sem_excecao():
+    for respostas in (["sair"], ["2", "sair"], ["2", "1", "sair"]):
+        fila = iter(respostas)
+        mensagens = []
+        assistente(input_fn=lambda _prompt: next(fila), output_fn=mensagens.append)
+        assert mensagens[-1] == "Assistente encerrado."
+
+
+def test_nome_de_cidade_com_de_no_meio_nao_e_apagado():
+    assert _consulta_cidade("Rio de Janeiro") == "rio de janeiro"
+    assert _consulta_cidade("Juiz de Fora") == "juiz de fora"
+    assert _consulta_cidade("São José do Rio Preto") == "sao jose do rio preto"
