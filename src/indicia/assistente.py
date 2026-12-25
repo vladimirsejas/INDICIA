@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import difflib
 import re
+import sys
+import textwrap
 import unicodedata
 from pathlib import Path
 from typing import Callable
@@ -481,14 +483,51 @@ def _pedir_parametros_datasus(dataset: str, input_fn, output_fn, destino: Path):
         return state, year, destino
 
 
+LARGURA_DA_TELA = 90
+
+
+def _quebrar_linhas(texto: str) -> str:
+    """Quebra textos compridos para ninguém precisar rolar a tela para o lado."""
+    return "\n".join(
+        textwrap.fill(linha, LARGURA_DA_TELA, break_long_words=False, break_on_hyphens=False)
+        for linha in texto.split("\n")
+    )
+
+
+def _entregar_no_colab(arquivos: list[Path]) -> None:
+    """Junta os arquivos em um ZIP e pede ao Colab que o envie ao navegador."""
+    from zipfile import ZIP_DEFLATED, ZipFile
+
+    from google.colab import files
+
+    pacote = arquivos[0].with_name(f"{arquivos[0].stem}.zip")
+    with ZipFile(pacote, "w", compression=ZIP_DEFLATED) as zip_:
+        for arquivo in arquivos:
+            zip_.write(arquivo, arcname=arquivo.name)
+    files.download(str(pacote))
+
+
 def assistente(
     *,
     input_fn: Callable[[str], str] = input,
     output_fn: Callable[[str], None] = print,
     pasta: str | Path | None = None,
     http_get: Callable | None = None,
+    entregar: Callable[[list[Path]], None] | None = None,
 ) -> None:
-    """Pesquisa no catálogo e executa downloads após confirmação explícita."""
+    """Pesquisa no catálogo e executa downloads após confirmação explícita.
+
+    ``entregar`` leva os arquivos ao computador da pessoa. No Google Colab é
+    escolhido automaticamente; fora dele os arquivos já ficam no computador.
+    """
+    if entregar is None and "google.colab" in sys.modules:
+        entregar = _entregar_no_colab
+    if output_fn is print:
+        def output_fn(texto: str) -> None:
+            print(_quebrar_linhas(texto))
+    if input_fn is input:
+        def input_fn(pergunta: str) -> str:
+            return input(_quebrar_linhas(pergunta.rstrip()) + " ")
     output_fn("Assistente INDICIA — descubra e baixe dados públicos.")
     catalog = default_catalog()
     themes = group_catalog_by_theme(catalog)
@@ -665,7 +704,12 @@ def assistente(
                 output_fn(f"Arquivo salvo em: {receipt['csv']}")
                 output_fn(f"Linhas: {receipt['rows']}")
                 output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
-                output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
+                if entregar is None:
+                    output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
+            if entregar is not None:
+                output_fn(
+                    "Atenção: o arquivo está na nuvem do Google e AINDA NÃO está no seu computador."
+                )
             if arguments[:2] == ["baixar", "datasus"]:
                 depois = _contar_na_cidade(
                     receipt["csv"], dataset, state, year, destination,
@@ -675,6 +719,15 @@ def assistente(
                 depois = _consultar_cidades(receipt["csv"], input_fn, output_fn)
             else:
                 depois = None
+            if entregar is not None:
+                if depois != "sair":
+                    depois = _levar_para_o_computador(receipt["csv"], entregar, input_fn, output_fn)
+                    if depois == "entregue":
+                        return
+                if depois == "sair":
+                    output_fn(
+                        "Antes de fechar: para levar o arquivo ao seu computador, aperte o ▶ do passo 3."
+                    )
             if depois == "sair":
                 output_fn("Assistente encerrado.")
                 return
@@ -682,6 +735,47 @@ def assistente(
         except Exception as exc:
             output_fn(str(exc) or exc.__class__.__name__)
             output_fn(AJUDA_ERRO)
+
+
+def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) -> str | None:
+    """Pergunta se a pessoa quer o arquivo agora e o entrega.
+
+    O Colab só envia o arquivo quando o quadro para de fazer perguntas, por isso
+    a entrega é o último ato do assistente.
+    """
+    while True:
+        resposta = _comando(input_fn(
+            "Quer levar este arquivo para o seu computador agora? Escreva s (sim) ou n (não) "
+            "e aperte Enter: "
+        ))
+        if resposta == "sair":
+            return "sair"
+        palavras = set(re.findall(r"[a-z]+", resposta))
+        duvida = resposta in {"ajuda", ""} or resposta.endswith("?") or "nao sei" in resposta
+        if not duvida:
+            # "não" e "depois" vêm antes: "não quero" não pode virar um sim.
+            if palavras & (PALAVRAS_NAO | {"depois"}) or resposta == "voltar":
+                output_fn("Tudo bem. Quando quiser levar, aperte o ▶ do passo 3.")
+                return None
+            if palavras & (PALAVRAS_SIM - {"isso"} | {"manda", "mandar", "baixar", "levar"}):
+                break
+        output_fn(
+            "Se escrever s, o arquivo vai para a pasta Downloads do seu computador. "
+            "Se escrever n, ele fica na nuvem por enquanto."
+        )
+
+    csv = Path(caminho_csv)
+    origem = csv.with_name(f"{csv.stem}.origem.json")
+    try:
+        entregar([csv, origem] if origem.exists() else [csv])
+    except Exception:
+        output_fn("Não consegui enviar o arquivo. Aperte o ▶ do passo 3 para levar ao computador.")
+        return None
+    output_fn(
+        "Pronto: o navegador vai baixar um arquivo .zip. Procure na pasta Downloads do seu computador."
+    )
+    output_fn("Se quiser outro dado, aperte o ▶ do passo 2 de novo.")
+    return "entregue"
 
 
 def _selecionar_resultado(results, input_fn, output_fn):
