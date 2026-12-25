@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import difflib
+import gzip
 import hashlib
 import json
 import re
@@ -720,6 +721,8 @@ LISTA_DE_CIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipi
 
 
 def _ler_lista_de_cidades(dados: bytes) -> list[dict]:
+    if dados[:2] == b"\x1f\x8b":  # o IBGE pode responder compactado
+        dados = gzip.decompress(dados)
     itens = json.loads(dados.decode("utf-8"))
     if not isinstance(itens, list) or not itens:
         raise ValueError("lista de cidades vazia")

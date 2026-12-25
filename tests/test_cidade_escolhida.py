@@ -1,3 +1,4 @@
+import gzip
 import json
 
 import pandas as pd
@@ -58,3 +59,8 @@ def test_saude_entrega_so_as_linhas_da_cidade(tmp_path, monkeypatch):
     recorte = pd.read_csv(caminho, dtype=str)
     assert recorte["CODMUNRES"].tolist() == ["350950", "350950"]
     assert recorte["SEXO"].tolist() == ["1", "2"]
+
+
+def test_lista_de_cidades_compactada_tambem_e_lida(tmp_path):
+    cidade, _ = _perguntar(tmp_path, ["campinas"], lambda _u, _t: gzip.compress(LISTA))
+    assert cidade == ("Campinas - SP", "3509502")
