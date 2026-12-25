@@ -364,8 +364,8 @@ def test_assistente_counts_deaths_in_a_city_and_reuses_existing_file(tmp_path, m
          "D2C": "Variável (Código)"},
         {"NC": "6", "V": "1139047", "D1C": "3509502", "D1N": "Campinas - SP", "D2C": "93"},
     ]).encode("utf-8")
-    fila = iter(["1", "1", "SP", "2021", "s", "campinas", "",
-                 "1", "1", "SP", "2021", "s", "", "sair"])
+    fila = iter(["1", "1", "SP", "2021", "s", "n", "campinas", "",
+                 "1", "1", "SP", "2021", "s", "n", "", "sair"])
     saida = []
     assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append,
                pasta=tmp_path, http_get=lambda url, timeout: payload)
@@ -397,7 +397,7 @@ def test_assistente_entenda_seus_dados_sim_creates_report_and_keeps_csv(tmp_path
 
     csv_path = tmp_path / "datasus_sim_AC_2022.csv"
     csv_path.write_text(
-        "DTOBITO,SEXO,RACACOR,IDADE\\n01012022,M,1,34\\n02012022,X,8,\\n",
+        "DTOBITO,SEXO,RACACOR,IDADE\n01012022,M,1,34\n02012022,X,8,\n",
         encoding="utf-8",
     )
     metadata_path = tmp_path / "datasus_sim_AC_2022.origem.json"
