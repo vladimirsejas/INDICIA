@@ -8,6 +8,8 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 - **IBGE SIDRA:** consulta de tabela, variável, período e recorte territorial.
 - **Banco Central SGS:** consulta de série por código e intervalo de datas.
 - **IPEA Ipeadata:** consulta de metadados e valores de séries numéricas pela API OData v4, incluindo paginação.
+- **DATASUS SIM:** microdados de óbitos por UF e ano, por meio da dependência opcional PySUS (não testado ao vivo pelo INDICIA).
+- **DATASUS SINASC:** microdados de nascidos vivos por UF e ano, por meio da dependência opcional PySUS (não testado ao vivo pelo INDICIA).
 
 A validação automatizada usa payloads falsos locais e bloqueia conexões externas durante a suíte. Além disso, em 24/12/2026, Vladimir executou no Google Colab, contra as fontes institucionais reais, as três consultas anteriores (no commit `f77a9fa`) e a consulta adicional da série `PRECOS12_IPCAG12`. Os quatro downloads foram concluídos com sucesso:
 
@@ -25,6 +27,12 @@ Essas marcações se aplicam somente às consultas, códigos e períodos listado
     python -m pip install -e ".[test]"
     python -m pytest
 
+Para habilitar os conectores DATASUS SIM e SINASC, use Python 3.11, 3.12, 3.13 ou 3.14 (PySUS 2.12.4 requer Python >=3.11 e <3.15) e instale a dependência opcional:
+
+    python -m pip install -e ".[datasus]"
+
+O PySUS é distribuído sob a licença GNU GPL versão 3 (GPL-3.0). Ele não é incorporado nem redistribuído pelo INDICIA: é uma dependência opcional instalada separadamente pelo usuário. O núcleo e o código próprio do INDICIA permanecem sob MIT; não há relicenciamento automático do projeto por essa integração. Se uma distribuição futura empacotar ou combinar o PySUS junto com o INDICIA, será necessário revisar as obrigações da GPL-3.0 para esse conjunto.
+
 ## Baixar dados pela linha de comando
 
 O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravados na pasta indicada: um CSV e um arquivo JSON `.origem.json` com instituição, URL, parâmetros, data, hash SHA-256 da resposta bruta e hash SHA-256 do CSV. O cache bruto fica em `.indicia-cache/` dentro da mesma pasta. Arquivos existentes não são sobrescritos.
@@ -41,17 +49,29 @@ O INDICIA pede confirmação antes de fazer a consulta. Os arquivos são gravado
 
     indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados
 
+**DATASUS SIM — microdados de óbitos por UF e ano (requer `indicia[datasus]`):**
+
+    indicia baixar datasus sim --uf AC --ano 2022 --pasta ./dados
+
+**DATASUS SINASC — microdados de nascidos vivos por UF e ano (requer `indicia[datasus]`):**
+
+    indicia baixar datasus sinasc --uf AC --ano 2022 --pasta ./dados
+
+Os dois conectores consultam `pysus.ftp.sim` e `pysus.ftp.sinasc` sem o argumento `source`. No PySUS 2.12.4, o padrão é `source="catalog"`: a consulta usa o catálogo PySUS DuckLake e seu espelho em nuvem S3, filtrado para a origem FTP do DATASUS. Portanto, o INDICIA não baixa diretamente do servidor FTP do DATASUS. O FTP é a origem institucional dos dados espelhados; o caminho efetivo de entrega é o catálogo S3 do PySUS. A documentação dessa arquitetura está em https://github.com/AlertaDengue/PySUS/blob/main/docs/source/guides/ducklake.rst.
+
+Antes de ler o conteúdo, o INDICIA confere o arquivo entregue: SIM aceita somente `DO{UF}{ANO}.parquet` (por exemplo, `DOAC2022.parquet`) e SINASC somente `DN{UF}{ANO}.parquet` (por exemplo, `DNAC2022.parquet`). Se o PySUS retornar outro nome ou mais de um arquivo, a consulta é recusada sem gerar CSV ou proveniência.
+
 Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos oficiais antes de interpretar os resultados. As séries Ipeadata podem ser macroeconômicas, regionais ou sociais; o conector preserva as colunas territoriais quando presentes.
 
 ## Catálogo organizado por tema
 
-Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. A listagem apresenta somente temas que já possuem itens cadastrados. Neste momento, há itens em População e Economia; Saúde permanece reservado para futuras fontes, sem registros exibidos ou incluídos nesta versão. Fontes DATASUS ainda não fazem parte do catálogo.
+Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano, ambos marcados como **não testados ao vivo pelo INDICIA**. População e Economia mantêm seus itens existentes.
 
 A listagem textual é agrupada por tema, e a saída JSON de `indicia catalog list --json` mantém o campo `theme` em cada registro. A busca também considera o tema do item.
 
 ## Assistente interativo
 
-O assistente começa apresentando somente os temas que possuem itens no catálogo. Na pergunta inicial, a pessoa pode escolher um tema pelo número ou digitar diretamente uma palavra (por exemplo, `selic`) para pesquisar no catálogo inteiro. Os números continuam selecionando temas; uma palavra inicia a busca global. Os resultados são apresentados em uma lista numerada e a pessoa escolhe o item pelo número antes de confirmar o download. Se nada for encontrado, o assistente avisa e solicita outra palavra. Dentro de um tema, também é possível pesquisar por termo. Digite `voltar` para retornar à escolha anterior ou `sair` para encerrar. O arquivo CSV e seu registro de proveniência são salvos na pasta indicada pelo item do catálogo (por padrão, `./dados`).
+O assistente começa apresentando somente os temas que possuem itens no catálogo. Na pergunta inicial, a pessoa pode escolher um tema pelo número ou digitar diretamente uma palavra (por exemplo, `selic`) para pesquisar no catálogo inteiro. Os números continuam selecionando temas; uma palavra inicia a busca global. Os resultados são apresentados em uma lista numerada e a pessoa escolhe o item pelo número antes de confirmar o download. Se nada for encontrado, o assistente avisa e solicita outra palavra. Para SIM e SINASC, o assistente pergunta UF e ano, valida cada resposta e permite `voltar` ou `sair`; antes da confirmação, mostra o sistema, a UF, o ano e o destino. Nas confirmações de todas as fontes, aceita `s`/`sim`, `n`/`não`/`nao`, além de `voltar` e `sair`. O arquivo CSV e seu registro de proveniência são salvos na pasta indicada (por padrão, `./dados`).
 
     indicia assistente
 
@@ -61,6 +81,10 @@ No Google Colab ou em um notebook:
     assistente()
 
 Para usar outra pasta, a função também aceita `assistente(pasta="./meus_dados")`.
+
+### Nota de privacidade sobre os microdados do SIM e do SINASC
+
+SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySUS em CSV sem decodificar, renomear, recodificar, filtrar ou transformar variáveis. Não tente identificar pessoas, reidentificar registros ou cruzar informações com essa finalidade. Os dois itens permanecem marcados como **não testado ao vivo pelo INDICIA**; os testes reais informados para o PySUS não equivalem a uma validação ao vivo destes conectores.
 
 ## Inspecionar arquivos locais
 
@@ -135,7 +159,7 @@ O conteúdo é gravado em arquivo temporário na pasta de destino. Só depois de
 
 - Os testes reais registrados cobrem somente as quatro consultas listadas na seção de validação ao vivo; outras tabelas, séries, intervalos e recortes não estão implicitamente validados.
 - IPEA: somente séries numéricas.
-- DATASUS/PySUS e INEP não possuem conectores nesta versão.
+- Os conectores DATASUS estão limitados ao SIM e ao SINASC, por UF e ano; outros sistemas do DATASUS não estão implementados.
 - A interface gráfica Tkinter ainda não existe.
 - O downloader genérico não implementa retomada de transferência nem extração ZIP; ZIP é suportado apenas para inspeção local, sem extração.
 

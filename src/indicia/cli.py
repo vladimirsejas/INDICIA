@@ -11,6 +11,7 @@ from typing import Callable
 from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
 from .catalog import default_catalog, group_catalog_by_theme, search_catalog
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
+from .connectors.datasus import PySUSSimConnector, PySUSSinascConnector, validate_request
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .sources import DataStore
 
@@ -32,6 +33,16 @@ def _parser() -> argparse.ArgumentParser:
     ipea = providers.add_parser("ipea", help="Baixar uma série numérica do Ipeadata.")
     ipea.add_argument("--serie", required=True); ipea.add_argument("--nome")
     ipea.add_argument("--pasta", required=True, type=Path)
+    datasus = providers.add_parser("datasus", help="Baixar microdados do DATASUS via PySUS.")
+    datasus_commands = datasus.add_subparsers(dest="datasus_dataset", required=True)
+    sim = datasus_commands.add_parser("sim", help="Baixar óbitos do SIM por UF e ano.")
+    sim.add_argument("--uf", required=True, type=str.upper)
+    sim.add_argument("--ano", required=True, type=int)
+    sim.add_argument("--pasta", required=True, type=Path)
+    sinasc = datasus_commands.add_parser("sinasc", help="Baixar microdados de nascidos vivos do SINASC.")
+    sinasc.add_argument("--uf", required=True, type=str.upper)
+    sinasc.add_argument("--ano", required=True, type=int)
+    sinasc.add_argument("--pasta", required=True, type=Path)
     legacy = commands.add_parser("download", help="Download HTTP(S) explícito de um arquivo.")
     legacy.add_argument("--source-id", required=True); legacy.add_argument("--url", required=True)
     legacy.add_argument("--output", required=True, type=Path); legacy.add_argument("--sha256")
@@ -148,6 +159,28 @@ def _convert(source: Path, target_format: str, output: Path | None,
             "decimal": output_decimal if target_format == "csv" else (file_info["decimal"] or decimal)}
 
 
+
+PRIVACY_NOTICE = (
+    "ATENÇÃO: este arquivo contém microdados. Não tente identificar pessoas, "
+    "reidentificar registros ou cruzar informações com essa finalidade."
+)
+
+
+def _confirm(prompt: str, input_fn: Callable[[str], str] | None = None) -> bool:
+    ask = input_fn or input
+    while True:
+        answer = ask(prompt).strip().casefold()
+        if answer in {"s", "sim"}:
+            return True
+        if answer in {"n", "não", "nao"}:
+            print("Operação cancelada; nenhum dado foi solicitado.")
+            return False
+        if answer == "sair":
+            print("Operação encerrada.")
+            return False
+        print("Resposta inválida. Digite s/sim para confirmar, n/não/nao para cancelar ou sair.")
+
+
 def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
          input_fn: Callable[[str], str] | None = None) -> int:
     args = _parser().parse_args(argv)
@@ -155,10 +188,24 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         from .assistente import assistente
         assistente()
         return 0
+    if args.command == "baixar" and args.provider == "datasus":
+        dataset = args.datasus_dataset
+        state, year = validate_request(dataset, args.uf, args.ano)
+        dataset_id = f"datasus_{dataset}_{state}_{year}"
+        if (args.pasta / f"{dataset_id}.csv").exists() or (args.pasta / f"{dataset_id}.origem.json").exists():
+            raise AcquisitionError(f"Já existe arquivo de saída para {dataset_id}: {args.pasta}")
+        print(PRIVACY_NOTICE)
+        print(f"Sistema: {dataset.upper()} | UF: {state} | Ano: {year} | Destino: {args.pasta.expanduser()}")
+        if not _confirm("Confirma o download? [s/N] ", input_fn):
+            return 1
+        store = DataStore(args.pasta / ".indicia-cache")
+        connector = PySUSSimConnector if dataset == "sim" else PySUSSinascConnector
+        result = connector(store).fetch(uf=state, ano=year)
+        print(json.dumps(_save_connector_result(result, args.pasta), ensure_ascii=False, indent=2))
+        return 0
     if args.command == "baixar":
-        answer = (input_fn or input)(f"Confirma consulta à fonte {args.provider.upper()} e gravação em {args.pasta}? [s/N] ")
-        if answer.strip().lower() not in {"s", "sim"}:
-            print("Operação cancelada; nenhum dado foi solicitado."); return 1
+        if not _confirm(f"Confirma consulta à fonte {args.provider.upper()} e gravação em {args.pasta}? [s/N] ", input_fn):
+            return 1
         store = DataStore(args.pasta / ".indicia-cache")
         injection = {"http_get": http_get} if http_get else {}
         if args.provider == "ibge":

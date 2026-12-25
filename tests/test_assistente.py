@@ -13,7 +13,7 @@ def test_ipcag12_is_live_tested_with_563_rows_in_catalog():
 
 
 def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
-    responses = iter(["2", "PRECOS12_IPCAG12", "1", "s", "sair"])
+    responses = iter(["3", "PRECOS12_IPCAG12", "1", "s", "sair"])
     messages = []
     calls = []
 
@@ -48,7 +48,7 @@ def test_assistente_downloads_selected_ipea_series_without_network(tmp_path):
 
 
 def test_assistente_repeats_invalid_choice_and_respects_negative_confirmation(tmp_path):
-    responses = iter(["9", "2", "IPCA", "x", "1", "n", "sair"])
+    responses = iter(["9", "3", "IPCA", "x", "1", "n", "sair"])
     messages = []
     calls = []
 
@@ -66,7 +66,7 @@ def test_assistente_repeats_invalid_choice_and_respects_negative_confirmation(tm
 
 
 def test_assistente_shows_network_error_without_traceback(tmp_path):
-    responses = iter(["2", "PRECOS12_IPCAG12", "1", "s", "sair"])
+    responses = iter(["3", "PRECOS12_IPCAG12", "1", "s", "sair"])
     messages = []
 
     def failing_get(url, timeout):
@@ -89,12 +89,13 @@ def test_catalog_groups_only_populated_themes_and_excludes_datasus():
     records = default_catalog()
     grouped = group_catalog_by_theme(records)
 
-    assert list(grouped) == ["População", "Economia"]
+    assert list(grouped) == ["Saúde", "População", "Economia"]
     assert all(record.theme for record in records)
     assert all(record.theme == "População" for record in grouped["População"])
     assert all(record.theme == "Economia" for record in grouped["Economia"])
-    assert not any("DATASUS" in record.institution or "datasus" in record.dataset_id for record in records)
-    assert "Saúde" not in grouped
+    assert any(record.dataset_id == "datasus_sim_uf_ano" and record.theme == "Saúde" and not record.live_tested for record in records)
+    assert any(record.dataset_id == "datasus_sinasc_uf_ano" and record.theme == "Saúde" and not record.live_tested for record in records)
+    assert "Saúde" in grouped
 
 
 def test_assistente_displays_only_themes_with_catalog_items():
@@ -103,9 +104,10 @@ def test_assistente_displays_only_themes_with_catalog_items():
 
     assistente(input_fn=lambda _prompt: next(responses), output_fn=messages.append)
 
-    assert "1. População" in messages
-    assert "2. Economia" in messages
-    assert not any("Saúde" in message for message in messages)
+    assert "1. Saúde" in messages
+    assert "2. População" in messages
+    assert "3. Economia" in messages
+    assert any("Saúde" in message for message in messages)
 
 
 
@@ -139,3 +141,124 @@ def test_assistente_retries_global_search_when_no_match_is_found():
 
     assert any("Nenhum resultado encontrado" in message for message in messages)
     assert any("Taxa de juros Selic acumulada no mês" in message for message in messages)
+
+
+
+def test_assistente_confirmation_reprompts_and_accepts_nao(tmp_path):
+    responses = iter(["3", "PRECOS12_IPCAG12", "1", "maybe", "x", "não", "sair"])
+    messages = []
+
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    invalid = [message for message in messages if "Resposta inválida" in message]
+    assert len(invalid) == 2
+    assert "Download cancelado." in messages
+    assert messages[-1] == "Assistente encerrado."
+    assert not list(tmp_path.glob("*.csv"))
+
+
+def test_assistente_datasus_asks_and_uses_selected_uf_and_year(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import pandas as pd
+    import indicia.cli as cli_module
+    from indicia.connectors.datasus import PySUSSimConnector
+
+    calls = []
+    frame = pd.DataFrame({"DTOBITO": ["01012021"]})
+
+    class FileBag:
+        paths = ["C:/pysus-cache/DOSP2021.parquet"]
+
+    def sim(state, year, *, as_dataframe=False, download=True):
+        calls.append((state, year, as_dataframe, download))
+        return FileBag() if not as_dataframe else frame.copy()
+
+    fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sim=sim))
+    monkeypatch.setattr(
+        cli_module, "PySUSSimConnector",
+        lambda store: PySUSSimConnector(store, pysus_module=fake_pysus),
+    )
+    monkeypatch.setattr(
+        "indicia.connectors.datasus.metadata.version",
+        lambda name: "2.12.4",
+    )
+
+    responses = iter(["1", "mortalidade", "1", "SP", "2021", "sim", "sair"])
+    messages = []
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    assert calls == [("SP", 2021, False, False), ("SP", 2021, True, True)]
+    assert any("Estado: SP | Ano: 2021" in message for message in messages)
+    assert any("microdados" in message.lower() for message in messages)
+    assert (tmp_path / "datasus_sim_SP_2021.csv").exists()
+    assert messages[-1] == "Assistente encerrado."
+
+
+def test_assistente_datasus_reprompts_invalid_uf_and_year_and_supports_voltar():
+    responses = iter(["1", "mortalidade", "1", "XX", "SP", "1900", "2021", "voltar", "sair"])
+    messages = []
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=messages.append)
+
+    assert any("UF brasileira válida" in message for message in messages)
+    assert any("ano válido" in message for message in messages)
+    assert any("Voltando à seleção" in message for message in messages)
+    assert messages[-1] == "Assistente encerrado."
+
+
+def test_assistente_sinasc_asks_and_uses_selected_uf_and_year(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import pandas as pd
+    import indicia.cli as cli_module
+    from indicia.connectors.datasus import PySUSSinascConnector
+
+    calls = []
+    frame = pd.DataFrame({"DTNASC": ["01012020"]})
+
+    class FileBag:
+        paths = ["C:/pysus-cache/DNRJ2020.parquet"]
+
+    def sinasc(state, year, *, as_dataframe=False, download=True):
+        calls.append((state, year, as_dataframe, download))
+        return FileBag() if not as_dataframe else frame.copy()
+
+    fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sinasc=sinasc))
+    monkeypatch.setattr(
+        cli_module, "PySUSSinascConnector",
+        lambda store: PySUSSinascConnector(store, pysus_module=fake_pysus),
+    )
+    monkeypatch.setattr(
+        "indicia.connectors.datasus.metadata.version",
+        lambda name: "2.12.4",
+    )
+
+    responses = iter(["1", "nascidos vivos", "1", "RJ", "2020", "s", "sair"])
+    messages = []
+    assistente(
+        input_fn=lambda _prompt: next(responses),
+        output_fn=messages.append,
+        pasta=tmp_path,
+    )
+
+    assert calls == [("RJ", 2020, False, False), ("RJ", 2020, True, True)]
+    assert any("SINASC | Estado: RJ | Ano: 2020" in message for message in messages)
+    assert (tmp_path / "datasus_sinasc_RJ_2020.csv").exists()
+    assert messages[-1] == "Assistente encerrado."
+
+
+def test_assistente_lists_theme_options_and_accepts_the_number_directly():
+    responses = iter(["1", "7", "2", "sair"])
+    saida = []
+    assistente(input_fn=lambda _prompt: next(responses), output_fn=saida.append)
+
+    texto = "\n".join(saida)
+    assert "1. Mortes (óbitos), por estado e ano (SIM)" in texto
+    assert "2. Nascimentos, por estado e ano (SINASC)" in texto
+    assert "Não existe essa opção" in texto
