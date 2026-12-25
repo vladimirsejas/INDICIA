@@ -58,7 +58,7 @@ def test_report_is_plain_txt_for_a_nontechnical_reader_and_origin_is_in_sentence
     assert "Códigos não reconhecidos: 8 (1 ocorrência(s))." in report
     assert "Valores vazios: 1." in report
     assert "Colunas sem explicação: 2. Nomes: IDADE, OUTRA." in report
-    assert "Valores vazios: IDADE: 0 vazio(s); OUTRA: 0 vazio(s)." in report
+    assert "Valores vazios: IDADE: 1 vazio(s); OUTRA: 0 vazio(s)." in report
     assert "Instituição: Ministério da Saúde — DATASUS (SIM)." in report
     assert "Endereço usado pelo INDICIA: https://example.invalid/pysus." in report
     assert "Parâmetros da consulta: uf: AC; ano: 2022." in report
