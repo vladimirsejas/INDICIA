@@ -482,7 +482,7 @@ def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
         assistant_module, "explain_sim_csv",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("erro simulado")),
     )
-    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "n", "s"])
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "s"])
     messages = []
     delivered = []
     assistant_module.assistente(
