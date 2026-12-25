@@ -14,6 +14,7 @@ from .connectors.datasus import validate_request
 from .fluxo import acquire_dataset, save_connector_result
 _save_connector_result = save_connector_result
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
+from .perfil import perfil_do_arquivo, salvar_perfil, telas
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -59,6 +60,9 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument("path", type=Path); inspect.add_argument("--key", "--chave", dest="key")
     inspect.add_argument("--separador", choices=[",", ";", "\t", "|"])
     inspect.add_argument("--decimal", choices=[",", "."])
+    profile = commands.add_parser("perfil", help="Resumo de um arquivo: linhas, colunas, vazios e repetições.")
+    profile.add_argument("path", type=Path)
+    profile.add_argument("--sem-relatorio", action="store_true", help="Só mostrar na tela, sem gravar o .txt.")
     convert = commands.add_parser("converter", help="Converter entre CSV e Parquet sem sobrescrever.")
     convert.add_argument("origem", type=Path); convert.add_argument("--para", required=True, choices=["csv", "parquet"])
     convert.add_argument("--saida", type=Path)
@@ -247,6 +251,14 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
     if args.command in {"inspect", "inspecionar"}:
         print(json.dumps(_inspect(args.path, args.key, args.separador, args.decimal),
                          ensure_ascii=False, indent=2, default=str)); return 0
+    if args.command == "perfil":
+        if args.sem_relatorio:
+            print("\n".join(telas(perfil_do_arquivo(args.path))))
+        else:
+            resultado = salvar_perfil(args.path)
+            print("\n".join(resultado["tela"]))
+            print(f"Detalhes: {resultado['relatorio']}")
+        return 0
     if args.command == "converter":
         print(json.dumps(_convert(args.origem, args.para, args.saida, args.separador, args.decimal),
                          ensure_ascii=False, indent=2)); return 0

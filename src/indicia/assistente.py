@@ -14,6 +14,7 @@ from .connectors.datasus import validate_request
 from .acquisition import AcquisitionError
 from .data import DataValidationError
 from .fluxo import acquire_dataset, build_city_population_gdp_2022
+from .perfil import salvar_perfil
 from .sim_explain import explain_sim_csv
 
 
@@ -640,6 +641,7 @@ def assistente(
     pasta: str | Path | None = None,
     http_get: Callable | None = None,
     entregar: Callable[[list[Path]], None] | None = None,
+    enviar: Callable[[], str | None] | None = None,
 ) -> None:
     """Pesquisa no catálogo e executa downloads após confirmação explícita.
 
@@ -648,6 +650,8 @@ def assistente(
     """
     if entregar is None and "google.colab" in sys.modules:
         entregar = _entregar_no_colab
+    if enviar is None and "google.colab" in sys.modules:
+        enviar = _enviar_do_computador
     if output_fn is print:
         def output_fn(texto: str) -> None:
             print(_quebrar_linhas(texto))
@@ -663,6 +667,7 @@ def assistente(
         available_themes = list(themes)
         for number, theme in enumerate(available_themes, start=1):
             output_fn(f"{number}. {theme}")
+        output_fn("Já tem um arquivo? Escreva: arquivo")
 
         selected_record = None
         while selected_record is None:
@@ -673,6 +678,11 @@ def assistente(
             if _comando(theme_choice) == "sair":
                 output_fn("Assistente encerrado.")
                 return
+            if _comando(theme_choice) in PEDIDOS_DE_ARQUIVO:
+                if _entender_arquivo(input_fn, output_fn, entregar, enviar) == "sair":
+                    output_fn("Assistente encerrado.")
+                    return
+                break
             if _comando(theme_choice) in {"ajuda", "voltar"}:
                 output_fn("Escreva 1 para Saúde (mortes e nascimentos), 2 para População "
                           "(moradores) ou 3 para Economia (PIB, juros, preços).")
@@ -866,6 +876,7 @@ def assistente(
                 output_fn(f"Arquivo salvo em: {receipt['csv']}")
                 output_fn(f"Linhas: {receipt['rows']}")
                 output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
+                _resumir_download(receipt["csv"], output_fn)
                 if entregar is None:
                     output_fn("O arquivo .csv é a sua tabela. Ele está no caminho mostrado acima.")
             if entregar is not None:
@@ -919,6 +930,82 @@ def assistente(
             output_fn(AJUDA_ERRO)
 
 
+PEDIDOS_DE_ARQUIVO = {
+    "arquivo", "tenho um arquivo", "tenho arquivo", "meu arquivo", "ja tenho um arquivo",
+    "tenho uma planilha", "minha planilha", "tenho um csv",
+}
+
+
+def _enviar_do_computador() -> str | None:
+    """No Colab, abre a janela de escolha e devolve o caminho do arquivo enviado."""
+    from google.colab import files
+
+    enviados = files.upload()
+    return next(iter(enviados), None)
+
+
+def _caminho_digitado(resposta: str) -> str:
+    """Aceita o caminho colado entre aspas, como o Windows copia."""
+    return resposta.strip().strip("\"'").strip()
+
+
+def _entender_arquivo(input_fn, output_fn, entregar, enviar) -> str | None:
+    """Fluxo "tenho um arquivo". Devolve "sair" ou None (volta ao menu)."""
+    output_fn("Vou olhar o arquivo sem alterar nada e sem mostrar as linhas dele.")
+    while True:
+        if enviar is not None:
+            resposta = _comando(input_fn(
+                "Aperte Enter para escolher o arquivo no seu computador (ou 'voltar'/'sair'): "))
+            if resposta in {"sair", "voltar"} | PALAVRAS_NAO:
+                return "sair" if resposta == "sair" else None
+            try:
+                caminho = enviar()
+            except Exception:
+                output_fn("O envio não funcionou. Tente de novo ou escreva voltar.")
+                continue
+            if not caminho:
+                output_fn("Nenhum arquivo foi escolhido.")
+                continue
+        else:
+            bruto = input_fn(
+                "Onde está o arquivo? Cole o caminho completo, por exemplo "
+                "C:\\dados\\planilha.csv (ou 'voltar'/'sair'): ")
+            resposta = _comando(bruto)
+            if resposta in {"sair", "voltar"} | PALAVRAS_NAO:
+                return "sair" if resposta == "sair" else None
+            if resposta == "ajuda" or not bruto.strip():
+                output_fn("No Windows, clique no arquivo com o botão direito, escolha "
+                          "\"Copiar como caminho\" e cole aqui. Ou escreva voltar.")
+                continue
+            caminho = _caminho_digitado(bruto)
+        try:
+            resultado = salvar_perfil(caminho)
+        except (DataValidationError, OSError, ValueError) as exc:
+            output_fn(str(exc))
+            output_fn("Confira o arquivo e tente outro, ou escreva voltar.")
+            continue
+        for linha in resultado["tela"]:
+            output_fn(linha)
+        output_fn(f"Detalhes salvos em: {resultado['relatorio']}")
+        if entregar is not None:
+            try:
+                entregar([Path(resultado["relatorio"])])
+                output_fn("O navegador vai baixar um .zip com os detalhes.")
+            except Exception:
+                output_fn("Não consegui enviar o relatório; ele está no caminho acima.")
+        return None
+
+
+def _resumir_download(caminho_csv: str, output_fn) -> None:
+    """Perfil do arquivo recém-baixado; uma falha aqui não interrompe o download."""
+    try:
+        if not list(Path(caminho_csv).parent.glob(f"{Path(caminho_csv).stem}.perfil*.txt")):
+            resultado = salvar_perfil(caminho_csv)
+            output_fn(f"Resumo do arquivo (linhas, colunas, vazios): {resultado['relatorio']}")
+    except Exception:
+        output_fn("Não consegui fazer o resumo do arquivo agora; o arquivo está salvo.")
+
+
 def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) -> str | None:
     """Pergunta se a pessoa quer o arquivo agora e o entrega.
 
@@ -952,6 +1039,7 @@ def _levar_para_o_computador(caminho_csv: str, entregar, input_fn, output_fn) ->
     if origem.exists():
         arquivos.append(origem)
     arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.entenda*.txt")))
+    arquivos.extend(sorted(csv.parent.glob(f"{csv.stem}.perfil*.txt")))
     try:
         entregar(arquivos)
     except Exception:
