@@ -123,13 +123,14 @@ def fetch_url_bytes(
     sleeper: Callable[[float], None] = time.sleep,
     backoff_seconds: float = 1.0,
     user_agent: str = "INDICIA/0.4 (aquisição de dados científicos)",
+    request: Request | None = None,
 ) -> bytes:
     """Obtém uma resposta HTTP em memória com política comum de repetição."""
-    request = Request(url, headers={"User-Agent": user_agent, "Accept": "*/*"})
+    http_request = request or Request(url, headers={"User-Agent": user_agent, "Accept": "*/*"})
     last_failure: tuple[str, int | None] | None = None
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
-            with opener(request, timeout=timeout) as response:
+            with opener(http_request, timeout=timeout) as response:
                 status = getattr(response, "status", 200)
                 if _retryable_status(status):
                     last_failure = ("http", status)
