@@ -225,11 +225,16 @@ def _baixar(arguments, http_get):
         return None, False, str(exc) or exc.__class__.__name__
 
 def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output_fn, http_get):
-    """Conta, no arquivo do estado, os registros de quem morava numa cidade."""
+    """Conta registros por município de residência e calcula taxas com o Censo 2022."""
     import pandas as pd
 
     o_que = "mortes" if sistema == "sim" else "nascimentos"
+    indicador = "óbitos" if sistema == "sim" else "nascimentos"
     cidades = None
+    codigos = None
+    total_estado = 0
+    populacao_estado = None
+
     while True:
         resposta = input_fn(
             f"Quer saber quantos {o_que} houve em uma cidade? Escreva o nome dela, por exemplo Rio Claro, "
@@ -244,11 +249,13 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
         if not procurado:
             output_fn("Escreva somente o nome da cidade, por exemplo: Rio Claro.")
             continue
+
         if cidades is None:
             tabela = pd.read_csv(caminho_csv, dtype=str, usecols=lambda c: c == "CODMUNRES")
             if "CODMUNRES" not in tabela.columns:
-                output_fn("Este arquivo não traz a cidade de moradia; não consigo contar.")
+                output_fn("Este arquivo não traz o município de residência (CODMUNRES); não consigo contar.")
                 return None
+            # A chave é o município de residência; município de ocorrência não é utilizado.
             codigos = tabela["CODMUNRES"].fillna("").str.slice(0, 6)
             recibo, _, erro = _baixar(
                 ["baixar", "ibge", "--tabela", "4709", "--variavel", "93", "--periodo", "2022",
@@ -256,15 +263,34 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
                 http_get,
             )
             if erro:
-                output_fn("Não consegui buscar os nomes das cidades no IBGE agora. "
-                          "O seu arquivo está salvo.")
+                output_fn(
+                    "Não consegui buscar a população e os nomes das cidades no IBGE agora. "
+                    "A contagem não será feita porque não consigo identificar o município."
+                )
                 return None
             nomes = pd.read_csv(recibo["csv"], dtype={"municipality_code": str})
-            do_estado = nomes["municipality_name"].str.contains(
-                rf"(?:- {estado}|\({estado}\))$", regex=True)
-            cidades = nomes[do_estado]
+            if "municipality_name" not in nomes.columns:
+                output_fn("A consulta do IBGE não trouxe os nomes dos municípios; não consigo identificar a cidade.")
+                return None
+            if "populacao" not in nomes.columns:
+                nomes["populacao"] = pd.NA
+            do_estado = nomes["municipality_name"].astype(str).str.contains(
+                rf"(?:- {estado}|\({estado}\))$", regex=True
+            )
+            cidades = nomes[do_estado].copy()
+            codigos_estado = set(cidades["municipality_code"].astype(str).str.slice(0, 6))
+            total_estado = int(codigos.isin(codigos_estado).sum())
+            valores_estado = pd.to_numeric(cidades["populacao"], errors="coerce")
+            if (
+                not cidades.empty
+                and valores_estado.notna().all()
+                and (valores_estado > 0).all()
+            ):
+                populacao_estado = float(valores_estado.sum())
+
         limpos = cidades["municipality_name"].map(_sem_acento).str.replace(
-            r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True)
+            r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True
+        )
         achadas = cidades[limpos == procurado]
         if achadas.empty:
             achadas = cidades[limpos.str.contains(procurado, regex=False)]
@@ -274,10 +300,56 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
         if len(achadas) > 10:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
             continue
+
         for _, linha in achadas.iterrows():
-            total = int((codigos == str(linha["municipality_code"])[:6]).sum())
-            numero = f"{total:,}".replace(",", ".")
+            codigo_municipio = str(linha["municipality_code"])[:6]
+            total_cidade = int((codigos == codigo_municipio).sum())
+            numero = f"{total_cidade:,}".replace(",", ".")
             output_fn(f"{linha['municipality_name']}: {numero} {o_que} de moradores em {ano}")
+
+            populacao_cidade = pd.to_numeric(
+                pd.Series([linha.get("populacao")]), errors="coerce"
+            ).iloc[0]
+            if pd.notna(populacao_cidade) and populacao_cidade > 0:
+                taxa_cidade = total_cidade / float(populacao_cidade) * 1000
+                taxa_formatada = f"{taxa_cidade:.6f}".replace(".", ",")
+                output_fn(
+                    f"Taxa municipal de {indicador} por 1.000 habitantes "
+                    f"(população do Censo 2022): {taxa_formatada}"
+                )
+            else:
+                output_fn(
+                    "Não há taxa municipal porque a população de 2022 deste município "
+                    "não está disponível na consulta do IBGE."
+                )
+
+            if populacao_estado is not None and populacao_estado > 0:
+                taxa_estado = total_estado / populacao_estado * 1000
+                taxa_formatada = f"{taxa_estado:.6f}".replace(".", ",")
+                total_formatado = f"{total_estado:,}".replace(",", ".")
+                output_fn(
+                    f"Estado de {ESTADOS[estado]}: {total_formatado} {o_que} de residentes; "
+                    f"taxa por 1.000 habitantes (Censo 2022): {taxa_formatada}"
+                )
+            else:
+                output_fn(
+                    "Não há taxa estadual porque falta população de 2022 de um ou mais "
+                    "municípios na consulta do IBGE."
+                )
+
+            output_fn(
+                f"A população usada é do Censo 2022 e pode ser de ano diferente dos dados de {ano}."
+            )
+            if sistema == "sim":
+                output_fn(
+                    "Cidades com mais idosos tendem a ter mais mortes; por isso, a taxa "
+                    "não mostra onde o atendimento de saúde é melhor."
+                )
+            else:
+                output_fn(
+                    "Essa taxa é uma comparação descritiva e não mostra onde o atendimento "
+                    "de saúde é melhor."
+                )
 
 
 def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
