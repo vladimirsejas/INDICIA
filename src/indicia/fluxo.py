@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -15,19 +17,39 @@ from .sources import DataStore
 
 
 def save_connector_result(result, folder: str | Path) -> dict:
-    """Grava o CSV e o comprovante .origem.json e devolve o recibo comum às interfaces."""
+    """Grava CSV + proveniência sem sobrescrever saídas existentes.
+
+    Cada arquivo é publicado por hard link atômico. Se a publicação do
+    comprovante falhar depois da publicação do CSV, o CSV é revertido.
+    """
     folder = Path(folder).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     safe_id = re.sub(r"[^A-Za-z0-9._-]+", "_", result.dataset_id).strip("._")
+    if not safe_id:
+        raise DataValidationError("O identificador do conjunto não produz um nome de arquivo seguro.")
+
     csv_path = folder / f"{safe_id}.csv"
     metadata_path = folder / f"{safe_id}.origem.json"
     if csv_path.exists() or metadata_path.exists():
         raise AcquisitionError(f"Já existe arquivo de saída para {result.dataset_id}: {folder}")
-    temporary_csv = folder / f".{safe_id}.csv.part"
-    temporary_json = folder / f".{safe_id}.origem.json.part"
+
+    def temporary_path(label: str) -> Path:
+        descriptor, name = tempfile.mkstemp(
+            prefix=f".{safe_id}.{label}.", suffix=".part", dir=folder
+        )
+        os.close(descriptor)
+        return Path(name)
+
+    temporary_csv = temporary_path("csv")
+    temporary_json = temporary_path("origem")
+    csv_published = False
     try:
         result.frame.to_csv(temporary_csv, index=False, encoding="utf-8")
-        csv_digest = hashlib.sha256(temporary_csv.read_bytes()).hexdigest()
+        digest = hashlib.sha256()
+        with temporary_csv.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        csv_digest = digest.hexdigest()
         metadata = {
             **result.provenance,
             "source_id": result.dataset_id,
@@ -40,21 +62,39 @@ def save_connector_result(result, folder: str | Path) -> dict:
             "registration_date_utc": result.provenance.get("acquisition_date_utc"),
         }
         temporary_json.write_text(
-            json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\n",
+            json.dumps(metadata, ensure_ascii=False, indent=2, default=str) + "\\n",
             encoding="utf-8",
         )
-        temporary_csv.replace(csv_path)
-        temporary_json.replace(metadata_path)
+        try:
+            # os.link publishes each completed temporary file atomically and
+            # fails rather than replacing a file created by another process.
+            os.link(temporary_csv, csv_path)
+            csv_published = True
+            os.link(temporary_json, metadata_path)
+        except FileExistsError as exc:
+            if csv_published:
+                csv_path.unlink(missing_ok=True)
+                csv_published = False
+            raise AcquisitionError(
+                f"Já existe arquivo de saída para {result.dataset_id}: {folder}"
+            ) from exc
+        except OSError as exc:
+            if csv_published:
+                csv_path.unlink(missing_ok=True)
+                csv_published = False
+            raise AcquisitionError(
+                "Não foi possível publicar o CSV e seu comprovante de proveniência."
+            ) from exc
     finally:
         temporary_csv.unlink(missing_ok=True)
         temporary_json.unlink(missing_ok=True)
+
     return {
         "csv": str(csv_path.resolve()),
         "provenance": str(metadata_path.resolve()),
         "csv_sha256": csv_digest,
         "rows": int(len(result.frame)),
     }
-
 
 def acquire_dataset(
     provider: str,
