@@ -82,7 +82,6 @@ def default_catalog() -> list[DatasetRecord]:
             official_url="https://datasus.saude.gov.br/mortalidade-desde-1996-pela-cid-10",
             theme="Saúde",
         ),
-    ]
         DatasetRecord(
             "ibge_sidra_population_2022", "IBGE",
             "Censo Demográfico 2022 — população residente por município",
