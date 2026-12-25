@@ -1,18 +1,17 @@
 """Assistente interativo em português, organizado por tema do catálogo."""
 from __future__ import annotations
 
-import contextlib
 import difflib
-import io
-import json
 import re
-import shlex
 import unicodedata
 from pathlib import Path
 from typing import Callable
 
 from .catalog import default_catalog, group_catalog_by_theme, search_catalog
 from .connectors.datasus import validate_request
+from .acquisition import AcquisitionError
+from .data import DataValidationError
+from .fluxo import acquire_dataset
 
 
 PRIVACY_NOTICE = (
@@ -55,6 +54,24 @@ ESTADOS = {
 }
 
 # coluna de valor -> como mostrar o número de uma cidade
+PREPOSICOES_ESTADOS = {
+    "AC": "do Acre", "AL": "de Alagoas", "AP": "do Amapá", "AM": "do Amazonas",
+    "BA": "da Bahia", "CE": "do Ceará", "DF": "do Distrito Federal",
+    "ES": "do Espírito Santo", "GO": "de Goiás", "MA": "do Maranhão",
+    "MT": "de Mato Grosso", "MS": "de Mato Grosso do Sul", "MG": "de Minas Gerais",
+    "PA": "do Pará", "PB": "da Paraíba", "PR": "do Paraná", "PE": "de Pernambuco",
+    "PI": "do Piauí", "RJ": "do Rio de Janeiro", "RN": "do Rio Grande do Norte",
+    "RS": "do Rio Grande do Sul", "RO": "de Rondônia", "RR": "de Roraima",
+    "SC": "de Santa Catarina", "SP": "de São Paulo", "SE": "de Sergipe",
+    "TO": "do Tocantins",
+}
+
+
+def _preposicao_estado(uf: str) -> str:
+    """Retorna o nome da UF com a contração/preposição natural do português."""
+    return PREPOSICOES_ESTADOS[uf]
+
+
 UNIDADES_CIDADE = {"populacao": "moradores", "pib": "mil reais (PIB)"}
 
 
@@ -175,34 +192,67 @@ def _procurar(records, consulta: str):
 
 
 def _baixar(arguments, http_get):
-    """Executa o download. Devolve (comprovante, ja_existia, erro)."""
-    from .cli import main
+    """Executa diretamente o caso de uso de aquisição; não chama a CLI nem captura stdout."""
+    def value(flag, default=None):
+        if flag not in arguments:
+            return default
+        index = arguments.index(flag)
+        return arguments[index + 1] if index + 1 < len(arguments) else default
 
-    captured_out, captured_err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(captured_err):
-        status = main(arguments, http_get=http_get, input_fn=lambda _prompt: "s")
-    saida, erro = captured_out.getvalue(), captured_err.getvalue().strip()
-    if status != 0:
-        mensagem = erro or saida.strip() or "Não foi possível concluir o download."
-        repetido = re.search(r"Já existe arquivo de saída para (\S+): (.+)", mensagem)
+    try:
+        if len(arguments) < 2 or arguments[0] != "baixar":
+            raise DataValidationError("Comando de aquisição inválido.")
+        provider = arguments[1]
+        destination = value("--pasta", "./dados")
+        if provider == "datasus":
+            receipt = acquire_dataset(
+                "datasus", destination,
+                dataset=arguments[2], uf=value("--uf"), ano=int(value("--ano")),
+            )
+        elif provider == "ibge":
+            receipt = acquire_dataset(
+                "ibge", destination, http_get=http_get,
+                table=value("--tabela"), variable=value("--variavel"),
+                period=value("--periodo"), value_column=value("--coluna", "valor"),
+                level=value("--nivel", "n6"), territory=value("--territorio", "all"),
+                unit=value("--unidade", ""),
+            )
+        elif provider == "bcb":
+            receipt = acquire_dataset(
+                "bcb", destination, http_get=http_get, code=int(value("--codigo")),
+                start=value("--inicio"), end=value("--fim"),
+                name=value("--nome", "Série SGS"), unit=value("--unidade", ""),
+            )
+        elif provider == "ipea":
+            receipt = acquire_dataset(
+                "ipea", destination, http_get=http_get,
+                series_code=value("--serie"), name=value("--nome"),
+            )
+        else:
+            raise DataValidationError(f"Fonte de aquisição desconhecida: {provider!r}.")
+        return receipt, False, None
+    except AcquisitionError as exc:
+        repetido = re.search(r"Já existe arquivo de saída para (\S+): (.+)", str(exc))
         if repetido:
             seguro = re.sub(r"[^A-Za-z0-9_.-]", "_", repetido.group(1))
             caminho = Path(repetido.group(2).strip()) / f"{seguro}.csv"
             if caminho.exists():
                 return {"csv": str(caminho)}, True, None
-        return None, False, mensagem
-    inicio = saida.find("{")
-    if inicio < 0:
-        return None, False, erro or "A CLI não retornou o comprovante do download."
-    return json.loads(saida[inicio:]), False, None
-
+        return None, False, str(exc)
+    except (DataValidationError, OSError, ValueError, KeyError, IndexError) as exc:
+        return None, False, str(exc) or exc.__class__.__name__
 
 def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output_fn, http_get):
-    """Conta, no arquivo do estado, os registros de quem morava numa cidade."""
+    """Conta registros por município de residência e calcula taxas com o Censo 2022."""
     import pandas as pd
 
     o_que = "mortes" if sistema == "sim" else "nascimentos"
+    indicador = "mortes" if sistema == "sim" else "nascimentos"
     cidades = None
+    codigos = None
+    total_estado = 0
+    populacao_estado = None
+
     while True:
         resposta = input_fn(
             f"Quer saber quantos {o_que} houve em uma cidade? Escreva o nome dela, por exemplo Rio Claro, "
@@ -217,11 +267,13 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
         if not procurado:
             output_fn("Escreva somente o nome da cidade, por exemplo: Rio Claro.")
             continue
+
         if cidades is None:
             tabela = pd.read_csv(caminho_csv, dtype=str, usecols=lambda c: c == "CODMUNRES")
             if "CODMUNRES" not in tabela.columns:
-                output_fn("Este arquivo não traz a cidade de moradia; não consigo contar.")
+                output_fn("Este arquivo não traz o município de residência (CODMUNRES); não consigo contar.")
                 return None
+            # A chave é o município de residência; município de ocorrência não é utilizado.
             codigos = tabela["CODMUNRES"].fillna("").str.slice(0, 6)
             recibo, _, erro = _baixar(
                 ["baixar", "ibge", "--tabela", "4709", "--variavel", "93", "--periodo", "2022",
@@ -229,15 +281,34 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
                 http_get,
             )
             if erro:
-                output_fn("Não consegui buscar os nomes das cidades no IBGE agora. "
-                          "O seu arquivo está salvo.")
+                output_fn(
+                    "Não consegui buscar a população e os nomes das cidades no IBGE agora. "
+                    "A contagem não será feita porque não consigo identificar o município."
+                )
                 return None
             nomes = pd.read_csv(recibo["csv"], dtype={"municipality_code": str})
-            do_estado = nomes["municipality_name"].str.contains(
-                rf"(?:- {estado}|\({estado}\))$", regex=True)
-            cidades = nomes[do_estado]
+            if "municipality_name" not in nomes.columns:
+                output_fn("A consulta do IBGE não trouxe os nomes dos municípios; não consigo identificar a cidade.")
+                return None
+            if "populacao" not in nomes.columns:
+                nomes["populacao"] = pd.NA
+            do_estado = nomes["municipality_name"].astype(str).str.contains(
+                rf"(?:- {estado}|\({estado}\))$", regex=True
+            )
+            cidades = nomes[do_estado].copy()
+            codigos_estado = set(cidades["municipality_code"].astype(str).str.slice(0, 6))
+            total_estado = int(codigos.isin(codigos_estado).sum())
+            valores_estado = pd.to_numeric(cidades["populacao"], errors="coerce")
+            if (
+                not cidades.empty
+                and valores_estado.notna().all()
+                and (valores_estado > 0).all()
+            ):
+                populacao_estado = float(valores_estado.sum())
+
         limpos = cidades["municipality_name"].map(_sem_acento).str.replace(
-            r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True)
+            r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True
+        )
         achadas = cidades[limpos == procurado]
         if achadas.empty:
             achadas = cidades[limpos.str.contains(procurado, regex=False)]
@@ -247,10 +318,55 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
         if len(achadas) > 10:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
             continue
+
         for _, linha in achadas.iterrows():
-            total = int((codigos == str(linha["municipality_code"])[:6]).sum())
-            numero = f"{total:,}".replace(",", ".")
+            codigo_municipio = str(linha["municipality_code"])[:6]
+            total_cidade = int((codigos == codigo_municipio).sum())
+            numero = f"{total_cidade:,}".replace(",", ".")
             output_fn(f"{linha['municipality_name']}: {numero} {o_que} de moradores em {ano}")
+
+            populacao_cidade = pd.to_numeric(
+                pd.Series([linha.get("populacao")]), errors="coerce"
+            ).iloc[0]
+            if pd.notna(populacao_cidade) and populacao_cidade > 0:
+                taxa_cidade = total_cidade / float(populacao_cidade) * 1000
+                taxa_formatada = f"{taxa_cidade:.1f}".replace(".", ",")
+                output_fn(f"{taxa_formatada} {indicador} a cada 1.000 habitantes.")
+            else:
+                output_fn(
+                    "Não há taxa municipal porque a população de 2022 deste município "
+                    "não está disponível na consulta do IBGE."
+                )
+
+            if populacao_estado is not None and populacao_estado > 0:
+                taxa_estado = total_estado / populacao_estado * 1000
+                taxa_formatada = f"{taxa_estado:.1f}".replace(".", ",")
+                total_formatado = f"{total_estado:,}".replace(",", ".")
+                output_fn(
+                    f"No estado {_preposicao_estado(estado)}, foram {total_formatado} "
+                    f"{o_que} de residentes. A taxa foi {taxa_formatada} "
+                    f"{indicador} a cada 1.000 habitantes."
+                )
+            else:
+                output_fn(
+                    "Não há taxa estadual porque falta população de 2022 de um ou mais "
+                    "municípios na consulta do IBGE."
+                )
+
+            if str(ano) != "2022":
+                output_fn(
+                    f"A população usada é do Censo 2022 e pode ser de ano diferente dos dados de {ano}."
+                )
+            if sistema == "sim":
+                output_fn(
+                    "Cidades com mais idosos tendem a ter mais mortes; por isso, a taxa "
+                    "não mostra onde o atendimento de saúde é melhor."
+                )
+            else:
+                output_fn(
+                    "Essa taxa é uma comparação descritiva e não mostra onde o atendimento "
+                    "de saúde é melhor."
+                )
 
 
 def _consultar_cidades(caminho_csv: str, input_fn, output_fn) -> None:
@@ -480,7 +596,7 @@ def assistente(
             continue
 
         record = selected_record
-        if not record.download_command:
+        if not record.source:
             output_fn(
                 "Esta opção ainda não baixa arquivo. "
                 f"Consulte o site oficial: {record.official_url}"
@@ -493,9 +609,9 @@ def assistente(
                 "de código. Depois de baixar, eu pergunto qual cidade você quer ver."
             )
 
-        arguments = shlex.split(record.download_command)
-        if arguments and arguments[0] == "indicia":
-            arguments = arguments[1:]
+        arguments = ["baixar", *record.source.split()]
+        for parameter, value in record.parameters:
+            arguments.extend([f"--{parameter}", str(value)])
 
         if record.dataset_id.startswith("datasus_sim_") or record.dataset_id.startswith("datasus_sinasc_"):
             dataset = "sim" if record.dataset_id.startswith("datasus_sim_") else "sinasc"

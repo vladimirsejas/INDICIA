@@ -9,7 +9,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -67,6 +70,52 @@ def _atomic_write(path: Path, data: bytes) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
+
+_MANIFEST_THREAD_LOCKS: dict[str, threading.RLock] = {}
+_MANIFEST_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def _manifest_lock(path: Path):
+    """Serializa atualizações do manifesto entre threads e processos, em Windows e POSIX."""
+    lock_path = path.with_name(path.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    key = str(lock_path.resolve())
+    with _MANIFEST_THREAD_LOCKS_GUARD:
+        thread_lock = _MANIFEST_THREAD_LOCKS.setdefault(key, threading.RLock())
+    with thread_lock:
+        with lock_path.open("a+b") as handle:
+            if os.name == "nt":
+                import msvcrt
+
+                # Avoid reading a byte while another process may hold its region lock.
+                # In append mode this safely ensures the lock file has at least one byte.
+                handle.seek(0, os.SEEK_END)
+                if handle.tell() == 0:
+                    handle.write(b"\0")
+                    handle.flush()
+                while True:
+                    try:
+                        handle.seek(0)
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.05)
+                try:
+                    yield
+                finally:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 class DataStore:
     """Pasta de cache: ``raw/<fonte>/<chave>.<ext>`` mais ``manifest.json``."""
 
@@ -86,16 +135,48 @@ class DataStore:
         _atomic_write(self._manifest_path, payload)
 
     @staticmethod
-    def cache_key(source_id: str, params: dict[str, Any]) -> str:
-        return _sha256(canonical_json({"source_id": source_id, "params": params}).encode("utf-8"))[:20]
+    def cache_key(source_id: str, params: dict[str, Any], url: str | None = None) -> str:
+        """Identifica a consulta; URL participa da chave para evitar cache de endpoint antigo."""
+        identity = {"source_id": source_id, "params": params}
+        if url is not None:
+            identity["url"] = url
+        return _sha256(canonical_json(identity).encode("utf-8"))[:20]
 
     def get(self, source_id: str, *, url: str, params: dict[str, Any],
             fetcher: Callable[[], bytes], suffix: str = ".json") -> CachedFile:
-        key = self.cache_key(source_id, params)
+        if not isinstance(source_id, str) or not source_id or any(
+            marker in source_id for marker in ("/", "\\", "..")
+        ):
+            raise DataValidationError("Cache source_id must be a non-empty path-safe identifier.")
+        if not isinstance(suffix, str) or not re.fullmatch(r"\.[A-Za-z0-9][A-Za-z0-9._-]{0,19}", suffix):
+            raise DataValidationError("Cache suffix must be a file extension without path separators.")
+        key = self.cache_key(source_id, params, url)
         path = self.root / "raw" / source_id / f"{key}{suffix}"
         manifest = self._read_manifest()
         entry = manifest.get(key)
+
+        # Reuse pre-URL-key cache entries only when their recorded endpoint matches.
+        # This keeps existing offline caches usable without serving stale endpoints.
+        if entry is None:
+            legacy_key = self.cache_key(source_id, params)
+            legacy_entry = manifest.get(legacy_key)
+            if (
+                legacy_entry is not None
+                and legacy_entry.get("source_id") == source_id
+                and legacy_entry.get("url") == url
+                and legacy_entry.get("params") == params
+            ):
+                key = legacy_key
+                path = self.root / "raw" / source_id / f"{key}{suffix}"
+                entry = legacy_entry
+
         if path.exists() and entry is not None:
+            if (
+                entry.get("source_id") != source_id
+                or entry.get("url") != url
+                or entry.get("params") != params
+            ):
+                raise CacheIntegrityError("Cached request metadata does not match the requested source.")
             data = path.read_bytes()
             if _sha256(data) != entry["sha256"]:
                 raise CacheIntegrityError(f"Cached file changed after registration: {path}")
@@ -110,8 +191,10 @@ class DataStore:
         entry = {"source_id": source_id, "url": url, "params": params, "sha256": _sha256(bytes(data)),
                  "size_bytes": len(data),
                  "acquired_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        manifest[key] = entry
-        self._write_manifest(manifest)
+        with _manifest_lock(self._manifest_path):
+            manifest = self._read_manifest()
+            manifest[key] = entry
+            self._write_manifest(manifest)
         return CachedFile(source_id, path, entry["sha256"], entry["size_bytes"], url, params,
                           entry["acquired_at_utc"], False)
 

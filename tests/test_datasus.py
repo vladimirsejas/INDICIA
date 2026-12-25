@@ -172,13 +172,13 @@ def test_connectors_reject_invalid_years(tmp_path, connector_type, minimum):
 
 def test_sim_cli_writes_csv_provenance_and_refuses_overwrite(tmp_path, capsys, monkeypatch):
     from indicia.cli import main
-    import indicia.cli as cli_module
+    import indicia.fluxo as fluxo_module
 
     calls = []
     frame = pd.DataFrame({"DTOBITO": ["01012022"], "CAUSABAS": ["I219"]})
     pysus = fake_pysus({"sim": frame, "sinasc": pd.DataFrame()}, calls)
     monkeypatch.setattr(
-        cli_module, "PySUSSimConnector",
+        fluxo_module, "PySUSSimConnector",
         lambda store: PySUSSimConnector(store, pysus_module=pysus),
     )
     monkeypatch.setattr("indicia.connectors.datasus.metadata.version", lambda name: "2.12.4")
@@ -203,13 +203,13 @@ def test_sim_cli_writes_csv_provenance_and_refuses_overwrite(tmp_path, capsys, m
 
 def test_sinasc_cli_command_saves_expected_dataset(tmp_path, capsys, monkeypatch):
     from indicia.cli import main
-    import indicia.cli as cli_module
+    import indicia.fluxo as fluxo_module
 
     calls = []
     frame = pd.DataFrame({"DTNASC": ["01012022"]})
     pysus = fake_pysus({"sim": pd.DataFrame(), "sinasc": frame}, calls)
     monkeypatch.setattr(
-        cli_module, "PySUSSinascConnector",
+        fluxo_module, "PySUSSinascConnector",
         lambda store: PySUSSinascConnector(store, pysus_module=pysus),
     )
     monkeypatch.setattr("indicia.connectors.datasus.metadata.version", lambda name: "2.12.4")

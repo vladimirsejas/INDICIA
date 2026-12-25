@@ -1,5 +1,6 @@
 """Catálogo curado de fontes estatísticas públicas e comandos de aquisição."""
 from dataclasses import asdict, dataclass
+import shlex
 import json
 from pathlib import Path
 import unicodedata
@@ -25,6 +26,17 @@ class DatasetRecord:
     live_tested: bool = False
     official_url: str = ""
     theme: str = ""
+    source: str = ""
+    parameters: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        """Gera o comando legado a partir dos campos estruturados da fonte."""
+        if not self.source:
+            return
+        tokens = ["indicia", "baixar", *self.source.split()]
+        for name, value in self.parameters:
+            tokens.extend([f"--{name}", str(value)])
+        object.__setattr__(self, "download_command", shlex.join(tokens))
 
 
 THEME_ORDER = ("Saúde", "População", "Economia")
@@ -77,7 +89,8 @@ def default_catalog() -> list[DatasetRecord]:
              "O CSV preserva os nomes e valores das colunas retornadas pelo PySUS."),
             "Dados públicos do DATASUS. Respeitar a finalidade estatística, a privacidade e as regras aplicáveis; não tentar identificar pessoas.",
             code="SIM — óbitos por UF e ano",
-            download_command="indicia baixar datasus sim --uf AC --ano 2022 --pasta ./dados",
+            source="datasus sim",
+            parameters=(("uf", "AC"), ("ano", "2022"), ("pasta", "./dados")),
             live_tested=False,
             official_url="https://datasus.saude.gov.br/mortalidade-desde-1996-pela-cid-10",
             theme="Saúde",
@@ -96,7 +109,8 @@ def default_catalog() -> list[DatasetRecord]:
              "O CSV preserva os nomes e valores das colunas retornadas pelo PySUS."),
             "Dados públicos do DATASUS. Respeitar a finalidade estatística, a privacidade e as regras aplicáveis; não tentar identificar pessoas.",
             code="SINASC — nascidos vivos por UF e ano",
-            download_command="indicia baixar datasus sinasc --uf AC --ano 2022 --pasta ./dados",
+            source="datasus sinasc",
+            parameters=(("uf", "AC"), ("ano", "2022"), ("pasta", "./dados")),
             live_tested=False,
             official_url="https://datasus.saude.gov.br/nascidos-vivos-desde-1994",
             theme="Saúde",
@@ -111,7 +125,9 @@ def default_catalog() -> list[DatasetRecord]:
             ("Contagem censitária; não equivale às estimativas anuais.",),
             "Consulta pública; citar IBGE e a tabela SIDRA utilizada.",
             code="SIDRA tabela 4709 / variável 93 / 2022",
-            download_command="indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta ./dados",
+            source="ibge",
+            parameters=(("tabela", "4709"), ("variavel", "93"), ("periodo", "2022"),
+                        ("coluna", "populacao"), ("pasta", "./dados")),
             live_tested=True,
             official_url="https://sidra.ibge.gov.br/tabela/4709",
             theme="População",
@@ -127,7 +143,9 @@ def default_catalog() -> list[DatasetRecord]:
              "PIB municipal não é medida direta de renda domiciliar ou bem-estar."),
             "Consulta pública; citar IBGE e a tabela SIDRA utilizada.",
             code="SIDRA tabela 5938 / variável 37 / 2022",
-            download_command="indicia baixar ibge --tabela 5938 --variavel 37 --periodo 2022 --coluna pib --pasta ./dados",
+            source="ibge",
+            parameters=(("tabela", "5938"), ("variavel", "37"), ("periodo", "2022"),
+                        ("coluna", "pib"), ("pasta", "./dados")),
             live_tested=False,
             official_url="https://sidra.ibge.gov.br/tabela/5938",
             theme="Economia",
@@ -157,7 +175,9 @@ def default_catalog() -> list[DatasetRecord]:
             ("Conferir nome, unidade e metodologia nos metadados oficiais da série.",),
             "Consulta pública; citar Banco Central e o código SGS.",
             code="SGS 4390 (2020–2024)",
-            download_command="indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta ./dados",
+            source="bcb",
+            parameters=(("codigo", "4390"), ("inicio", "01/01/2020"),
+                        ("fim", "31/12/2024"), ("pasta", "./dados")),
             live_tested=True,
             official_url="https://api.bcb.gov.br/dados/serie/bcdata.sgs.4390/dados?formato=json&dataInicial=01/01/2020&dataFinal=31/12/2024",
             theme="Economia",
@@ -172,7 +192,8 @@ def default_catalog() -> list[DatasetRecord]:
             ("É um número-índice, não a taxa percentual mensal de inflação.",),
             "Consultar documentação e citar IPEA e a fonte primária IBGE/SNIPC.",
             code="PRECOS12_IPCA12",
-            download_command="indicia baixar ipea --serie PRECOS12_IPCA12 --pasta ./dados",
+            source="ipea",
+            parameters=(("serie", "PRECOS12_IPCA12"), ("pasta", "./dados")),
             live_tested=True,
             official_url="https://www.ipeadata.gov.br/ExibeSerie.aspx?serid=36482",
             theme="Economia",
@@ -187,7 +208,8 @@ def default_catalog() -> list[DatasetRecord]:
             ("A disponibilidade e o histórico devem ser confirmados antes da análise.",),
             "Consultar documentação e citar IPEA e a fonte primária IBGE/SNIPC.",
             code="PRECOS12_IPCAG12",
-            download_command="indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta ./dados",
+            source="ipea",
+            parameters=(("serie", "PRECOS12_IPCAG12"), ("pasta", "./dados")),
             live_tested=True,
             official_url="https://www.ipeadata.gov.br/ExibeSerie.aspx?serid=38513",
             theme="Economia",

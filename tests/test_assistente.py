@@ -164,7 +164,7 @@ def test_assistente_confirmation_reprompts_and_accepts_nao(tmp_path):
 def test_assistente_datasus_asks_and_uses_selected_uf_and_year(tmp_path, monkeypatch):
     from types import SimpleNamespace
     import pandas as pd
-    import indicia.cli as cli_module
+    import indicia.fluxo as fluxo_module
     from indicia.connectors.datasus import PySUSSimConnector
 
     calls = []
@@ -179,7 +179,7 @@ def test_assistente_datasus_asks_and_uses_selected_uf_and_year(tmp_path, monkeyp
 
     fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sim=sim))
     monkeypatch.setattr(
-        cli_module, "PySUSSimConnector",
+        fluxo_module, "PySUSSimConnector",
         lambda store: PySUSSimConnector(store, pysus_module=fake_pysus),
     )
     monkeypatch.setattr(
@@ -216,7 +216,7 @@ def test_assistente_datasus_reprompts_invalid_uf_and_year_and_supports_voltar():
 def test_assistente_sinasc_asks_and_uses_selected_uf_and_year(tmp_path, monkeypatch):
     from types import SimpleNamespace
     import pandas as pd
-    import indicia.cli as cli_module
+    import indicia.fluxo as fluxo_module
     from indicia.connectors.datasus import PySUSSinascConnector
 
     calls = []
@@ -231,7 +231,7 @@ def test_assistente_sinasc_asks_and_uses_selected_uf_and_year(tmp_path, monkeypa
 
     fake_pysus = SimpleNamespace(ftp=SimpleNamespace(sinasc=sinasc))
     monkeypatch.setattr(
-        cli_module, "PySUSSinascConnector",
+        fluxo_module, "PySUSSinascConnector",
         lambda store: PySUSSinascConnector(store, pysus_module=fake_pysus),
     )
     monkeypatch.setattr(
@@ -342,7 +342,7 @@ def test_assistente_counts_deaths_in_a_city_and_reuses_existing_file(tmp_path, m
     import json
     from types import SimpleNamespace
     import pandas as pd
-    import indicia.cli as cli_module
+    import indicia.fluxo as fluxo_module
     from indicia.connectors.datasus import PySUSSimConnector
 
     frame = pd.DataFrame({"CODMUNRES": ["350950", "350950", "354390"]})
@@ -354,7 +354,7 @@ def test_assistente_counts_deaths_in_a_city_and_reuses_existing_file(tmp_path, m
         return frame.copy() if as_dataframe else FileBag()
 
     monkeypatch.setattr(
-        cli_module, "PySUSSimConnector",
+        fluxo_module, "PySUSSimConnector",
         lambda store: PySUSSimConnector(store, pysus_module=SimpleNamespace(
             ftp=SimpleNamespace(sim=sim))),
     )
