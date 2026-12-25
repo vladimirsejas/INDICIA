@@ -97,6 +97,7 @@ Os itens abaixo não são blockers comprovados para o escopo atual e não autori
 11. Parte dos verbetes SIM/SINASC e fichas de catálogo ainda tem verificação documental parcial ou não verificada, conforme o README e os próprios dicionários.
 12. Validação ao vivo dos conectores continua restrita às consultas explicitamente registradas no README.
 13. Uso real do notebook/Colab e avaliação com pessoas não programadoras ainda não estão demonstrados por evidência desta CI.
+14. O endpoint do IBGE retornou HTTP 403 em uma execução de smoke test (run 411), apesar de duas execuções anteriores bem-sucedidas; o smoke test externo é não bloqueante porque depende da disponibilidade e das políticas de acesso da instituição.
 
 ## Regras para o fechamento da 0.2.0
 
