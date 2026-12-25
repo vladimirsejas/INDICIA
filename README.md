@@ -65,7 +65,7 @@ Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos ofi
 
 ## Catálogo organizado por tema
 
-Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém o primeiro item DATASUS: microdados do SIM por UF e ano, marcado como **não testado ao vivo**. População e Economia mantêm seus itens existentes.
+Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano, ambos marcados como **não testados ao vivo pelo INDICIA**. População e Economia mantêm seus itens existentes.
 
 A listagem textual é agrupada por tema, e a saída JSON de `indicia catalog list --json` mantém o campo `theme` em cada registro. A busca também considera o tema do item.
 
@@ -159,7 +159,7 @@ O conteúdo é gravado em arquivo temporário na pasta de destino. Só depois de
 
 - Os testes reais registrados cobrem somente as quatro consultas listadas na seção de validação ao vivo; outras tabelas, séries, intervalos e recortes não estão implicitamente validados.
 - IPEA: somente séries numéricas.
-- O conector DATASUS está limitado ao SIM por UF e ano; outros sistemas do DATASUS não estão implementados.
+- Os conectores DATASUS estão limitados ao SIM e ao SINASC, por UF e ano; outros sistemas do DATASUS não estão implementados.
 - A interface gráfica Tkinter ainda não existe.
 - O downloader genérico não implementa retomada de transferência nem extração ZIP; ZIP é suportado apenas para inspeção local, sem extração.
 
