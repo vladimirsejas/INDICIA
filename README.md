@@ -9,7 +9,7 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 - **Banco Central SGS:** consulta de série por código e intervalo de datas.
 - **IPEA Ipeadata:** consulta de metadados e valores de séries numéricas pela API OData v4, incluindo paginação.
 
-A validação automatizada usa payloads falsos locais e bloqueia conexões externas durante a suíte. Além disso, em 24/12/2026, Vladimir executou os três comandos abaixo no Google Colab, no commit `f77a9fa`, contra as fontes institucionais reais. Os três downloads foram concluídos com sucesso:
+A validação automatizada usa payloads falsos locais e bloqueia conexões externas durante a suíte. Além disso, em 24/12/2026, Vladimir executou no Google Colab, contra as fontes institucionais reais, as três consultas anteriores (no commit `f77a9fa`) e a consulta adicional da série `PRECOS12_IPCAG12`. Os quatro downloads foram concluídos com sucesso:
 
 | Fonte / consulta real | Registros obtidos | Validação ao vivo |
 |---|---:|---|
@@ -127,7 +127,7 @@ O conteúdo é gravado em arquivo temporário na pasta de destino. Só depois de
 
 ## Limites desta versão
 
-- Os testes reais registrados cobrem somente as três consultas listadas na seção de validação ao vivo; outras tabelas, séries, intervalos e recortes não estão implicitamente validados.
+- Os testes reais registrados cobrem somente as quatro consultas listadas na seção de validação ao vivo; outras tabelas, séries, intervalos e recortes não estão implicitamente validados.
 - IPEA: somente séries numéricas.
 - DATASUS/PySUS e INEP não possuem conectores nesta versão.
 - A interface gráfica Tkinter ainda não existe.
