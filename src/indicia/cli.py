@@ -18,6 +18,7 @@ from .history import describe, record as registrar
 from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_de_saida,
                      sugerir, telas_da_juncao)
 from .mudancas import salvar_comparacao
+from .study import study_from_file, study_screen
 from .perfil import ler_como_texto, perfil_do_arquivo, salvar_perfil, telas
 
 
@@ -77,6 +78,8 @@ def _parser() -> argparse.ArgumentParser:
     join.add_argument("--saida", type=Path)
     diff = commands.add_parser("comparar", help="O que mudou entre duas versões de um arquivo.")
     diff.add_argument("antigo", type=Path); diff.add_argument("novo", type=Path)
+    study = commands.add_parser("estudar", help="Estudo exploratório da tabela de população e PIB.")
+    study.add_argument("path", type=Path); study.add_argument("--saida", type=Path)
     convert = commands.add_parser("converter", help="Converter entre CSV e Parquet sem sobrescrever.")
     convert.add_argument("origem", type=Path); convert.add_argument("--para", required=True, choices=["csv", "parquet"])
     convert.add_argument("--saida", type=Path)
@@ -325,6 +328,10 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         resultado = salvar_comparacao(args.antigo, args.novo)
         print("\n".join(resultado["tela"]))
         print(f"Detalhes: {resultado['relatorio']}")
+        return 0
+    if args.command == "estudar":
+        resultado = study_from_file(args.path, args.saida or args.path.parent / "estudo")
+        print("\n".join(study_screen(resultado)))
         return 0
     if args.command == "converter":
         print(json.dumps(_convert(args.origem, args.para, args.saida, args.separador, args.decimal),

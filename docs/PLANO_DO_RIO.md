@@ -12,7 +12,7 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 | 5 | Juntar com segurança | feita (`feature/rio-5-juntar`) |
 | 6 | O que mudou | feita (`feature/rio-6-mudou`) |
 | 7 | Catálogo como porta de entrada | feita (`feature/rio-7-catalogo`) |
-| 8 | Investigar e reproduzir | falta |
+| 8 | Investigar e reproduzir | feita (`feature/rio-8-investigar`) |
 
 ## Decisões
 
@@ -66,3 +66,26 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - Os campos antigos de `DatasetRecord` não mudaram.
 - Dengue e câncer levam às mortes (SIM), com o aviso de que ali não há casos.
 - O atalho por palavra comum só vale quando a pergunta é sobre ela; "população e PIB" continua na busca normal. Um teste antigo mudou: "dengue" no primeiro menu agora leva à base em vez de só orientar.
+
+### Fase 8
+- `study_from_file` e `indicia estudar` recebem a tabela preparada de população e PIB, com as fontes lidas do `.origem.json`; sem esse registro não há estudo.
+- O relatório ganha `history`, e o pacote leva `.origem.json` e `.historico.json`, mesmo quando a tabela fica de fora por ser grande.
+- A análise em si (`research.py`) não mudou. Nenhuma frase de causa.
+- Personas roteirizadas nas fases com tela nova (1, 5, 6, 7 e 8).
+
+## Medidas com 300 mil linhas (CSV de 16 MB, Windows, Python 3.14)
+
+| Operação | Tempo | Pico de memória |
+|---|---|---|
+| perfil | 8,7 s | 526 MB |
+| juntar com 800 municípios | 21,2 s | 616 MB |
+| comparar duas versões | 12,0 s | 569 MB |
+
+## O que falta
+
+- Testar no Google Colab de verdade (envio de arquivo e ZIP) e com pessoas leigas reais.
+- SIM: seis verbetes ainda vêm do esquema do PySUS, sem conferência no PDF oficial.
+- SINASC: nem todos os campos do documento foram transcritos; anos depois de 2019 podem ter campos novos.
+- Fichas de SIM, SINASC e portal IPEAData: tudo "não verificado".
+- Estudo pronto para outras tabelas além de população e PIB.
+- `indicia baixar` pela linha de comando não grava o perfil sozinho (use `indicia perfil`).

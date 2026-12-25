@@ -18,6 +18,7 @@ from .history import history_path
 from .juncao import NAO, juntar, nome_de_saida, sugerir, telas_da_juncao
 from .mudancas import salvar_comparacao
 from .perfil import ler_como_texto, salvar_perfil
+from .study import study_from_file, study_screen
 from .sim_explain import explain_sim_csv
 
 
@@ -670,7 +671,7 @@ def assistente(
         available_themes = list(themes)
         for number, theme in enumerate(available_themes, start=1):
             output_fn(f"{number}. {theme}")
-        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar. Para ver o que mudou: comparar")
+        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar. Para ver o que mudou: comparar. Para um estudo: investigar")
 
         selected_record = None
         while selected_record is None:
@@ -693,6 +694,11 @@ def assistente(
                 break
             if _comando(theme_choice) in PEDIDOS_DE_COMPARACAO:
                 if _comparar_arquivos(input_fn, output_fn, entregar, enviar) == "sair":
+                    output_fn("Assistente encerrado.")
+                    return
+                break
+            if _comando(theme_choice) in PEDIDOS_DE_ESTUDO:
+                if _investigar(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
                 break
@@ -1140,6 +1146,32 @@ def _comparar_arquivos(input_fn, output_fn, entregar, enviar) -> str | None:
         except Exception:
             output_fn("Não consegui enviar o relatório; ele está no caminho acima.")
     return None
+
+
+PEDIDOS_DE_ESTUDO = {"investigar", "estudar", "quero investigar", "fazer um estudo"}
+
+
+def _investigar(input_fn, output_fn, entregar, enviar) -> str | None:
+    output_fn("O estudo pronto é sobre população e PIB por pessoa das cidades. Use a tabela "
+              "\"População e PIB de cada cidade\" (opção do assunto 2).")
+    while True:
+        escolhido = _pedir_arquivo("seu", input_fn, output_fn, enviar)
+        if escolhido in (None, "sair"):
+            return escolhido
+        try:
+            resultado = study_from_file(escolhido[0], Path(escolhido[0]).parent / "estudo")
+        except (DataValidationError, OSError) as exc:
+            output_fn(str(exc))
+            output_fn("Escolha outro arquivo, ou escreva voltar.")
+            continue
+        for linha in study_screen(resultado):
+            output_fn(linha)
+        if entregar is not None:
+            try:
+                entregar([Path(resultado["package"])])
+            except Exception:
+                output_fn("Não consegui enviar o pacote; ele está no caminho acima.")
+        return None
 
 
 def _resumir_download(caminho_csv: str, output_fn) -> None:

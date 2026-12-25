@@ -14,3 +14,4 @@
 - `indicia juntar` e a opção "juntar" do assistente: diagnóstico antes, explicação de quando não juntar e junção só com o sim.
 - `indicia comparar` e a opção "comparar": linhas e colunas que entraram ou saíram e mudanças de tipo.
 - Ficha de cada base (responsável, periodicidade, período, território, verificação), `indicia catalogo --ficha`, e busca por dengue, câncer, população e inflação.
+- `indicia estudar` e a palavra "investigar": estudo da tabela de população e PIB a partir do arquivo preparado; o pacote de reprodução leva origem e histórico.
