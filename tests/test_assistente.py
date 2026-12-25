@@ -482,16 +482,19 @@ def test_explanation_failure_keeps_city_count_flow(tmp_path, monkeypatch):
         assistant_module, "explain_sim_csv",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("erro simulado")),
     )
-    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "n", "sair"])
+    responses = iter(["1", "mortalidade", "1", "AC", "2022", "s", "o que é isso?", "não quero sair, quero sim", "n", "s"])
     messages = []
+    delivered = []
     assistant_module.assistente(
         input_fn=lambda _prompt: next(responses),
         output_fn=messages.append,
         pasta=tmp_path,
+        entregar=delivered.append,
     )
     assert counted
     assert any("Não consegui explicar esta planilha agora" in message for message in messages)
     assert any("Vou continuar para a contagem por cidade" in message for message in messages)
+    assert delivered == [[csv_path, metadata_path]]
 
 
 def test_colab_delivery_includes_plain_text_sim_explanation(tmp_path):
