@@ -54,22 +54,30 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install .
       - name: Run live institutional smoke tests
-        continue-on-error: true
+        # Fonte fora do ar não reprova o PR, mas aparece como aviso no resumo da execução.
         shell: bash
         run: |
-          set -euo pipefail
           output_dir="$(mktemp -d)"
-          printf 's\n' | indicia baixar ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao --pasta "$output_dir"
-          printf 's\n' | indicia baixar bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024 --pasta "$output_dir"
-          printf 's\n' | indicia baixar ipea --serie PRECOS12_IPCA12 --pasta "$output_dir"
-          printf 's\n' | indicia baixar ipea --serie PRECOS12_IPCAG12 --pasta "$output_dir"
-          python - "$output_dir" <<'PY'
-          from pathlib import Path
-          import sys
-          folder = Path(sys.argv[1])
-          csv_files = list(folder.glob("*.csv"))
-          sidecars = list(folder.glob("*.origem.json"))
-          if len(csv_files) != 4 or len(sidecars) != 4:
-              raise SystemExit(f"Expected 4 CSVs and 4 provenance sidecars; got {len(csv_files)} and {len(sidecars)}")
-          print(f"Live smoke tests produced {len(csv_files)} CSVs and {len(sidecars)} provenance sidecars.")
-          PY
+          falhas=0
+          verificar() {
+            nome="$1"
+            shift
+            pasta="$output_dir/$nome"
+            registro="$output_dir/$nome.log"
+            if printf 's\n' | indicia baixar "$@" --pasta "$pasta" > "$registro" 2>&1 \
+                && compgen -G "$pasta/*.csv" > /dev/null \
+                && compgen -G "$pasta/*.origem.json" > /dev/null; then
+              echo "- OK: $nome" >> "$GITHUB_STEP_SUMMARY"
+            else
+              falhas=$((falhas + 1))
+              motivo="$(grep -v '^[[:space:]]*$' "$registro" | tail -n 1)"
+              echo "::warning title=Fonte ao vivo falhou::$nome: $motivo"
+              echo "- FALHOU: $nome ($motivo)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            cat "$registro"
+          }
+          verificar ibge-populacao ibge --tabela 4709 --variavel 93 --periodo 2022 --coluna populacao
+          verificar bcb-selic bcb --codigo 4390 --inicio 01/01/2020 --fim 31/12/2024
+          verificar ipea-ipca ipea --serie PRECOS12_IPCA12
+          verificar ipea-ipcag ipea --serie PRECOS12_IPCAG12
+          echo "Fontes com falha: $falhas de 4"

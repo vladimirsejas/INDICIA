@@ -48,6 +48,11 @@ NOMES_SIMPLES = {
 }
 
 
+# bases cujos anos publicados são perguntados à fonte; sem resposta, vale a lista abaixo
+PERIODOS_NA_FONTE = {
+    "ibge_sidra_gdp_2022": "https://servicodados.ibge.gov.br/api/v3/agregados/5938/periodos",
+}
+
 # base -> (primeiro ano, último ano, o que o Enter baixa)
 ANOS_PARA_ESCOLHER = {
     "ibge_sidra_gdp_2022": (2002, 2023, (2023, 2023)),
@@ -487,9 +492,23 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
                     return recorte
 
 
-def _perguntar_anos(dataset_id: str, input_fn, output_fn):
+def _faixa_de_anos(dataset_id: str, http_get):
+    """(primeiro, último, padrão do Enter), conforme a fonte publica hoje."""
+    reserva = ANOS_PARA_ESCOLHER[dataset_id]
+    if dataset_id not in PERIODOS_NA_FONTE:
+        return reserva
+    try:
+        resposta = (http_get or _http_get)(PERIODOS_NA_FONTE[dataset_id], 10)
+        anos = [int(item["id"]) for item in json.loads(resposta.decode("utf-8"))
+                if re.fullmatch(r"(?:19|20)\d\d", str(item["id"]))]
+        return min(anos), max(anos), (max(anos), max(anos))
+    except Exception:  # sem resposta utilizável, o assistente segue com a lista conhecida
+        return reserva
+
+
+def _perguntar_anos(dataset_id: str, input_fn, output_fn, faixa=None):
     """Devolve (primeiro, último), "voltar" ou "sair"."""
-    minimo, maximo, padrao = ANOS_PARA_ESCOLHER[dataset_id]
+    minimo, maximo, padrao = faixa or ANOS_PARA_ESCOLHER[dataset_id]
     enter = str(padrao[0]) if padrao[0] == padrao[1] else f"{padrao[0]} até {padrao[1]}"
     while True:
         resposta = _comando(input_fn(
@@ -1265,7 +1284,8 @@ def assistente(
 
         anos = None
         if record.dataset_id in ANOS_PARA_ESCOLHER:
-            anos = _perguntar_anos(record.dataset_id, input_fn, output_fn)
+            anos = _perguntar_anos(record.dataset_id, input_fn, output_fn,
+                                   _faixa_de_anos(record.dataset_id, http_get))
             if anos == "sair":
                 output_fn("Assistente encerrado.")
                 return
