@@ -19,7 +19,7 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 
 ## Como o assistente guarda os arquivos no Colab
 
-No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. O uso real e repetido desse fluxo no Colab ainda está em teste; não o considere validado.
+No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. Em 25/12/2026 foi visto no Colab real: escolher uma cidade (Limeira e Porto Ferreira) e guardar o arquivo na nuvem do Google, na base de população e PIB. A entrega à pasta Downloads e os demais caminhos ainda não foram confirmados na versão atual.
 
 ## Conectores com fluxo de aquisição
 
@@ -106,7 +106,7 @@ No Google Colab ou em um notebook:
     from indicia.assistente import assistente
     assistente()
 
-No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. O uso real desse fluxo no Colab ainda está em teste, portanto não é apresentado como validado.
+No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. Em 25/12/2026 foi visto no Colab real: escolher uma cidade (Limeira e Porto Ferreira) e guardar o arquivo na nuvem do Google, na base de população e PIB. A entrega à pasta Downloads e os demais caminhos ainda não foram confirmados na versão atual.
 
 Para usar outra pasta fora do fluxo automático do Colab, a função também aceita `assistente(pasta="./meus_dados")`.
 
