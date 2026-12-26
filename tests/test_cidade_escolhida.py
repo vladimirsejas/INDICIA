@@ -76,9 +76,11 @@ def test_pergunta_brasil_ou_cidade(tmp_path):
         return valor, "\n".join(saida)
 
     campinas = ("Campinas - SP", "3509502")
-    for brasil in ("1", "brasil", "Brasil inteiro", "tudo"):
+    for brasil in ("1", "um", "1.", "opção 1", "brasil", "Brasil inteiro", "tudo"):
         assert escolher(brasil)[0] is None
     assert escolher("2", "campinas")[0] == campinas
+    assert escolher("dois", "campinas")[0] == campinas
+    assert escolher("não")[0] == "voltar"
     assert escolher("campinas")[0] == campinas
     assert escolher("2", "voltar", "1")[0] is None
     valor, texto = escolher("", "não sei", "sair")

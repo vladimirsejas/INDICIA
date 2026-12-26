@@ -742,9 +742,11 @@ def _perguntar_brasil_ou_cidade(pasta, input_fn, output_fn, http_get):
             "O que você quer baixar? Escreva 1 para o Brasil inteiro ou 2 para uma cidade, "
             "e aperte Enter: "
         )
-        escolha = _comando(resposta)
+        escolha = _comando(_numero(resposta))  # "um", "1." e "opção 2" também valem
         if escolha in {"sair", "voltar"}:
             return escolha
+        if escolha in PALAVRAS_NAO:
+            return "voltar"
         if escolha in PALAVRAS_BRASIL:
             return None
         if not escolha or escolha in {"ajuda", "?"} or "nao sei" in escolha:
