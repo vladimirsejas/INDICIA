@@ -49,6 +49,7 @@ Em 25/12/2026, na versão atual e no Google Colab, também foram concluídos:
 | Mortes (SIM) de moradores de Rio Branco (AC), 2012 e 2013, entregues em Downloads | 3.371 linhas (1.682 em 2012 e 1.689 em 2013) |
 | População e PIB 2022 do Brasil inteiro, entregues em Downloads | 5.570 linhas; população total 203.080.756; nenhum município sem par e nenhum vazio |
 | PIB de Limeira (SP), 2002 a 2023, entregue em Downloads | 22 linhas, uma por ano, sem ano faltando |
+| Selic acumulada no mês (SGS 4390), 2008 a 2024, entregue em Downloads | 204 linhas, uma por mês, sem repetição nem vazio |
 
 No arquivo de Rio Branco foi conferido que todas as linhas têm o código da cidade em `CODMUNRES`, que o ano do óbito bate com o ano do arquivo, que não faltou ano e que o SHA-256 do CSV é o registrado no comprovante.
 
