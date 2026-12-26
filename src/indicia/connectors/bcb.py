@@ -39,5 +39,5 @@ class BcbSgsConnector:
         meta = {'dataset_id': f'bcb_sgs_{code}', 'institution': self.institution, 'name': name, 'unit': unit,
                 'source_url': url, 'parameters': params, 'file_sha256': cached.sha256,
                 'file_size_bytes': cached.size_bytes, 'acquisition_date_utc': cached.acquired_at_utc,
-                'served_from_cache': cached.from_cache, 'live_status': 'não testado ao vivo'}
+                'served_from_cache': cached.from_cache, 'live_status': 'consulta não conferida individualmente'}
         return ConnectorResult(meta['dataset_id'], self.institution, url, params, frame, meta)

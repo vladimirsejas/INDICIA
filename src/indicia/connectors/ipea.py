@@ -108,6 +108,6 @@ class IpeadataConnector:
             "metadata_sha256": metadata_file.sha256, "file_size_bytes": values_file.size_bytes,
             "acquisition_date_utc": values_file.acquired_at_utc,
             "served_from_cache": values_file.from_cache and metadata_file.from_cache,
-            "live_status": "não testado ao vivo",
+            "live_status": "consulta não conferida individualmente",
         }
         return ConnectorResult(provenance["dataset_id"], self.institution, values_url, params, frame, provenance)

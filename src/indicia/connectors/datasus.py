@@ -167,7 +167,7 @@ class PySUSDatasusConnector:
             "file_sha256": cached.sha256, "file_size_bytes": cached.size_bytes,
             "acquisition_date_utc": cached.acquired_at_utc,
             "served_from_cache": cached.from_cache,
-            "live_status": "não testado ao vivo", "pysus_version": pysus_version,
+            "live_status": "consulta não conferida individualmente", "pysus_version": pysus_version,
             "raw_microdata": True, "columns_transformed_by_indicia": False,
             "accepted_pysus_file": f"{expected_file_name(self.dataset, state, year)}.parquet",
         }
