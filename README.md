@@ -19,7 +19,7 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 
 ## Como o assistente guarda os arquivos no Colab
 
-No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. Em 25/12/2026 foi visto no Colab real: escolher uma cidade (Limeira e Porto Ferreira) e guardar o arquivo na nuvem do Google, na base de população e PIB. A entrega à pasta Downloads e os demais caminhos ainda não foram confirmados na versão atual.
+No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. Em 25/12/2026 foram vistos no Colab real: a escolha de uma cidade (Limeira e Porto Ferreira) com o arquivo guardado na nuvem do Google, e a entrega à pasta Downloads de um arquivo de mortes de dois anos, sem a tela de progresso do PySUS. Outros caminhos ainda não foram confirmados.
 
 ## Conectores com fluxo de aquisição
 
@@ -39,6 +39,16 @@ A validação automatizada usa payloads falsos locais e bloqueia conexões exter
 | IPEA Ipeadata — `PRECOS12_IPCAG12` | 563 | Testado ao vivo em 24/12/2026 |
 
 Em 24 e 25/12/2026, Vladimir também baixou pelo assistente, em Windows, os microdados do DATASUS para o Acre: óbitos (SIM) de 2013, com 3.318 linhas, e nascidos vivos (SINASC) de 2021, com 15.699 linhas.
+
+Em 25/12/2026, na versão atual e no Google Colab, também foram concluídos:
+
+| Consulta real | Resultado |
+|---|---|
+| População e PIB 2022 só de Limeira (SP) | 1 linha |
+| População e PIB 2022 só de Porto Ferreira (SP) | 1 linha |
+| Mortes (SIM) de moradores de Rio Branco (AC), 2012 e 2013, entregues em Downloads | 3.371 linhas (1.682 em 2012 e 1.689 em 2013) |
+
+No arquivo de Rio Branco foi conferido que todas as linhas têm o código da cidade em `CODMUNRES`, que o ano do óbito bate com o ano do arquivo, que não faltou ano e que o SHA-256 do CSV é o registrado no comprovante.
 
 Essas marcações se aplicam somente às consultas, códigos e períodos listados acima; não significam que todas as séries, tabelas, parâmetros ou endpoints dessas instituições tenham sido testados.
 
@@ -106,7 +116,7 @@ No Google Colab ou em um notebook:
     from indicia.assistente import assistente
     assistente()
 
-No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. Em 25/12/2026 foi visto no Colab real: escolher uma cidade (Limeira e Porto Ferreira) e guardar o arquivo na nuvem do Google, na base de população e PIB. A entrega à pasta Downloads e os demais caminhos ainda não foram confirmados na versão atual.
+No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. Em 25/12/2026 foram vistos no Colab real: a escolha de uma cidade (Limeira e Porto Ferreira) com o arquivo guardado na nuvem do Google, e a entrega à pasta Downloads de um arquivo de mortes de dois anos, sem a tela de progresso do PySUS. Outros caminhos ainda não foram confirmados.
 
 Para usar outra pasta fora do fluxo automático do Colab, a função também aceita `assistente(pasta="./meus_dados")`.
 
