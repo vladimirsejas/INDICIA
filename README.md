@@ -19,7 +19,7 @@ INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes p�
 
 ## Como o assistente guarda os arquivos no Colab
 
-No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. Em 25/12/2026 foram vistos no Colab real: a escolha de uma cidade (Limeira e Porto Ferreira) com o arquivo guardado na nuvem do Google, e a entrega à pasta Downloads de um arquivo de mortes de dois anos, sem a tela de progresso do PySUS. Outros caminhos ainda não foram confirmados.
+No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. Em 25/12/2026 foram vistos no Colab real a escolha de cidade, a guarda na nuvem do Google e a entrega à pasta Downloads; os casos conferidos estão na seção de validação.
 
 ## Conectores com fluxo de aquisição
 
@@ -50,6 +50,7 @@ Em 25/12/2026, na versão atual e no Google Colab, também foram concluídos:
 | População e PIB 2022 do Brasil inteiro, entregues em Downloads | 5.570 linhas; população total 203.080.756; nenhum município sem par e nenhum vazio |
 | PIB de Limeira (SP), 2002 a 2023, entregue em Downloads | 22 linhas, uma por ano, sem ano faltando |
 | Selic acumulada no mês (SGS 4390), 2008 a 2024, entregue em Downloads | 204 linhas, uma por mês, sem repetição nem vazio |
+| Nascimentos (SINASC) de moradores de Rio Branco (AC), 2020 e 2021, entregues em Downloads | 11.411 linhas (5.745 em 2020 e 5.666 em 2021) |
 
 No arquivo de Rio Branco foi conferido que todas as linhas têm o código da cidade em `CODMUNRES`, que o ano do óbito bate com o ano do arquivo, que não faltou ano e que o SHA-256 do CSV é o registrado no comprovante.
 
@@ -119,7 +120,7 @@ No Google Colab ou em um notebook:
     from indicia.assistente import assistente
     assistente()
 
-No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. Em 25/12/2026 foram vistos no Colab real: a escolha de uma cidade (Limeira e Porto Ferreira) com o arquivo guardado na nuvem do Google, e a entrega à pasta Downloads de um arquivo de mortes de dois anos, sem a tela de progresso do PySUS. Outros caminhos ainda não foram confirmados.
+No Colab, a escolha entre **Downloads do computador** e **somente nuvem** é feita antes do download. O assistente não mostra caminhos internos da nuvem e esconde a saída de progresso do PySUS. Em 25/12/2026 foram vistos no Colab real a escolha de cidade, a guarda na nuvem do Google e a entrega à pasta Downloads; os casos conferidos estão na seção de validação.
 
 Para usar outra pasta fora do fluxo automático do Colab, a função também aceita `assistente(pasta="./meus_dados")`.
 
