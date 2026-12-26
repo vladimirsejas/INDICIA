@@ -9,6 +9,12 @@
 - Cache local com manifesto, hash, modo offline e bloqueios para concorrência.
 - Proveniência de origem em sidecar e normalização versionada dos metadados.
 
+### Assistente (25/12/2026)
+- Escolha entre o Brasil inteiro e uma cidade pelo nome, antes do download; só a cidade escolhida é baixada no IBGE.
+- Escolha de um ano ou período no PIB municipal, na Selic e em mortes e nascimentos.
+- Mortes e nascimentos de vários anos, com opção de uma cidade, reunidos em um arquivo com a coluna `ano_do_arquivo`.
+- Link do Colab em destaque no topo do README.
+
 ### Inspeção, preparação e rastreabilidade
 - Inspeção e perfil de CSV, TSV, Parquet, JSON, XLSX e ZIP com um arquivo de dados suportado.
 - Dicionários locais versionados e vinculados ao identificador do conjunto de dados.
@@ -38,6 +44,6 @@
 - A validação ao vivo é restrita aos pedidos explicitamente registrados; outras séries e recortes não estão implicitamente validados.
 - Respostas inválidas ou inesperadas do IBGE, Banco Central e Ipeadata são validadas antes de entrar no cache; páginas de manutenção, JSON quebrado ou respostas vazias não ficam guardados. Uma entrada antiga inválida é descartada para que a consulta tente baixar novamente.
 - No Google Colab, o assistente pergunta antes do download se o arquivo deve ir para a pasta Downloads do computador ou ficar somente na nuvem. Não exibe caminhos internos da nuvem e suprime a barra de progresso do PySUS.
-- O uso real e repetido desse fluxo no Colab ainda está em teste; a supressão do progresso e o comportamento de entrega precisam de confirmação prática no ambiente.
+- No Colab real foram vistos a escolha de cidade com guarda na nuvem e a entrega de mortes de dois anos em Downloads; o Brasil inteiro na versão atual, a escolha de anos do PIB e da Selic e nascimentos de vários anos ainda não foram vistos.
 - O smoke test externo pode receber HTTP 403 ocasional do IBGE; duas execuções anteriores passaram. Esse teste é informativo e não bloqueia a suíte determinística.
 
