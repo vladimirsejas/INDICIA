@@ -44,6 +44,6 @@
 - A validação ao vivo é restrita aos pedidos explicitamente registrados; outras séries e recortes não estão implicitamente validados.
 - Respostas inválidas ou inesperadas do IBGE, Banco Central e Ipeadata são validadas antes de entrar no cache; páginas de manutenção, JSON quebrado ou respostas vazias não ficam guardados. Uma entrada antiga inválida é descartada para que a consulta tente baixar novamente.
 - No Google Colab, o assistente pergunta antes do download se o arquivo deve ir para a pasta Downloads do computador ou ficar somente na nuvem. Não exibe caminhos internos da nuvem e suprime a barra de progresso do PySUS.
-- No Colab real foram vistos a escolha de cidade com guarda na nuvem e a entrega de mortes de dois anos em Downloads; o Brasil inteiro na versão atual, a escolha de anos do PIB e da Selic e nascimentos de vários anos ainda não foram vistos.
+- No Colab real foram conferidos em 25/12/2026: cidades com guarda na nuvem; população e PIB do Brasil inteiro (5.570 linhas); PIB de Limeira de 2002 a 2023; Selic de 2008 a 2024; mortes e nascimentos de Rio Branco em dois anos. Outros estados, anos e séries não estão implicitamente validados.
 - O smoke test externo pode receber HTTP 403 ocasional do IBGE; duas execuções anteriores passaram. Esse teste é informativo e não bloqueia a suíte determinística.
 
