@@ -62,6 +62,18 @@ _METADADOS_IPEA = "http://www.ipeadata.gov.br/api/odata4/Metadados('{}')"
 
 # Só entra aqui o que foi lido na própria fonte, na data indicada.
 CONFIRMADO: dict[str, dict[str, str]] = {
+    "datasus_sim_uf_ano": {
+        "responsavel": "Ministério da Saúde — DATASUS", "periodicidade": "anual",
+        "periodo": "o programa aceita anos a partir de 1979; varia por estado",
+        "territorio": "Brasil, um estado (UF) por vez",
+        "verificado_em": "25/12/2026",
+        "fonte": "https://github.com/AlertaDengue/PySUS/blob/main/docs/source/guides/ducklake.rst"},
+    "datasus_sinasc_uf_ano": {
+        "responsavel": "Ministério da Saúde — DATASUS", "periodicidade": "anual",
+        "periodo": "o programa aceita anos a partir de 1994; varia por estado",
+        "territorio": "Brasil, um estado (UF) por vez",
+        "verificado_em": "25/12/2026",
+        "fonte": "https://github.com/AlertaDengue/PySUS/blob/main/docs/source/guides/ducklake.rst"},
     "ibge_sidra_population_2022": {
         "responsavel": "IBGE", "periodicidade": "anual", "periodo": "2022",
         "territorio": "Brasil, grandes regiões, estados e municípios",
@@ -164,7 +176,7 @@ def default_catalog() -> list[DatasetRecord]:
             "Brasil; uma UF por consulta", "registro individual de óbito (microdado)",
             "não obtido", "PySUS >= 2.12.4; API pysus.ftp.sim; espelho DuckLake/S3",
             "SIM:DO:UF:ANO; arquivo esperado DO{UF}{ANO}.parquet",
-            ("Não testado ao vivo pelo INDICIA.", "A disponibilidade e a completude variam por UF/ano.",
+            ("Testado ao vivo só em alguns estados e anos; a disponibilidade e a completude variam.",
              "Microdados potencialmente sensíveis; não tente identificar pessoas.",
              "O CSV preserva os nomes e valores das colunas retornadas pelo PySUS."),
             "Dados públicos do DATASUS. Respeitar a finalidade estatística, a privacidade e as regras aplicáveis; não tentar identificar pessoas.",
@@ -184,7 +196,7 @@ def default_catalog() -> list[DatasetRecord]:
             "Brasil; uma UF por consulta", "registro individual de nascido vivo (microdado)",
             "não obtido", "PySUS >= 2.12.4; API pysus.ftp.sinasc; espelho DuckLake/S3",
             "SINASC:DN:UF:ANO; arquivo esperado DN{UF}{ANO}.parquet",
-            ("Não testado ao vivo pelo INDICIA.", "A disponibilidade e a completude variam por UF/ano.",
+            ("Testado ao vivo só em alguns estados e anos; a disponibilidade e a completude variam.",
              "Microdados potencialmente sensíveis; não tente identificar pessoas.",
              "O CSV preserva os nomes e valores das colunas retornadas pelo PySUS."),
             "Dados públicos do DATASUS. Respeitar a finalidade estatística, a privacidade e as regras aplicáveis; não tentar identificar pessoas.",

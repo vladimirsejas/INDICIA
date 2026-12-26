@@ -18,7 +18,7 @@ def test_palavra_comum_leva_a_base_certa(frase, esperado):
 
 def test_o_que_nao_foi_lido_fica_nao_verificado():
     registros = {r.dataset_id: r for r in default_catalog()}
-    assert set(ficha(registros["datasus_sim_uf_ano"]).values()) == {NAO_VERIFICADO}
+    assert NAO_VERIFICADO not in ficha(registros["datasus_sim_uf_ano"]).values()
     assert ficha(registros["ibge_sidra_gdp_2022"])["periodo"] == "2002 a 2023"
     assert ficha(registros["ipea_precos12_ipca12"])["periodo"] == NAO_VERIFICADO
     assert "não casos" in aviso_da_busca("dengue")
