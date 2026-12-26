@@ -31,14 +31,15 @@ def test_nome_repetido_em_dois_estados_pede_o_numero(tmp_path):
 
 
 def test_enter_e_brasil_nome_errado_pergunta_de_novo_e_falha_nao_prende(tmp_path):
-    assert _perguntar(tmp_path, [""])[0] is None
+    assert _perguntar(tmp_path, ["brasil"])[0] is None
+    assert _perguntar(tmp_path, [""])[0] == "voltar"
     cidade, texto = _perguntar(tmp_path, ["xyz", "sair"])
     assert cidade == "sair" and "Não achei essa cidade" in texto
 
     def sem_internet(_url, _timeout):
         raise OSError("sem rede")
 
-    cidade, texto = _perguntar(tmp_path / "outra", ["campinas", ""], sem_internet)
+    cidade, texto = _perguntar(tmp_path / "outra", ["campinas", "brasil"], sem_internet)
     assert cidade is None and "Não consegui buscar os nomes" in texto
 
 
@@ -64,3 +65,23 @@ def test_saude_entrega_so_as_linhas_da_cidade(tmp_path, monkeypatch):
 def test_lista_de_cidades_compactada_tambem_e_lida(tmp_path):
     cidade, _ = _perguntar(tmp_path, ["campinas"], lambda _u, _t: gzip.compress(LISTA))
     assert cidade == ("Campinas - SP", "3509502")
+
+
+def test_pergunta_brasil_ou_cidade(tmp_path):
+    def escolher(*respostas):
+        fila = iter(respostas)
+        saida = []
+        valor = modulo._perguntar_brasil_ou_cidade(
+            tmp_path, lambda _p: next(fila), saida.append, lambda _u, _t: LISTA)
+        return valor, "\n".join(saida)
+
+    campinas = ("Campinas - SP", "3509502")
+    for brasil in ("1", "um", "1.", "opção 1", "brasil", "Brasil inteiro", "tudo"):
+        assert escolher(brasil)[0] is None
+    assert escolher("2", "campinas")[0] == campinas
+    assert escolher("dois", "campinas")[0] == campinas
+    assert escolher("não")[0] == "voltar"
+    assert escolher("campinas")[0] == campinas
+    assert escolher("2", "voltar", "1")[0] is None
+    valor, texto = escolher("", "não sei", "sair")
+    assert valor == "sair" and "Escreva 1 ou 2" in texto

@@ -304,7 +304,7 @@ def test_assistente_finds_city_by_name_without_code(tmp_path):
         enderecos.append(url)
         return lista if "localidades" in url else payload
 
-    responses = iter(["2", "1", "s", "xyz", "rio claro", "sair"])
+    responses = iter(["2", "1", "2", "xyz", "rio claro", "s", "sair"])
     saida = []
     assistente(input_fn=lambda _prompt: next(responses), output_fn=saida.append,
                pasta=tmp_path, http_get=http_get)
@@ -389,7 +389,7 @@ def test_assistente_accepts_numbers_and_yes_written_like_people_write():
     assert _sigla_do_estado("Mato Grosso do Sul") == "MS"
     assert _sigla_do_estado("Paraíba") == "PB"
 
-    fila = iter(["dois", "um", "não quero", "sair"])
+    fila = iter(["dois", "um", "um", "não quero", "sair"])
     saida = []
     assistente(input_fn=lambda _prompt: next(fila), output_fn=saida.append)
     assert "Download cancelado." in saida

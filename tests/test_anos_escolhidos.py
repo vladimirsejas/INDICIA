@@ -30,7 +30,7 @@ def _rodar(tmp_path, respostas, http_get):
 
 
 def test_pib_de_varios_anos_e_cidade_em_um_arquivo_so(tmp_path):
-    texto = _rodar(tmp_path, ["pib", "1", "s", "2019 2021", "campinas", "sair"], _ibge)
+    texto = _rodar(tmp_path, ["pib", "1", "campinas", "s", "2019 2021", "sair"], _ibge)
     cidade = pd.read_csv(tmp_path / "ibge_pib_campinas-sp_2019_2021.csv")
     assert cidade["reference_year"].tolist() == [2019, 2020, 2021]
     assert cidade["pib"].tolist() == [2019, 2020, 2021]
@@ -41,7 +41,7 @@ def test_pib_de_varios_anos_e_cidade_em_um_arquivo_so(tmp_path):
 
 
 def test_enter_baixa_o_ano_mais_recente_e_ano_errado_pergunta_de_novo(tmp_path):
-    texto = _rodar(tmp_path, ["pib", "1", "s", "1990", "", "", "sair"], _ibge)
+    texto = _rodar(tmp_path, ["pib", "1", "1", "s", "1990", "", "sair"], _ibge)
     assert "Escreva anos entre 2002 e 2023" in texto
     assert pd.read_csv(tmp_path / "ibge_pib_cidades_2023.csv")["reference_year"].unique().tolist() == [2023]
 

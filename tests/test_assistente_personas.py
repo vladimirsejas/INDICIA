@@ -166,7 +166,7 @@ def arquivo_populacao(tmp_path, monkeypatch):
 def test_jornada_completa_pessoa_leiga_escolhe_e_localiza_cidade(
     cidade, trecho, arquivo_populacao, tmp_path
 ):
-    respostas = iter(["2", "1", "sim", cidade, "voltar", "sair"])
+    respostas = iter(["2", "1", "2", cidade, "sim", "voltar", "sair"])
     mensagens = []
     assistente(
         input_fn=lambda _prompt: next(respostas),
@@ -182,7 +182,7 @@ def test_jornada_completa_pessoa_leiga_escolhe_e_localiza_cidade(
 def test_jornada_completa_cidade_inexistente_permite_voltar_sem_travar(
     arquivo_populacao, tmp_path
 ):
-    respostas = iter(["2", "1", "sim", "Cidade que não existe", "voltar", "sair"])
+    respostas = iter(["2", "1", "2", "Cidade que não existe", "voltar", "voltar", "sair"])
     mensagens = []
     assistente(
         input_fn=lambda _prompt: next(respostas),

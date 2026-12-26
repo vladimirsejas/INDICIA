@@ -732,7 +732,35 @@ def _ler_lista_de_cidades(dados: bytes) -> list[dict]:
     } for item in itens]
 
 
-def _perguntar_cidade(pasta, input_fn, output_fn, http_get):
+PALAVRAS_BRASIL = {"1", "brasil", "brasil inteiro", "o brasil", "o brasil inteiro", "todo o brasil", "pais inteiro", "tudo"}
+
+
+def _perguntar_brasil_ou_cidade(pasta, input_fn, output_fn, http_get):
+    """Devolve (nome, código), None para o Brasil inteiro, "voltar" ou "sair"."""
+    while True:
+        resposta = input_fn(
+            "O que você quer baixar? Escreva 1 para o Brasil inteiro ou 2 para uma cidade, "
+            "e aperte Enter: "
+        )
+        escolha = _comando(_numero(resposta))  # "um", "1." e "opção 2" também valem
+        if escolha in {"sair", "voltar"}:
+            return escolha
+        if escolha in PALAVRAS_NAO:
+            return "voltar"
+        if escolha in PALAVRAS_BRASIL:
+            return None
+        if not escolha or escolha in {"ajuda", "?"} or "nao sei" in escolha:
+            output_fn("1 traz todas as cidades do país em um arquivo. 2 traz só a cidade que "
+                      "você disser. Escreva 1 ou 2.")
+            continue
+        # quem já escreve o nome da cidade aqui não precisa escrever de novo
+        nome = None if escolha in {"2", "cidade", "uma cidade"} else resposta
+        cidade = _perguntar_cidade(pasta, input_fn, output_fn, http_get, nome)
+        if cidade != "voltar":
+            return cidade
+
+
+def _perguntar_cidade(pasta, input_fn, output_fn, http_get, primeira=None):
     """Antes de baixar. Devolve (nome, código), None para o Brasil, "voltar" ou "sair".
 
     Só a lista de nomes e códigos é consultada aqui; os dados vêm depois, da cidade escolhida.
@@ -741,15 +769,17 @@ def _perguntar_cidade(pasta, input_fn, output_fn, http_get):
 
     lista = None
     while True:
-        resposta = input_fn(
-            "De qual cidade? Escreva o nome dela (exemplo: Campinas) e aperte Enter. "
-            "Só ela será baixada. Para o Brasil inteiro, só aperte Enter: "
-        )
+        resposta, primeira = (primeira, None) if primeira is not None else (input_fn(
+            "Qual cidade? Escreva o nome dela (exemplo: Campinas) e aperte Enter "
+            "(ou 'voltar'/'sair'): "
+        ), None)
         procurado = _comando(resposta)
         if procurado in {"sair", "voltar"}:
             return procurado
-        if procurado in {""} | PALAVRAS_NAO:
+        if procurado in PALAVRAS_BRASIL - {"1"}:
             return None
+        if procurado in {""} | PALAVRAS_NAO:
+            return "voltar"
         if procurado == "ajuda":
             output_fn("Escreva o nome de uma cidade, como Rio Claro, ou 'voltar' para continuar.")
             continue
@@ -767,7 +797,7 @@ def _perguntar_cidade(pasta, input_fn, output_fn, http_get):
                 lista = pd.DataFrame(_ler_lista_de_cidades(guardado.path.read_bytes()))
             except Exception:
                 output_fn("Não consegui buscar os nomes das cidades no IBGE agora. Tente o nome "
-                          "de novo, escreva voltar, ou aperte Enter para o Brasil inteiro.")
+                          "de novo, ou escreva brasil para baixar o país inteiro.")
                 continue
         completos = lista["municipality_name"].map(_sem_acento)
         cidades = completos.str.replace(r"\s+-\s+[a-z]{2}$", "", regex=True)
@@ -1171,8 +1201,7 @@ def assistente(
         output_fn("\n" + "\n".join(linhas_da_ficha(record)))
         if record.dataset_id in TABELAS_POR_CIDADE:
             output_fn(
-                "\nVocê pode baixar só a sua cidade ou o Brasil inteiro. Não precisa de "
-                "código: antes de baixar, eu pergunto o nome da cidade."
+                "\nVocê escolhe: o Brasil inteiro ou só uma cidade. Não precisa de código."
             )
 
         arguments = ["baixar", *record.source.split()]
@@ -1208,9 +1237,22 @@ def assistente(
                 index = arguments.index(option)
                 arguments[index + 1] = str(Path(pasta).expanduser())
 
+        cidade = None
+        o_que_baixar = ""
+        if record.dataset_id in TABELAS_POR_CIDADE:
+            pasta_da_cidade = Path(pasta).expanduser() if pasta is not None else Path("./dados")
+            cidade = _perguntar_brasil_ou_cidade(pasta_da_cidade, input_fn, output_fn, http_get)
+            if cidade == "sair":
+                output_fn("Assistente encerrado.")
+                return
+            if cidade == "voltar":
+                output_fn("Voltando à seleção do catálogo.")
+                continue
+            o_que_baixar = " os dados do Brasil inteiro" if cidade is None else f" os dados de {cidade[0]}"
+
         confirmation = _confirmar(
             input_fn, output_fn,
-            "Posso baixar? Escreva a letra s (sim) ou n (não) e aperte Enter "
+            f"Posso baixar{o_que_baixar}? Escreva a letra s (sim) ou n (não) e aperte Enter "
             "(ou 'voltar'/'sair'): ",
         )
         if confirmation == "sair":
@@ -1274,17 +1316,6 @@ def assistente(
                 output_fn(f"Os arquivos estão em: {destination.resolve()}")
             output_fn("\nPronto. Quer mais alguma coisa? Escolha de novo ou escreva sair.")
             continue
-
-        cidade = None
-        if record.dataset_id in TABELAS_POR_CIDADE:
-            pasta_da_cidade = Path(pasta).expanduser() if pasta is not None else Path("./dados")
-            cidade = _perguntar_cidade(pasta_da_cidade, input_fn, output_fn, http_get)
-            if cidade == "sair":
-                output_fn("Assistente encerrado.")
-                return
-            if cidade == "voltar":
-                output_fn("Voltando à seleção do catálogo.")
-                continue
 
         output_fn("Baixando... pode demorar alguns minutos. Não feche esta janela.")
         try:
@@ -1361,7 +1392,8 @@ def assistente(
                 if ja_existia:
                     output_fn(f"Você já tinha baixado este arquivo: {nome}")
                 else:
-                    output_fn(f"Deu certo: {nome} ({receipt['rows']} linhas).")
+                    quantas = "1 linha" if receipt["rows"] == 1 else f"{receipt['rows']} linhas"
+                    output_fn(f"Deu certo: {nome} ({quantas}).")
                     _resumir_download(receipt["csv"], lambda _caminho: None)
                 output_fn(
                     "Ele vai para a pasta Downloads do seu computador assim que as perguntas "
