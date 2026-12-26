@@ -57,7 +57,7 @@ def test_sim_connector_preserves_columns_checks_exact_file_and_caches(tmp_path, 
     ]
     assert versions == ["pysus"]
     assert result.provenance["pysus_version"] == "2.12.4"
-    assert result.provenance["live_status"] == "não testado ao vivo"
+    assert result.provenance["live_status"] == "consulta não conferida individualmente"
     assert result.provenance["columns_transformed_by_indicia"] is False
     assert result.provenance["raw_microdata"] is True
     assert "DuckLake" in result.provenance["source_description"]
@@ -94,7 +94,7 @@ def test_sinasc_connector_uses_exact_dn_file_and_records_provenance(tmp_path, mo
         ("sinasc", "SP", 2022, True, True),
     ]
     assert result.provenance["accepted_pysus_file"] == "DNSP2022.parquet"
-    assert result.provenance["live_status"] == "não testado ao vivo"
+    assert result.provenance["live_status"] == "consulta não conferida individualmente"
 
 
 @pytest.mark.parametrize(
