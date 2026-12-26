@@ -71,6 +71,7 @@ jobs:
             else
               falhas=$((falhas + 1))
               motivo="$(grep -v '^[[:space:]]*$' "$registro" | tail -n 1)"
+              motivo="${motivo##*\[s/N\] }"
               echo "::warning title=Fonte ao vivo falhou::$nome: $motivo"
               echo "- FALHOU: $nome ($motivo)" >> "$GITHUB_STEP_SUMMARY"
             fi
