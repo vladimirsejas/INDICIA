@@ -184,5 +184,11 @@ def render_research_markdown(report: dict[str, Any]) -> str:
                   f"- Fingerprint do manifesto: {report['provenance']['content_fingerprint']}"])
     lines.extend([f"- Arquivo {name} — SHA-256 {digest}"
                   for name, digest in report["provenance"]["input_fingerprints"].items()])
+    environment = report["provenance"].get("environment", {})
+    if environment:
+        libraries = ", ".join(f"{name} {number}"
+                              for name, number in environment.get("libraries", {}).items())
+        lines.append(f"- Ambiente: Python {environment['python_version']}"
+                     + (f"; {libraries}" if libraries else ""))
     lines.extend(["", report["interpretation_warning"], ""])
     return "\n".join(lines)

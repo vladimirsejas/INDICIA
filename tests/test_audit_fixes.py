@@ -89,3 +89,13 @@ def test_fingerprint_does_not_depend_on_python_version(monkeypatch):
     second = create_manifest(scenario_metadata=[{"id": "a"}])
     assert first["content_fingerprint"] == second["content_fingerprint"]
     assert second["environment"]["python_version"] == "3.10.0"
+
+
+def test_manifest_records_library_versions_outside_fingerprint(monkeypatch):
+    from indicia import provenance
+
+    first = provenance.create_manifest(scenario_metadata=[])
+    assert {"numpy", "pandas", "statsmodels"} <= set(first["environment"]["libraries"])
+    monkeypatch.setattr(provenance, "_library_versions", lambda: {"numpy": "0.0"})
+    second = provenance.create_manifest(scenario_metadata=[])
+    assert second["content_fingerprint"] == first["content_fingerprint"]

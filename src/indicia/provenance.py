@@ -4,6 +4,7 @@ import json
 import math
 import platform
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Mapping
 from . import __version__
 
@@ -34,6 +35,16 @@ def canonical_json(value: Any) -> str:
 def content_fingerprint(value: Any) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
+def _library_versions() -> dict:
+    """Versões instaladas das bibliotecas que fazem as contas."""
+    found = {}
+    for name in ("numpy", "pandas", "scipy", "statsmodels"):
+        try:
+            found[name] = version(name)
+        except PackageNotFoundError:
+            continue
+    return found
+
 def create_manifest(
     *,
     scenario_metadata: list[Mapping[str, Any]],
@@ -50,6 +61,7 @@ def create_manifest(
         **payload,
         "content_fingerprint": content_fingerprint(payload),
         "environment": {"python_version": platform.python_version(),
+                        "libraries": _library_versions(),
                         "note": "Ambiente registrado fora da impressão digital, para que ela não mude entre versões do Python."},
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "note": "Fingerprint covers recorded JSON metadata (not the Python environment); callers must supply hashes for input files.",
