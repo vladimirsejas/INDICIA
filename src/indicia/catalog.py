@@ -89,7 +89,8 @@ CONFIRMADO: dict[str, dict[str, str]] = {
         "fonte": f"{_METADADOS_SIDRA.format('4709')} e {_METADADOS_SIDRA.format('5938')}"},
     "bcb_sgs_4390_2020_2024": {
         "responsavel": "Banco Central do Brasil/Demab", "periodicidade": "mensal",
-        "periodo": "desde 31/07/1986", "verificado_em": "25/12/2026",
+        "periodo": "desde 31/07/1986", "territorio": "Brasil (taxa nacional)",
+        "verificado_em": "25/12/2026",
         "fonte": "https://dadosabertos.bcb.gov.br/dataset/4390-taxa-de-juros---selic-acumulada-no-mes"},
     "ipea_precos12_ipca12": {
         "responsavel": "IPEA (fonte primária: IBGE/SNIPC)", "periodicidade": "mensal",
