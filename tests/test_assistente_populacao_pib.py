@@ -109,7 +109,7 @@ def test_assistente_pergunta_a_cidade_antes_e_baixa_so_ela(tmp_path, monkeypatch
             {"NC": "6", "V": valor, "D1C": "3543907", "D1N": "Rio Claro (SP)", "D2C": variavel},
         ]).encode("utf-8")
 
-    responses = iter(["população e pib", "1", "sim", "1", "Rio Claro"])
+    responses = iter(["população e pib", "1", "Rio Claro", "sim", "1"])
     delivered = []
     messages = []
     modulo.assistente(
