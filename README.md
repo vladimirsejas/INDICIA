@@ -1,4 +1,14 @@
 # INDICIA
+
+## ▶ [CLIQUE AQUI PARA USAR O INDICIA](https://colab.research.google.com/github/vladimirsejas/INDICIA/blob/main/notebooks/INDICIA.ipynb)
+
+[![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vladimirsejas/INDICIA/blob/main/notebooks/INDICIA.ipynb)
+
+**Não precisa baixar nem instalar nada.** Abre no seu navegador; só é preciso ter uma conta Google.
+
+1. Clique no link acima.
+2. Aperte o ▶ do **Passo 1** e espere aparecer "Pronto!". Se o Google avisar que o notebook não é dele, escolha **Executar assim mesmo**.
+3. Aperte o ▶ do **Passo 2** e responda às perguntas.
 ## Dados públicos do Brasil, sem complicação
 
 Precisa de dados do IBGE, do Banco Central, do Ipea ou do DATASUS e não sabe por onde começar? O INDICIA pergunta o que você quer, baixa o arquivo e guarda um comprovante de onde ele veio.
@@ -7,11 +17,7 @@ Precisa de dados do IBGE, do Banco Central, do Ipea ou do DATASUS e não sabe po
 
 INDICIA é uma ferramenta local e uma biblioteca Python para consultar fontes públicas, baixar dados sob demanda, guardar respostas em cache e registrar a origem dos arquivos. A aquisição pela CLI exige confirmação antes de consultar a instituição.
 
-## Usar no navegador, sem instalar
-
-[![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vladimirsejas/INDICIA/blob/main/notebooks/INDICIA.ipynb)
-
-Clique no botão e aperte o ▶ de cada passo. É preciso ter uma conta Google.
+## Como o assistente guarda os arquivos no Colab
 
 No Colab, antes de iniciar o download, o assistente pergunta onde guardar o arquivo: na pasta **Downloads do computador** ou somente na **nuvem do Google**. A tela não mostra caminhos internos da nuvem. O progresso interno do PySUS é suprimido para não ocupar a tela enquanto o assistente conversa. O uso real e repetido desse fluxo no Colab ainda está em teste; não o considere validado.
 
