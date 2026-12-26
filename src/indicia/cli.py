@@ -281,7 +281,7 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
                 print("Nenhuma fonte encontrada. Tente outra palavra ou consulte os catálogos oficiais.")
             else:
                 for record in records:
-                    status = "testado ao vivo" if record.live_tested else "não testado ao vivo"
+                    status = "testado ao vivo (só nos casos listados no README)" if record.live_tested else "não testado ao vivo"
                     print(
                         f"Tema: {record.theme}\n"
                         f"Fonte: {record.institution}\n"

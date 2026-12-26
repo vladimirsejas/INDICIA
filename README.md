@@ -105,7 +105,7 @@ Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos ofi
 
 ## Catálogo organizado por tema
 
-Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano. As fichas de referência usam AC/2022 e permanecem marcadas como **não testadas ao vivo para esses parâmetros**. Houve execuções manuais bem-sucedidas do assistente registradas acima para SIM AC/2013 e SINASC AC/2021; elas não validam todas as combinações de UF e ano. População e Economia mantêm seus itens existentes.
+Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano. Os dois foram testados ao vivo em alguns estados e anos, registrados acima; isso não valida todas as combinações de UF e ano. População e Economia mantêm seus itens existentes.
 
 A listagem textual é agrupada por tema, e a saída JSON de `indicia catalog list --json` mantém o campo `theme` em cada registro. A busca também considera o tema do item.
 
@@ -126,7 +126,7 @@ Para usar outra pasta fora do fluxo automático do Colab, a função também ace
 
 ### Nota de privacidade sobre os microdados do SIM e do SINASC
 
-SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySUS em CSV sem decodificar, renomear, recodificar, filtrar ou transformar variáveis. Não tente identificar pessoas, reidentificar registros ou cruzar informações com essa finalidade. Foram relatadas execuções manuais do assistente para SIM AC/2013 e SINASC AC/2021. As fichas de referência do catálogo, configuradas para AC/2022, continuam marcadas como não testadas ao vivo para esses parâmetros; nenhuma dessas verificações valida todas as combinações de UF e ano.
+SIM e SINASC contêm microdados. O INDICIA grava as colunas retornadas pelo PySUS em CSV sem decodificar, renomear, recodificar, filtrar ou transformar variáveis. Não tente identificar pessoas, reidentificar registros ou cruzar informações com essa finalidade. Os testes ao vivo cobrem só os estados e anos registrados acima; não validam todas as combinações de UF e ano.
 
 ## Entenda seus dados — SIM
 
@@ -187,7 +187,7 @@ Pesquise por palavras em português ou sem acentos. A busca ignora maiúsculas/m
 
 O catálogo identifica separadamente os registros testados ao vivo e os itens apenas cadastrados com referência oficial. Um item marcado como **não testado ao vivo** não deve ser tratado como consulta validada; confira o link oficial antes de baixar e interpretar os dados.
 
-As quatro consultas efetivamente testadas ao vivo em 24/12/2026 são:
+Quatro consultas pela linha de comando foram testadas ao vivo em 24/12/2026 (as do assistente estão na seção anterior):
 
 | Fonte | Código e parâmetros testados | Registros | Comando |
 |---|---|---:|---|
@@ -218,7 +218,7 @@ O conteúdo é gravado em arquivo temporário na pasta de destino. Só depois de
 
 ## Limites desta versão
 
-- Os testes reais registrados cobrem somente as quatro consultas listadas na seção de validação ao vivo; outras tabelas, séries, intervalos e recortes não estão implicitamente validados.
+- Os testes reais cobrem somente as consultas, estados e períodos registrados neste README; outras tabelas, séries, intervalos e recortes não estão implicitamente validados.
 - IPEA: somente séries numéricas.
 - Os conectores DATASUS estão limitados ao SIM e ao SINASC, por UF e ano; outros sistemas do DATASUS não estão implementados.
 - A interface gráfica Tkinter ainda não existe.
