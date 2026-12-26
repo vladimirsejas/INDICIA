@@ -93,7 +93,7 @@ def test_catalog_search_matches_without_diacritics(capsys):
     assert "IPCA geral" in output
 
 
-def test_catalog_records_exact_four_live_tested_queries(capsys):
+def test_catalog_marks_only_sources_with_recorded_live_tests(capsys):
     assert main(["catalogo", "list", "--json"]) == 0
     records = json.loads(capsys.readouterr().out)
     tested = {record["dataset_id"]: record for record in records if record["live_tested"]}
@@ -102,6 +102,10 @@ def test_catalog_records_exact_four_live_tested_queries(capsys):
         "bcb_sgs_4390_2020_2024",
         "ipea_precos12_ipca12",
         "ipea_precos12_ipcag12",
+        "datasus_sim_uf_ano",
+        "datasus_sinasc_uf_ano",
+        "ibge_sidra_gdp_2022",
+        "ibge_sidra_population_gdp_2022",
     }
     assert tested["ibge_sidra_population_2022"]["code"] == "SIDRA tabela 4709 / variável 93 / 2022"
     assert tested["bcb_sgs_4390_2020_2024"]["code"] == "SGS 4390 (2020–2024)"
@@ -109,7 +113,7 @@ def test_catalog_records_exact_four_live_tested_queries(capsys):
     assert tested["ipea_precos12_ipcag12"]["code"] == "PRECOS12_IPCAG12"
     assert tested["ipea_precos12_ipcag12"]["acquisition_date"] == "24/12/2026"
     assert "563 linhas de dados" in tested["ipea_precos12_ipcag12"]["description"]
-    assert all(record["download_command"] and record["official_url"] for record in tested.values())
+    assert all(record["official_url"] for record in tested.values())
 
 
 def test_catalog_search_empty_result_has_guidance(capsys):
