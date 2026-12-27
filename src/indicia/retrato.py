@@ -66,6 +66,16 @@ def _soma(df: pd.DataFrame, valor: str, nome: str) -> pd.DataFrame:
             .rename(columns={"_v": nome}))
 
 
+# Contagens de estrutura: o TabNet esconde a cidade que tem zero. Pedimos as linhas zeradas,
+# em que a própria fonte escreve "-" (legenda: "Dado numérico igual a 0").
+COM_LINHAS_ZERADAS = {"leitos": "leitos", "cnes": "estabelecimentos"}
+
+
+def zeros_declarados(df: pd.DataFrame, coluna: str) -> pd.DataFrame:
+    """Só o "-" escrito pela fonte vira 0; cidade ausente ou outro texto continua vazio."""
+    return df.assign(**{coluna: df[coluna].mask(df[f"{coluna}_fonte"] == "-", "0")})
+
+
 def _por_categoria(df: pd.DataFrame, categoria: str, valor: str, prefixo: str) -> pd.DataFrame:
     df = df.assign(_v=_numero(df[valor]))
     aberta = df.groupby([*_CHAVE, categoria])["_v"].sum(min_count=1).unstack(categoria)
@@ -142,7 +152,10 @@ def _pedido(bloco: Bloco, anos: list[int], codigos: list[str]) -> tuple[str, dic
     faixa = ",".join(map(str, anos))
     valores = {"anos": faixa, **dict(bloco.extras)}
     valores["municipios" if bloco.fonte in {"receita", "gasto"} else "municipio"] = ",".join(codigos)
-    return montar_pedido(bloco.fonte, valores)
+    fonte, pedido = montar_pedido(bloco.fonte, valores)
+    if bloco.fonte in COM_LINHAS_ZERADAS:
+        pedido["zeradas"] = True
+    return fonte, pedido
 
 
 def baixar_bloco(bloco: Bloco, pasta: Path, anos: list[int], codigos: list[str],
@@ -171,6 +184,8 @@ def baixar_bloco(bloco: Bloco, pasta: Path, anos: list[int], codigos: list[str],
     # TabNet escreve 6 dígitos e as outras fontes 7: um código só por cidade
     de_seis = {c[:6]: c for c in codigos}
     tabela["municipality_code"] = tabela.municipality_code.str[:6].map(de_seis)
+    if bloco.fonte in COM_LINHAS_ZERADAS:
+        tabela = zeros_declarados(tabela, COM_LINHAS_ZERADAS[bloco.fonte])
     frame = bloco.resumir(tabela)
     if frame.empty or len(frame.columns) <= len(_CHAVE):
         raise DataValidationError("a fonte não tem número para essas cidades e anos")

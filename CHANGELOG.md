@@ -6,6 +6,7 @@
 - `--municipio` baixa só as cidades pedidas nas bases TabNet.
 - Novos comandos `retrato` e `parecidas`; telas no assistente para retrato, parecidas, grade e pacote.
 - Nenhuma dependência nova.
+- Cidades sem leito ou sem estabelecimento deixaram de sumir: o TabNet esconde linhas zeradas; agora são pedidas, e o "-" da fonte conta como zero nas comparações e no retrato.
 
 ## Não lançado — dados por município (27/12/2026)
 

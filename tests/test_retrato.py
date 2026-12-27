@@ -48,6 +48,14 @@ def _falso(provider, folder, **pedido):
         _gravar(folder, "pop", [{"municipality_code": c[:6], "reference_year": str(a),
                                  "populacao": str(100 * (i + 1))}
                                 for i, (c, _, _) in enumerate(CIDADES) for a in anos])
+    elif "leiintbr" in definicao:
+        # como a fonte: a cidade sem leito só aparece quando se pedem as linhas zeradas
+        linhas = [{"municipality_code": c[:6], "reference_year": str(anos[0]),
+                   "leitos": "50", "leitos_fonte": "50"} for c, _, _ in CIDADES[:3]]
+        if pedido.get("zeradas"):
+            linhas.append({"municipality_code": CIDADES[3][0][:6], "reference_year": str(anos[0]),
+                           "leitos": "", "leitos_fonte": "-"})
+        _gravar(folder, "leitos", linhas)
     elif "nvbr" in definicao:
         _gravar(folder, "nasc", [{"municipality_code": "354390", "reference_year": str(anos[0]),
                                   "nascidos_vivos": "0"}])
@@ -213,3 +221,18 @@ def test_colunas_por_categoria_deixam_vazio_o_que_falta():
     aberta = retrato._por_categoria(linhas, "rede", "ideb", "IDEB").set_index("reference_year")
     assert aberta.loc["2019", "IDEB: Estadual"] == 7.0
     assert pd.isna(aberta.loc["2023", "IDEB: Estadual"])
+
+
+def test_cidade_sem_leito_entra_como_zero_declarado_pela_fonte(tmp_path, sem_internet):
+    feito = parecidas.achar_parecidas("Rio Claro", "RJ", tmp_path,
+                                      criterios=("leitos_por_mil",))
+    assert len(feito["cidades"]) == 4
+    assert "fora da comparação: 0." in feito["texto"] and "entra como zero" in feito["texto"]
+    retrato_ = retrato.montar_retrato("Rio Claro", "RJ", [2021], tmp_path, blocos=["leitos"])
+    tabela = pd.read_csv(retrato_["tabela"], dtype=str).set_index("indicador")
+    assert tabela.loc["leitos de internacao", "2021"] == "0"
+
+
+def test_so_o_travessao_vira_zero():
+    df = pd.DataFrame({"leitos": ["", "", "3"], "leitos_fonte": ["-", "...", "3"]})
+    assert list(retrato.zeros_declarados(df, "leitos").leitos) == ["0", "", "3"]

@@ -15,7 +15,8 @@ from .data import DataValidationError
 from .fluxo import acquire_dataset
 from .history import record
 from .presets import montar_pedido
-from .retrato import achar_cidade, tabela_de_municipios
+from .retrato import (COM_LINHAS_ZERADAS, achar_cidade, tabela_de_municipios,
+                      zeros_declarados)
 
 CRITERIOS = {
     "populacao": "número de habitantes",
@@ -59,7 +60,11 @@ def indicadores_nacionais(criterios: tuple[str, ...], ano: int, pasta: Path,
         fonte, pedido = montar_pedido(ficha, {"anos": str(ano)})
         if ficha == "cnes":
             pedido["coluna"] = None
-        return _baixado(pasta, f"{apelido}_{ano}", fonte, http_get, avisar, **pedido)
+        if ficha not in COM_LINHAS_ZERADAS:
+            return _baixado(pasta, f"{apelido}_{ano}", fonte, http_get, avisar, **pedido)
+        tabela = _baixado(pasta, f"{apelido}_{ano}_com_zeros", fonte, http_get, avisar,
+                          zeradas=True, **pedido)
+        return zeros_declarados(tabela, COM_LINHAS_ZERADAS[ficha])
 
     populacao = None
     if set(criterios) & {"populacao", "pib_por_pessoa", "leitos_por_mil",
@@ -136,11 +141,17 @@ def achar_parecidas(nome: str, uf: str, pasta: str | Path, *, ano: int = 2021,
         numero += 1
     lista.to_csv(destino, index=False, encoding="utf-8", float_format="%.4f")
     usados = {c: (pesos or {}).get(c, 1) for c in criterios}
+    por_criterio = "; ".join(f"{CRITERIOS[c]}: {int(quadro[c].isna().sum())}"
+                             for c in criterios if quadro[c].isna().any())
     linhas = [f"CIDADES PARECIDAS COM {cidade['municipality_name'].upper()} ({uf.upper()}), {ano}",
               "", "Critérios (peso):",
               *[f"- {CRITERIOS[c]} ({p})" for c, p in usados.items()],
               f"Onde procurei: {({'uf': 'no mesmo estado', 'regiao': 'na mesma região'}).get(mesma, 'no Brasil todo')}.",
-              f"Cidades sem dado em algum critério, fora da comparação: {faltam}.", ""]
+              f"Cidades sem dado em algum critério, fora da comparação: {faltam}"
+              + (f" ({por_criterio})." if faltam else "."),
+              *(["Cidade sem leito ou sem estabelecimento entra como zero: é o que o DATASUS "
+                 "registra."] if set(criterios) & {"leitos_por_mil", "estabelecimentos_por_mil"}
+                else []), ""]
     for posicao, (_, linha) in enumerate(lista.iloc[1:].iterrows(), start=1):
         linhas.append(f"{posicao}. {linha.municipality_name} ({linha.uf}) — "
                       f"distância {linha.distancia:.2f}")

@@ -162,7 +162,8 @@ class TabnetConnector:
               conjunto: str = "tabnet", instituicao: str | None = None,
               abrir: str = "deftohtm.exe?",
               so_com_valor: bool = False,
-              quebras: list[dict] | None = None) -> ConnectorResult:
+              quebras: list[dict] | None = None,
+              zeradas: bool = False) -> ConnectorResult:
         if not re.fullmatch(r"[a-z0-9_]+(/[a-z0-9_{}]+)+\.def", definicao):
             raise DataValidationError("A definição deve ser como sia/cnv/qa{uf}.def.")
         if not base.startswith(("http://", "https://")) or not base.endswith("/"):
@@ -233,6 +234,8 @@ class TabnetConnector:
                             campos.append((nome, parte[1]))
                         else:
                             campos += [(nome, v) for v in fixos.get(nome, [TODAS])]
+                    if zeradas:  # a opção "Exibir linhas zeradas" do próprio formulário
+                        campos.append(("zeradas", "exibirlz"))
                     campos += [("formato", "prn"), ("mostre", "Mostra")]
                     corpo = _corpo(campos)
                     rotulo_parte = " ".join(filter(None, (uf or "BR", str(ano or ""),
