@@ -73,6 +73,14 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - A análise em si (`research.py`) não mudou. Nenhuma frase de causa.
 - Personas roteirizadas nas fases com tela nova (1, 5, 6, 7 e 8).
 
+## Dados por município (27/12/2026)
+
+Antes de escrever qualquer coisa, o rio foi lido e os 450 testes rodados. O que havia para o pedido:
+
+- **Pronto:** junção sem multiplicar linhas (inclusive município + ano, quando o segundo arquivo repete o município em vários anos), cache com resposta bruta e hash, `.origem.json`, histórico, comparação de versões (`mudancas.py`), porta de dicionários.
+- **Parcial:** o transporte aceitava um pedido pronto, mas não havia POST pelos conectores; o SIDRA recusava mais de um período; o diagnóstico da junção aparecia na tela e não era salvo.
+- **Inexistente:** TabNet, habilitações do CNES, atenção primária, planos de saúde, população por ano e idade, auditoria de integração.
+
 ## Medidas com 300 mil linhas (CSV de 16 MB, Windows, Python 3.14)
 
 | Operação | Tempo | Pico de memória |
