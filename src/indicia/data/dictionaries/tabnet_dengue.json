@@ -1,0 +1,59 @@
+{
+  "dictionary_id": "tabnet_dengue",
+  "version": 1,
+  "document": {
+    "title": "TabNet — SINAN, dengue",
+    "publisher": "Ministério da Saúde — DATASUS",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sinannet/cnv/denguebbr.def",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código do IBGE como a fonte informa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano de referência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do município",
+      "meaning": "Nome como a fonte escreve.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "casos_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "O valor como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "casos",
+      "meaning": "Casos prováveis, por município de residência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Ano do primeiro sintoma. Notificação não é a totalidade dos casos.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

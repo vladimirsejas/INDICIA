@@ -1,0 +1,50 @@
+{
+  "dictionary_id": "ipeadata_bolsa_familia",
+  "version": 1,
+  "document": {
+    "title": "Ipeadata — FAM_PBF e VAL_PBF",
+    "publisher": "IPEA",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://www.ipeadata.gov.br/api/odata4/Metadados('FAM_PBF')",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código do IBGE como a fonte informa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano de referência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "beneficios_dezembro": {
+      "name_pt": "Benefícios",
+      "meaning": "Número de benefícios em dezembro.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Auxílio Brasil entre 2021 e 2023.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "valor_dezembro_mil_reais": {
+      "name_pt": "Valor",
+      "meaning": "Valor total dos benefícios em dezembro, em R$ mil.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

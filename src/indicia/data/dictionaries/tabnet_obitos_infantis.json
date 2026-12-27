@@ -1,0 +1,59 @@
+{
+  "dictionary_id": "tabnet_obitos_infantis",
+  "version": 1,
+  "document": {
+    "title": "TabNet — SIM, óbitos infantis",
+    "publisher": "Ministério da Saúde — DATASUS",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sim/cnv/inf10br.def",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código do IBGE como a fonte informa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano de referência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do município",
+      "meaning": "Nome como a fonte escreve.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "obitos_infantis_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "O valor como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "obitos_infantis",
+      "meaning": "Óbitos de menores de 1 ano, por residência da mãe.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "É contagem, não taxa.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

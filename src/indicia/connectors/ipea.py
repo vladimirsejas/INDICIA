@@ -1,5 +1,6 @@
 """Conector para séries numéricas da API OData oficial do Ipeadata."""
 from __future__ import annotations
+import hashlib
 import json
 import re
 from typing import Callable
@@ -111,3 +112,48 @@ class IpeadataConnector:
             "live_status": "consulta não conferida individualmente",
         }
         return ConnectorResult(provenance["dataset_id"], self.institution, values_url, params, frame, provenance)
+
+    def fetch_municipal(self, *, anos: list[int], municipios: list[str] | None = None,
+                        series: tuple[str, ...] = ("FAM_PBF", "VAL_PBF")) -> ConnectorResult:
+        """Séries com nível "Municípios"; a fonte não filtra, então o recorte é feito aqui."""
+        nomes = {"FAM_PBF": "beneficios_dezembro", "VAL_PBF": "valor_dezembro_mil_reais"}
+        anos_texto, cidades = set(anos), {str(c) for c in municipios or []}
+        tabela, origens = None, []
+        for serie in series:
+            resultado = self.fetch(series_code=serie)
+            frame = resultado.frame
+            if "territory_level" not in frame.columns:
+                raise DataValidationError(f"A série {serie} não tem dados por município.")
+            frame = frame[frame.territory_level == "Municípios"]
+            frame = frame.assign(municipality_code=frame.territory_code.astype(str),
+                                 reference_year=frame.date.astype(str).str[:4].astype(int))
+            frame = frame[frame.reference_year.isin(anos_texto)]
+            if cidades:
+                frame = frame[frame.municipality_code.str[:6].isin({c[:6] for c in cidades})]
+            parte = frame[["municipality_code", "reference_year", "value"]].rename(
+                columns={"value": nomes.get(serie, serie)})
+            tabela = parte if tabela is None else tabela.merge(
+                parte, on=["municipality_code", "reference_year"], how="outer",
+                validate="one_to_one")
+            origens.append(resultado.provenance)
+        if tabela is None or tabela.empty:
+            raise DataValidationError("A fonte não tem esses anos ou municípios.")
+        tabela = tabela.sort_values(["municipality_code", "reference_year"]).reset_index(drop=True)
+        parametros = {"series": list(series), "anos": sorted(anos_texto),
+                      "municipios": sorted(cidades)}
+        dataset_id = "ipeadata_bolsa_familia_" + hashlib.sha256(
+            repr(parametros).encode()).hexdigest()[:8]
+        provenance = {
+            "dataset_id": dataset_id, "institution": self.institution,
+            "source_url": self.api_root, "parameters": parametros,
+            "file_sha256": hashlib.sha256("\n".join(
+                o["file_sha256"] for o in origens).encode()).hexdigest(),
+            "file_size_bytes": sum(o["file_size_bytes"] for o in origens),
+            "acquisition_date_utc": max(o["acquisition_date_utc"] for o in origens),
+            "served_from_cache": all(o["served_from_cache"] for o in origens),
+            "series_origem": origens,
+            "cuidado": "Valores de dezembro de cada ano. Entre 2021 e 2023 o programa se "
+                       "chamou Auxílio Brasil.",
+        }
+        return ConnectorResult(dataset_id, self.institution, self.api_root, parametros,
+                               tabela, provenance)

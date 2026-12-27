@@ -13,6 +13,8 @@ from .catalog import default_catalog, group_catalog_by_theme, search_catalog, av
 from .connectors.datasus import validate_request
 from .connectors.tabnet import BASE as TABNET_BASE
 from .package import build_integration_package
+from .parecidas import CRITERIOS, PADRAO, achar_parecidas
+from .retrato import NOMES_DOS_BLOCOS, comparar_cidades, montar_retrato
 from .presets import FICHAS, anos_de, lista, montar_pedido
 from .fluxo import acquire_dataset, save_connector_result
 _save_connector_result = save_connector_result
@@ -57,6 +59,11 @@ def _parser() -> argparse.ArgumentParser:
         ficha = FICHAS.get(nome, {})
         p = providers.add_parser(nome, help=ajuda)
         p.add_argument("--anos", required=True, help="Ex.: 2017-2024 ou 2019,2022.")
+        if ficha:
+            p.add_argument("--municipio", default="",
+                           help="Códigos do IBGE; baixa só essas cidades.")
+        if nome == "dengue":
+            p.add_argument("--mensal", action="store_true", help="Uma linha por mês.")
         if "definicao_uf" in ficha or nome == "tabnet":
             p.add_argument("--uf", default="",
                            help="Siglas separadas por vírgula; sem isto, o país inteiro.")
@@ -83,7 +90,27 @@ def _parser() -> argparse.ArgumentParser:
     gasto.add_argument("--municipios", default="", help="Códigos de 7 dígitos.")
     gasto.add_argument("--funcao", default="", help="Ex.: 10 (Saúde). Sem isto, todas as contas.")
     gasto.add_argument("--pasta", required=True, type=Path)
+    receita = providers.add_parser("receita", help="Receita municipal (SICONFI).")
+    receita.add_argument("--anos", required=True)
+    receita.add_argument("--uf", default=""); receita.add_argument("--municipios", default="")
+    receita.add_argument("--pasta", required=True, type=Path)
+    for nome, ajuda in (("emprego", "Emprego formal e empresas (CEMPRE)."),
+                        ("bolsa-familia", "Bolsa Família em dezembro de cada ano (Ipeadata).")):
+        p = providers.add_parser(nome, help=ajuda)
+        p.add_argument("--anos", required=True)
+        p.add_argument("--municipio", default="", help="Códigos de 7 dígitos.")
+        p.add_argument("--pasta", required=True, type=Path)
+    ideb = providers.add_parser("ideb", help="IDEB por município (INEP).")
+    ideb.add_argument("--etapa", default="anos_iniciais",
+                      choices=["anos_iniciais", "anos_finais", "ensino_medio"])
+    ideb.add_argument("--municipio", default="")
+    ideb.add_argument("--pasta", required=True, type=Path)
+    centro = providers.add_parser("localizacao", help="Centro e área de cada cidade (IBGE).")
+    centro.add_argument("--municipio", required=True)
+    centro.add_argument("--pasta", required=True, type=Path)
     for nome, ajuda in (("municipios", "Tabela oficial de municípios do IBGE."),
+                        ("area", "Área de cada município (IBGE)."),
+                        ("vizinhos", "Municípios vizinhos (IBGE)."),
                         ("regioes", "Regiões de Saúde de cada município.")):
         providers.add_parser(nome, help=ajuda).add_argument("--pasta", required=True, type=Path)
     hab = providers.add_parser("habilitacoes", help="Estabelecimentos habilitados no CNES.")
@@ -130,6 +157,22 @@ def _parser() -> argparse.ArgumentParser:
     grid.add_argument("--saida", required=True, type=Path)
     pack = commands.add_parser("pacote", help="Zip da grade com fontes, auditoria e somas.")
     pack.add_argument("grade", type=Path); pack.add_argument("--saida", type=Path, default=Path("."))
+    portrait = commands.add_parser("retrato", help="Tudo sobre uma cidade, ano a ano, com resumo.")
+    portrait.add_argument("cidade"); portrait.add_argument("uf")
+    portrait.add_argument("--anos", default="2019-2023")
+    portrait.add_argument("--so", default="", help=f"Só estes: {','.join(NOMES_DOS_BLOCOS)}")
+    portrait.add_argument("--pasta", type=Path, default=Path("dados"))
+    alike = commands.add_parser("parecidas", help="Cidades mais parecidas com a sua.")
+    alike.add_argument("cidade"); alike.add_argument("uf")
+    alike.add_argument("--ano", type=int, default=2021)
+    alike.add_argument("--criterios", default=",".join(PADRAO),
+                       help=f"Opções: {','.join(CRITERIOS)}")
+    alike.add_argument("--peso", action="append", default=[], metavar="CRITERIO=NUMERO")
+    alike.add_argument("--mesma", choices=["uf", "regiao", "brasil"], default="brasil")
+    alike.add_argument("--quantas", type=int, default=10)
+    alike.add_argument("--comparar", default="", help="Indicadores, como em retrato --so.")
+    alike.add_argument("--anos", default="2019-2023", help="Anos da comparação.")
+    alike.add_argument("--pasta", type=Path, default=Path("dados"))
     diff = commands.add_parser("comparar", help="O que mudou entre duas versões de um arquivo.")
     diff.add_argument("antigo", type=Path); diff.add_argument("novo", type=Path)
     study = commands.add_parser("estudar", help="Estudo exploratório da tabela de população e PIB.")
@@ -345,6 +388,38 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
                 print(f"- {nivel}: {texto}")
         print(f"Grade: {resultado['saida']}\nAuditoria: {resultado['relatorio']}")
         return 0 if resultado["situacao"] != "FALHOU" else 1
+    if args.command == "retrato":
+        if not _confirm(f"Baixar os dados de {args.cidade} ({args.uf}) para {args.pasta}? [s/N] ",
+                        input_fn):
+            return 1
+        r = montar_retrato(args.cidade, args.uf, anos_de(args.anos), args.pasta,
+                           blocos=lista(args.so), http_get=http_get,
+                           avisar=lambda texto: print(texto, file=sys.stderr))
+        print(r["texto"])
+        print(f"Tabela: {r['tabela']}\nResumo: {r['resumo']}\nAuditoria: {r['auditoria']}")
+        return 0
+    if args.command == "parecidas":
+        if not _confirm(f"Baixar os dados das cidades para {args.pasta}? [s/N] ", input_fn):
+            return 1
+        pesos = {}
+        for item in args.peso:
+            nome, _, numero = item.partition("=")
+            try:
+                pesos[nome.strip()] = float(numero.replace(",", "."))
+            except ValueError as exc:
+                raise DataValidationError("Escreva o peso como CRITERIO=NUMERO.") from exc
+        avisar = lambda texto: print(texto, file=sys.stderr)  # noqa: E731
+        r = achar_parecidas(args.cidade, args.uf, args.pasta, ano=args.ano,
+                            criterios=tuple(lista(args.criterios)), pesos=pesos,
+                            mesma=args.mesma, quantas=args.quantas, http_get=http_get,
+                            avisar=avisar)
+        print(r["texto"])
+        print(f"Tabela: {r['tabela']}")
+        if args.comparar:
+            c = comparar_cidades(r["cidades"], lista(args.comparar), anos_de(args.anos),
+                                 args.pasta / "comparacao", http_get=http_get, avisar=avisar)
+            print(f"Comparação: {c['tabela']}\nAuditoria: {c['auditoria']}")
+        return 0
     if args.command == "pacote":
         print(f"Pacote: {build_integration_package(args.grade, args.saida)}")
         return 0

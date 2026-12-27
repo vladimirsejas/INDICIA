@@ -167,7 +167,8 @@ def fetch_url_bytes(
         except (TimeoutError, socket.timeout):
             last_failure = ("timeout", None)
         except URLError as exc:
-            if _is_timeout_reason(exc.reason):
+            # conexão derrubada no meio (o INEP faz isso) também merece nova tentativa
+            if _is_timeout_reason(exc.reason) or isinstance(exc.reason, ConnectionResetError):
                 last_failure = ("timeout", None)
             else:
                 raise AcquisitionError(

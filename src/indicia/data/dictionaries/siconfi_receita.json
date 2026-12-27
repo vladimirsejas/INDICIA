@@ -1,0 +1,68 @@
+{
+  "dictionary_id": "siconfi_receita",
+  "version": 1,
+  "document": {
+    "title": "SICONFI — DCA, Anexo I-C (Receitas)",
+    "publisher": "Tesouro Nacional",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/dca",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código do IBGE como a fonte informa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano de referência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "coluna": {
+      "name_pt": "Coluna",
+      "meaning": "Receita bruta ou dedução, como a fonte escreve.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "conta": {
+      "name_pt": "Conta",
+      "meaning": "Conta como a fonte escreve.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Há totais e subcontas juntos: não somar tudo.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "cod_conta": {
+      "name_pt": "Código",
+      "meaning": "Identificador informado pela API.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "__value__": {
+      "name_pt": "Valor",
+      "meaning": "Reais correntes.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

@@ -1,5 +1,12 @@
 # Mudanças
 
+## Não lançado — retrato e cidades parecidas (27/12/2026)
+
+- Bases novas por município: óbitos, óbitos infantis e por causas externas, nascidos vivos, dengue, emprego e empresas (CEMPRE), Bolsa Família (Ipeadata), receita (SICONFI), IDEB, área, vizinhos e localização (IBGE).
+- `--municipio` baixa só as cidades pedidas nas bases TabNet.
+- Novos comandos `retrato` e `parecidas`; telas no assistente para retrato, parecidas, grade e pacote.
+- Nenhuma dependência nova.
+
 ## Não lançado — dados por município (27/12/2026)
 
 - Baixar: bases TabNet descritas por fichas (SIA, população total e por idade, estabelecimentos, leitos, leitos de UTI, equipamentos, médicos, Região de Saúde, planos da ANS); habilitações do CNES com o município de cada unidade; Atenção Primária (e-Gestor, séries `ab` e `aps` separadas); gasto municipal por função (SICONFI); tabela de municípios do IBGE e Regiões de Saúde. Mesmo cache, `.origem.json` e histórico.

@@ -7,7 +7,7 @@ from importlib.resources import files
 from .connectors.tabnet import UFS
 from .data import DataValidationError
 
-_CAMPOS = ("definicao", "coluna", "conteudo", "separar", "mes", "base", "abrir", "valor",
+_CAMPOS = ("definicao", "linha", "coluna", "conteudo", "separar", "mes", "base", "abrir", "valor",
            "so_com_valor", "conjunto", "instituicao", "quebras")
 
 
@@ -55,11 +55,24 @@ def montar_pedido(fonte: str, valores: dict) -> tuple[str, dict]:
     if fonte == "aps":
         return "aps", {"serie": valores["serie"], "anos": anos_de(valores["anos"]),
                        "mes": int(valores.get("mes") or 12)}
+    if fonte in {"gasto", "receita"}:
+        anexo = {"anexo": "I-C"} if fonte == "receita" else {}
+        return "siconfi", {"anos": anos_de(valores["anos"]), "ufs": _ufs(valores.get("uf")),
+                           "codigos": lista(valores.get("municipios") or ""),
+                           "funcoes": lista(valores.get("funcao") or ""), **anexo}
+    if fonte in {"emprego", "bolsa-familia"}:
+        return fonte, {"anos": anos_de(valores["anos"]),
+                       "municipios": lista(valores.get("municipio") or "")}
+    if fonte == "ideb":
+        return "ideb", {"etapa": valores.get("etapa") or "anos_iniciais",
+                        "municipios": lista(valores.get("municipio") or "")}
+    if fonte == "localizacao":
+        return "territorio", {"tabela": fonte, "codigos": lista(valores.get("municipio") or "")}
     if fonte == "gasto":
         return "siconfi", {"anos": anos_de(valores["anos"]), "ufs": _ufs(valores.get("uf")),
                            "codigos": lista(valores.get("municipios") or ""),
                            "funcoes": lista(valores.get("funcao") or "")}
-    if fonte in {"municipios", "regioes"}:
+    if fonte in {"municipios", "regioes", "area", "vizinhos"}:
         return "territorio", {"tabela": fonte}
     pedido = dict(PRESETS.get(fonte, {}))
     pedido["anos"] = anos_de(valores["anos"])
@@ -80,6 +93,12 @@ def montar_pedido(fonte: str, valores: dict) -> tuple[str, dict]:
         pedido["filtros"] = {ficha["separar"]: lista(valores[ficha["filtro_pedido"]])}
     if fonte == "populacao":
         pedido["coluna"] = valores.get("por") or None
+    if fonte == "dengue" and valores.get("mensal"):
+        pedido["coluna"] = "Mês 1º Sintoma(s)"
+    if valores.get("municipio"):
+        # só a cidade pedida: a fonte já devolve menos dados
+        cidades = [c[:6] for c in lista(valores["municipio"])]
+        pedido["filtros"] = {**pedido.get("filtros", {}), pedido.get("linha", "Município"): cidades}
     return "tabnet", pedido
 
 

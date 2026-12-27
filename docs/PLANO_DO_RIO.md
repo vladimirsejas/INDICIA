@@ -73,6 +73,10 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - A análise em si (`research.py`) não mudou. Nenhuma frase de causa.
 - Personas roteirizadas nas fases com tela nova (1, 5, 6, 7 e 8).
 
+## Retrato e cidades parecidas (27/12/2026)
+
+As telas de grade e pacote no assistente, que faltavam, entraram junto com o retrato e as cidades parecidas. Limites: PIB termina no último ano publicado pelo IBGE; o Bolsa Família é o retrato de dezembro; o IDEB sai a cada dois anos; a localização é o centro do território.
+
 ## Dados por município (27/12/2026)
 
 Antes de escrever qualquer coisa, o rio foi lido e os 450 testes rodados. O que havia para o pedido:
@@ -92,7 +96,7 @@ Decisões:
 - A auditoria mede cobertura, não correção; nome nunca liga registros.
 - Conferido ao vivo em 27/12/2026: Rio Claro (354390), procedimento 0301060096, 2017–2024, e 729 UPAs (407 qualificadas, 322 só habilitadas) em 497 municípios.
 
-O que não deu: a grade e o pacote não têm tela no assistente; o gasto de todo o país leva muitas horas e não foi rodado inteiro; a definição oficial das colunas do e-Gestor e da ANS não foi lida.
+O que não deu: o gasto de todo o país leva muitas horas e não foi rodado inteiro; a definição oficial das colunas do e-Gestor e da ANS não foi lida.
 
 ## Medidas com 300 mil linhas (CSV de 16 MB, Windows, Python 3.14)
 

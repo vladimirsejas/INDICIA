@@ -1,0 +1,77 @@
+{
+  "dictionary_id": "ibge_cempre",
+  "version": 1,
+  "document": {
+    "title": "SIDRA — CEMPRE, tabelas 1685 e 9509",
+    "publisher": "IBGE",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://servicodados.ibge.gov.br/api/v3/agregados/9509/metadados",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código do IBGE como a fonte informa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano de referência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "unidades_locais": {
+      "name_pt": "Unidades locais",
+      "meaning": "Número de unidades locais.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "empresas_e_organizacoes": {
+      "name_pt": "Empresas",
+      "meaning": "Número de empresas e outras organizações atuantes.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "pessoal_ocupado": {
+      "name_pt": "Pessoal ocupado",
+      "meaning": "Pessoal ocupado total (pessoas).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "pessoal_assalariado": {
+      "name_pt": "Assalariados",
+      "meaning": "Pessoal ocupado assalariado (pessoas).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "salario_medio_mensal_reais": {
+      "name_pt": "Salário médio",
+      "meaning": "Salário médio mensal em reais.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Valores correntes. Série 1685 até 2021; 9509 a partir de 2022.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

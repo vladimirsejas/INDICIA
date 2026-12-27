@@ -186,6 +186,93 @@
    "valor": "beneficiarios",
    "conjunto": "tabnet_planos",
    "instituicao": "Agência Nacional de Saúde Suplementar (ANS)"
+  },
+  {
+   "chave": "obitos",
+   "catalogo_id": "sim_obitos_municipio",
+   "nome": "Óbitos por município de residência (SIM)",
+   "nome_simples": "Mortes em cada cidade, por ano",
+   "descricao": "Total de óbitos por cidade onde a pessoa morava, via TabNet.",
+   "unidade": "município e ano",
+   "limitacao": "Anos recentes podem ser preliminares.",
+   "exemplo": {
+    "anos": "2019-2023"
+   },
+   "definicao": "sim/cnv/obt10br.def",
+   "conteudo": "Óbitos p/Residênc",
+   "valor": "obitos",
+   "conjunto": "tabnet_obitos",
+   "instituicao": "Ministério da Saúde — DATASUS (SIM)"
+  },
+  {
+   "chave": "obitos-violentos",
+   "catalogo_id": "sim_obitos_externos",
+   "nome": "Óbitos por causas externas e tipo (SIM)",
+   "nome_simples": "Mortes violentas e por acidentes em cada cidade",
+   "descricao": "Acidentes, suicídios, agressões e outras causas externas, uma coluna por tipo.",
+   "unidade": "município, ano e tipo de causa",
+   "limitacao": "Causas externas incluem acidentes; homicídios estão no grupo de agressões.",
+   "exemplo": {
+    "anos": "2019-2023"
+   },
+   "definicao": "sim/cnv/ext10br.def",
+   "coluna": "Grande Grupo CID10",
+   "conteudo": "Óbitos p/Residênc",
+   "valor": "obitos",
+   "conjunto": "tabnet_obitos_externos",
+   "instituicao": "Ministério da Saúde — DATASUS (SIM)"
+  },
+  {
+   "chave": "obitos-infantis",
+   "catalogo_id": "sim_obitos_infantis",
+   "nome": "Óbitos infantis por município de residência (SIM)",
+   "nome_simples": "Mortes de bebês (menores de 1 ano) em cada cidade",
+   "descricao": "Óbitos de menores de 1 ano, via TabNet.",
+   "unidade": "município e ano",
+   "limitacao": "Número de mortes, não a taxa; anos recentes podem ser preliminares.",
+   "exemplo": {
+    "anos": "2019-2023"
+   },
+   "definicao": "sim/cnv/inf10br.def",
+   "conteudo": "Óbitos p/Residênc",
+   "valor": "obitos_infantis",
+   "conjunto": "tabnet_obitos_infantis",
+   "instituicao": "Ministério da Saúde — DATASUS (SIM)"
+  },
+  {
+   "chave": "nascidos",
+   "catalogo_id": "sinasc_nascidos_municipio",
+   "nome": "Nascidos vivos por município de residência da mãe (Sinasc)",
+   "nome_simples": "Nascimentos em cada cidade, por ano",
+   "descricao": "Nascidos vivos por cidade, via TabNet.",
+   "unidade": "município e ano",
+   "limitacao": "Anos recentes podem ser preliminares.",
+   "exemplo": {
+    "anos": "2019-2023"
+   },
+   "definicao": "sinasc/cnv/nvbr.def",
+   "conteudo": "Nascim p/resid.mãe",
+   "valor": "nascidos_vivos",
+   "conjunto": "tabnet_nascidos",
+   "instituicao": "Ministério da Saúde — DATASUS (Sinasc)"
+  },
+  {
+   "chave": "dengue",
+   "catalogo_id": "sinan_dengue_municipio",
+   "nome": "Dengue: casos prováveis por município de residência (SINAN)",
+   "nome_simples": "Casos de dengue em cada cidade, por ano ou por mês",
+   "descricao": "Casos prováveis de dengue, por ano do primeiro sintoma ou por mês.",
+   "unidade": "município, ano e mês",
+   "limitacao": "Só a partir de 2014; são casos notificados, não todos os casos que aconteceram.",
+   "exemplo": {
+    "anos": "2019-2023"
+   },
+   "definicao": "sinannet/cnv/denguebbr.def",
+   "linha": "Município de residência",
+   "conteudo": "Casos Prováveis",
+   "valor": "casos",
+   "conjunto": "tabnet_dengue",
+   "instituicao": "Ministério da Saúde — DATASUS (SINAN)"
   }
  ]
 }
