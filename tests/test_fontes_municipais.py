@@ -3,10 +3,12 @@
 Sintético não valida a fonte real; a validação ao vivo está no README.
 """
 import json
+from urllib.error import HTTPError
 
 import pandas as pd
 import pytest
 
+from indicia.acquisition import AcquisitionError, fetch_url_bytes
 from indicia.assistente import assistente
 from indicia.catalog import default_catalog, group_catalog_by_theme
 from indicia.cli import main
@@ -17,7 +19,8 @@ from indicia.dictionaries import column_definition, dictionaries_for
 from indicia.fluxo import acquire_dataset
 from indicia.history import load_history
 from indicia.perfil import salvar_perfil
-from indicia.presets import anos_de, montar_pedido
+from indicia.presets import FICHAS, anos_de, montar_pedido
+from indicia.sources import com_ritmo
 
 
 def _formulario(colunas=("Ano atendimento", "Tipo de Estabelecimento")):
@@ -262,3 +265,93 @@ def test_o_exemplo_das_upas_usa_os_codigos_pedidos():
     assert len(exemplo["QUALIFICADAS"].split(",")) == 13
     assert len(exemplo["HABILITADAS"].split(",")) == 8
     assert not set(exemplo["QUALIFICADAS"].split(",")) & set(exemplo["HABILITADAS"].split(","))
+
+
+# ---------------------------------------------------------------- validação, ritmo e fontes novas
+
+@pytest.mark.parametrize("resposta", [
+    b"<HTML>Nenhum registro selecionado</HTML>",
+    _resposta(["Munic&iacute;pio", "2017", "Total"], [("354390 RIO CLARO", ["3", "3"])],
+              "0301060096"),
+])
+def test_resposta_sem_registro_ou_cortada_nao_entra_no_cache(tmp_path, resposta):
+    def fonte(url, timeout, data=None):
+        return _formulario() if data is None else resposta
+
+    with pytest.raises(DataValidationError):
+        _sia(tmp_path, fonte, filtros={"Procedimento": ["0301060096"]})
+    brutas = list((tmp_path / ".indicia-cache" / "raw").rglob("*.html"))
+    assert len(brutas) == 1  # s\u00f3 o formul\u00e1rio
+
+
+def test_toda_ficha_vira_comando_catalogo_e_dicionario():
+    ids = {d.dataset_id for d in default_catalog()}
+    for chave, ficha in FICHAS.items():
+        assert ficha["catalogo_id"] in ids
+        assert dictionaries_for(ficha["conjunto"] + "_0123abcd") == [ficha["conjunto"]]
+        valores = {"anos": "2019", "procedimento": "030106"}
+        _, pedido = montar_pedido(chave, valores)
+        assert ("{uf}" not in pedido["definicao"]) or len(pedido["ufs"]) == 27
+
+
+def test_espera_o_que_a_fonte_pede_no_429():
+    esperas = []
+    cabecalhos = {"Retry-After": "7"}
+    vezes = []
+
+    def abrir(pedido, timeout):
+        vezes.append(1)
+        raise HTTPError("u", 429, "calma", cabecalhos, None)
+
+    with pytest.raises(AcquisitionError, match="429"):
+        fetch_url_bytes("http://x", 1, opener=abrir, sleeper=esperas.append)
+    assert esperas == [7.0, 7.0] and len(vezes) == 3
+
+
+def test_ritmo_so_espera_entre_pedidos():
+    agora, esperas = [0.0], []
+    pedir = com_ritmo(1.0, lambda url, timeout: b"x", relogio=lambda: agora[0],
+                      esperar=esperas.append)
+    pedir("a", 1)
+    agora[0] = 0.25
+    pedir("b", 1)
+    assert esperas == [0.75]
+
+
+def _ibge(url, timeout, data=None):
+    uf = {"sigla": "SP"}
+    if "localidades" in url:
+        return json.dumps([{"id": i, "nome": n, "regiao-imediata": {
+            "id": 1, "nome": "r", "regiao-intermediaria": {"id": 2, "nome": "s", "UF": uf}}}
+            for i, n in ((3543907, "Rio Claro"), (5300108, "Bras\u00edlia"))]).encode()
+    if "siconfi" in url:
+        itens = [] if "an_exercicio=2020" in url else [
+            {"coluna": "Despesas Empenhadas", "conta": c, "valor": 10.5, "cod_conta": "x"}
+            for c in ("10 - Sa\u00fade", "12 - Educa\u00e7\u00e3o", "Total")]
+        return json.dumps({"items": itens, "hasMore": False}).encode()
+    inicio = int(url.rsplit("=", 1)[1])
+    linhas = [{"codigo_municipio": str(350000 + i), "municipio": "SP - X"} for i in range(3)]
+    return json.dumps({"macrorregiao_regiao_saude_municipios": linhas[inicio:inicio + 2]}).encode()
+
+
+def test_tabelas_de_territorio_e_gasto_por_funcao(tmp_path):
+    municipios = _ler(acquire_dataset("territorio", tmp_path, http_get=_ibge,
+                                      tabela="municipios")["csv"])
+    assert list(municipios.municipality_code_6) == ["354390", "530010"]
+    assert acquire_dataset("territorio", tmp_path, http_get=_ibge, tabela="regioes")["rows"] == 3
+    fonte, pedido = montar_pedido("gasto", {"anos": "2019-2020", "funcao": "10"})
+    recibo = acquire_dataset(fonte, tmp_path, http_get=_ibge, **pedido)
+    tabela = _ler(recibo["csv"])
+    assert list(tabela.municipality_code) == ["3543907"]  # DF n\u00e3o \u00e9 consultado
+    assert list(tabela.funcao_codigo) == ["10"]
+    origem = json.loads(open(recibo["provenance"], encoding="utf-8").read())
+    assert origem["sem_declaracao"] == ["3543907 2020"]
+
+
+def test_persona_pede_tabela_oficial_e_leitos_pelas_telas(tmp_path):
+    registros = group_catalog_by_theme(default_catalog(), por_municipio=True)["Por munic\u00edpio"]
+    numero = str([d.dataset_id for d in registros].index("ibge_municipios") + 1)
+    respostas = iter(["cidades", numero, "s", "sair"])
+    assistente(input_fn=lambda _p: next(respostas), output_fn=lambda _m: None, pasta=tmp_path,
+               http_get=_ibge)
+    assert (tmp_path / "ibge_municipios.csv").is_file()

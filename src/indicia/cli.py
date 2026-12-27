@@ -12,12 +12,13 @@ from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
 from .catalog import default_catalog, group_catalog_by_theme, search_catalog, aviso_da_busca, linhas_da_ficha
 from .connectors.datasus import validate_request
 from .connectors.tabnet import BASE as TABNET_BASE
-from .presets import lista, montar_pedido
+from .package import build_integration_package
+from .presets import FICHAS, anos_de, lista, montar_pedido
 from .fluxo import acquire_dataset, save_connector_result
 _save_connector_result = save_connector_result
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .history import describe, record as registrar
-from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_de_saida,
+from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_de_saida, montar_grade,
                      salvar_auditoria, sugerir, telas_da_juncao)
 from .mudancas import salvar_comparacao
 from .study import study_from_file, study_screen
@@ -51,25 +52,22 @@ def _parser() -> argparse.ArgumentParser:
     sinasc.add_argument("--uf", required=True, type=str.upper)
     sinasc.add_argument("--ano", required=True, type=int)
     sinasc.add_argument("--pasta", required=True, type=Path)
-    for nome, ajuda in (
-            ("sia", "Produção ambulatorial (SIA) por município de atendimento e ano."),
-            ("populacao", "População por município e ano (total ou por idade)."),
-            ("cnes", "Estabelecimentos por município, ano e tipo."),
-            ("regiao", "Região de Saúde de cada município, por ano."),
-            ("planos", "Beneficiários de planos de saúde (ANS) por município."),
-            ("tabnet", "Qualquer tabulação TabNet.")):
+    for nome, ajuda in (*((c, f["nome"]) for c, f in FICHAS.items()),
+                        ("tabnet", "Qualquer tabulação TabNet.")):
+        ficha = FICHAS.get(nome, {})
         p = providers.add_parser(nome, help=ajuda)
         p.add_argument("--anos", required=True, help="Ex.: 2017-2024 ou 2019,2022.")
-        if nome not in {"populacao", "planos"}:
-            p.add_argument("--uf", required=nome != "tabnet", default="",
-                           help="Siglas separadas por vírgula, ou todas.")
-        if nome == "sia":
-            p.add_argument("--procedimento", required=True,
+        if "definicao_uf" in ficha or nome == "tabnet":
+            p.add_argument("--uf", default="",
+                           help="Siglas separadas por vírgula; sem isto, o país inteiro.")
+        if ficha.get("filtro_pedido"):
+            p.add_argument(f"--{ficha['filtro_pedido']}", required=True,
                            help="Códigos ou começos de código, ex.: 030106 (cada um separado).")
         if nome == "populacao":
             p.add_argument("--por", help='Coluna de idade, ex.: "Faixa Etária 1". Sem isto, o total.')
-        if nome in {"cnes", "regiao", "planos"}:
-            p.add_argument("--mes", type=int, default=12, help="Competência usada em cada ano.")
+        if "mes" in ficha:
+            p.add_argument("--mes", type=int, default=ficha["mes"],
+                           help="Competência usada em cada ano.")
         if nome == "tabnet":
             p.add_argument("--def", dest="definicao", required=True, help="Ex.: sia/cnv/qa{uf}.def")
             p.add_argument("--linha", default="Município"); p.add_argument("--coluna")
@@ -79,6 +77,15 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--abrir", default="deftohtm.exe?")
             p.add_argument("--valor", default="quantidade", help="Nome da coluna de valor.")
         p.add_argument("--pasta", required=True, type=Path)
+    gasto = providers.add_parser("gasto", help="Gasto municipal por função (SICONFI).")
+    gasto.add_argument("--anos", required=True)
+    gasto.add_argument("--uf", default="", help="Siglas separadas por vírgula; sem isto, o país.")
+    gasto.add_argument("--municipios", default="", help="Códigos de 7 dígitos.")
+    gasto.add_argument("--funcao", default="", help="Ex.: 10 (Saúde). Sem isto, todas as contas.")
+    gasto.add_argument("--pasta", required=True, type=Path)
+    for nome, ajuda in (("municipios", "Tabela oficial de municípios do IBGE."),
+                        ("regioes", "Regiões de Saúde de cada município.")):
+        providers.add_parser(nome, help=ajuda).add_argument("--pasta", required=True, type=Path)
     hab = providers.add_parser("habilitacoes", help="Estabelecimentos habilitados no CNES.")
     hab.add_argument("--codigos", required=True, help="Ex.: 8201,8202")
     hab.add_argument("--sem-municipio", action="store_true")
@@ -114,6 +121,15 @@ def _parser() -> argparse.ArgumentParser:
     join.add_argument("--chave", help="Coluna(s) do primeiro arquivo, separadas por vírgula.")
     join.add_argument("--chave-segundo", help="Nome(s) no segundo arquivo, se forem diferentes.")
     join.add_argument("--saida", type=Path)
+    grid = commands.add_parser("grade", help="Juntar várias fontes numa grade município x ano.")
+    grid.add_argument("fontes", nargs="+", type=Path)
+    grid.add_argument("--municipios", required=True, type=Path,
+                      help="CSV de: indicia baixar municipios.")
+    grid.add_argument("--anos", required=True)
+    grid.add_argument("--separar", help="Coluna(s) que viram uma coluna por categoria, separadas por vírgula.")
+    grid.add_argument("--saida", required=True, type=Path)
+    pack = commands.add_parser("pacote", help="Zip da grade com fontes, auditoria e somas.")
+    pack.add_argument("grade", type=Path); pack.add_argument("--saida", type=Path, default=Path("."))
     diff = commands.add_parser("comparar", help="O que mudou entre duas versões de um arquivo.")
     diff.add_argument("antigo", type=Path); diff.add_argument("novo", type=Path)
     study = commands.add_parser("estudar", help="Estudo exploratório da tabela de população e PIB.")
@@ -317,6 +333,20 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
                 "ipea", args.pasta, http_get=http_get, series_code=args.serie, name=args.nome,
             )
         print(json.dumps(receipt, ensure_ascii=False, indent=2))
+        return 0
+    if args.command == "grade":
+        if not _confirm(f"Montar a grade e gravar em {args.saida}? [s/N] ", input_fn):
+            return 1
+        resultado = montar_grade(args.municipios, args.fontes, anos_de(args.anos), args.saida,
+                                 separar=args.separar)
+        print(f"Situação: {resultado['situacao']}. {resultado['linhas']} linhas.")
+        for nivel, texto in resultado["checagens"]:
+            if nivel != "PASSOU":
+                print(f"- {nivel}: {texto}")
+        print(f"Grade: {resultado['saida']}\nAuditoria: {resultado['relatorio']}")
+        return 0 if resultado["situacao"] != "FALHOU" else 1
+    if args.command == "pacote":
+        print(f"Pacote: {build_integration_package(args.grade, args.saida)}")
         return 0
     if args.command == "download":
         receipt = DownloadManager().download(DownloadRequest(

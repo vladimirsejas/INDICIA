@@ -109,6 +109,8 @@ def test_catalog_marks_only_sources_with_recorded_live_tests(capsys):
         # fontes por município, testadas ao vivo em 27/12/2026
         "sia_municipio", "cnes_estabelecimentos", "cnes_habilitacoes", "cnes_regiao_saude",
         "egestor_atencao_primaria", "ans_beneficiarios", "datasus_populacao_municipio",
+        "cnes_leitos", "cnes_leitos_uti", "cnes_equipamentos", "cnes_medicos",
+        "siconfi_despesa_funcao", "ibge_municipios", "regioes_saude",
     }
     assert tested["ibge_sidra_population_2022"]["code"] == "SIDRA tabela 4709 / variável 93 / 2022"
     assert tested["bcb_sgs_4390_2020_2024"]["code"] == "SGS 4390 (2020–2024)"

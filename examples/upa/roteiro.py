@@ -4,7 +4,7 @@
 pode ser digitado no terminal. Não filtra resultado, não preenche vazio e não diz causa.
 
     python examples/upa/roteiro.py --pasta dados_upa --uf SP
-    python examples/upa/roteiro.py --pasta dados_upa            (Brasil inteiro: demora horas)
+    python examples/upa/roteiro.py --pasta dados_upa            (Brasil inteiro)
 
 Se parar no meio, rode de novo: o que já foi baixado vem do cache.
 """
@@ -66,32 +66,36 @@ def rodar(argv: list[str] | None = None) -> Path:
           f"{len(todas - qualificadas)} só habilitadas), "
           f"em {tabela.municipality_code.nunique()} municípios. Situação na data da consulta.")
 
-    atendimentos = _baixar(pasta, "atendimentos", "sia", "--uf", args.uf, "--anos", periodo,
+    estado = [] if args.uf == "todas" else ["--uf", args.uf]
+    municipios = _baixar(pasta, "municipios", "municipios")
+    atendimentos = _baixar(pasta, "atendimentos", "sia", *estado, "--anos", periodo,
                            "--procedimento", PROCEDIMENTOS)
-    populacao = _baixar(pasta, "populacao", "populacao", "--anos", periodo)
-    _baixar(pasta, "populacao_por_idade", "populacao", "--anos", periodo, "--por", "Faixa Etária 1")
-    segundos = [populacao]
+    fontes = [atendimentos, _baixar(pasta, "populacao", "populacao", "--anos", periodo)]
+    idade = _baixar(pasta, "populacao_por_idade", "populacao", "--anos", periodo,
+                    "--por", "Faixa Etária 1")
     anos_pib = [a for a in anos if a <= PIB_ATE]
     if anos_pib:
-        segundos.append(_baixar(pasta, "pib", "ibge", "--tabela", "5938", "--variavel", "37",
-                                "--periodo", f"{anos_pib[0]}-{anos_pib[-1]}", "--coluna", "pib"))
+        fontes.append(_baixar(pasta, "pib", "ibge", "--tabela", "5938", "--variavel", "37",
+                              "--periodo", f"{anos_pib[0]}-{anos_pib[-1]}", "--coluna", "pib"))
+    definicao = "estabbr" if not estado else "estab{uf}"
     for nome, tipos in ESTABELECIMENTOS.items():
-        segundos.append(_baixar(
-            pasta, nome, "tabnet", "--def", "cnes/cnv/estab{uf}.def", "--uf", args.uf,
+        fontes.append(_baixar(
+            pasta, nome, "tabnet", "--def", f"cnes/cnv/{definicao}.def", *estado,
             "--anos", periodo, "--mes", "12", "--valor", nome,
+            "--coluna", "Tipo de Estabelecimento",
             "--filtro", f"Tipo de Estabelecimento={tipos}"))
+    fontes.append(idade)
 
-    # junções em sequência: nenhuma multiplica linhas, cada uma deixa sua auditoria
-    atual = atendimentos
-    for numero, segundo in enumerate(segundos, start=1):
-        saida = pasta / f"juncao_{numero}.csv"
-        if not saida.exists():
-            _comando("juntar", str(atual), str(segundo), "--saida", str(saida),
-                     "--chave", "municipality_code,reference_year")
-        atual = saida
-    print(f"\nTabela final: {atual}")
-    print("Leia os arquivos .auditoria.txt: dizem o que casou e o que ficou sem par.")
-    return atual
+    painel = pasta / "painel.csv"
+    if not painel.exists():
+        _comando("grade", *map(str, fontes), "--municipios", str(municipios), "--anos", periodo,
+                 "--separar", "procedimento,tipo_de_estabelecimento,faixa_etaria_1",
+                 "--saida", str(painel))
+    if not (pasta / "painel.zip").exists():
+        _comando("pacote", str(painel), "--saida", str(pasta))
+    print(f"\nTabela final: {painel}")
+    print("Leia painel.auditoria.txt: diz o que casou e o que ficou sem par.")
+    return painel
 
 
 if __name__ == "__main__":
