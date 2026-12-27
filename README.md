@@ -103,6 +103,46 @@ Antes de ler o conteúdo, o INDICIA confere o arquivo entregue: SIM aceita somen
 
 Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos oficiais antes de interpretar os resultados. As séries Ipeadata podem ser macroeconômicas, regionais ou sociais; o conector preserva as colunas territoriais quando presentes.
 
+## Dados por município, ano a ano
+
+    indicia baixar municipios --pasta ./dados                            # tabela oficial do IBGE
+    indicia baixar sia --anos 2017-2024 --procedimento 030106 --pasta ./dados   # --uf SP para um estado
+    indicia baixar populacao --anos 2017-2024 --pasta ./dados            # --por "Faixa Etária 1" para idade
+    indicia baixar cnes --anos 2017-2024 --pasta ./dados                 # estabelecimentos por tipo
+    indicia baixar leitos --anos 2019 --pasta ./dados                    # leitos-uti, equipamentos, medicos
+    indicia baixar gasto --anos 2023 --uf SP --funcao 10 --pasta ./dados # gasto com Saúde (SICONFI)
+    indicia baixar regioes --pasta ./dados                               # Regiões de Saúde
+    indicia baixar habilitacoes --codigos 8201,8202 --pasta ./dados
+    indicia baixar aps --serie aps --anos 2023 --pasta ./dados           # ab = metodologia antiga
+    indicia baixar planos --anos 2023 --pasta ./dados                    # ANS
+    indicia baixar tabnet --def sia/cnv/qa{uf}.def --uf SP --anos 2023 --pasta ./dados   # qualquer tabulação
+    indicia baixar ibge --tabela 5938 --variavel 37 --periodo 2017-2023 --coluna pib --pasta ./dados
+
+Cada base TabNet é uma ficha em `src/indicia/data/fichas_tabnet.json`: incluir outra é escrever mais uma. No assistente, escreva `cidades`.
+
+Para juntar várias fontes numa tabela com uma linha por município e ano:
+
+    indicia grade a.csv b.csv --municipios ibge_municipios.csv --anos 2017-2024 --saida painel.csv
+    indicia pacote painel.csv --saida .
+
+A `grade` liga códigos de 6 dígitos aos de 7 pela tabela do IBGE, trata o Distrito Federal, deixa vazio o que falta, recusa chave repetida (ou abre em colunas com `--separar`), grava à parte as linhas sem município e escreve a auditoria. O `pacote` junta grade, fontes, origens, auditoria, somas e citação.
+
+Exemplo completo, com o caso das UPAs antes, durante e depois da COVID: [examples/upa/](examples/upa/README.md).
+
+Testado ao vivo em 27/12/2026:
+
+| Consulta | Resultado |
+|---|---|
+| SIA, 0301060096, Rio Claro (SP), 2017 a 2024 | 194.033; 195.624; 208.281; 146.939; 159.862; 364.691; 331.416; 342.569 |
+| Habilitações de UPA (21 códigos) | 729 estabelecimentos (407 qualificados, 322 só habilitados) em 497 municípios |
+| Municípios, Regiões de Saúde, leitos, UTI, equipamentos, médicos, estabelecimentos, população, planos, gasto, Atenção Primária | baixados e conferidos por amostra |
+
+Atenção ao último ano do SIA: o atendimento de um ano pode ser processado no seguinte, e o INDICIA soma esses arquivos. Por isso o valor de um ano recente pode ser maior que o de uma tabela feita antes.
+
+Limites: o SIA é o total do município por local de atendimento; competência de habilitação não é data de inauguração; `ab` e `aps` não são a mesma série; gasto é em reais correntes; tabelas TabNet com subtotais nas linhas são recusadas; nada disso mostra causa.
+
+A ideia das fichas, da conferência da linha Total e da auditoria por checagem se inspirou no [brmunipanel](https://github.com/lucasguesse/brmunipanel) (licença MIT); nenhum código foi copiado.
+
 ## Catálogo organizado por tema
 
 Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano. Os dois foram testados ao vivo em alguns estados e anos, registrados acima; isso não valida todas as combinações de UF e ano. População e Economia mantêm seus itens existentes.
@@ -143,7 +183,7 @@ As definições já cadastradas apontam para o Dicionário de Dados do SIM, vers
     indicia estudar ibge_sidra_population_gdp_2022.csv   # estudo exploratório com pacote de reprodução
     indicia catalogo --buscar dengue --ficha
 
-No assistente, as palavras são `arquivo`, `juntar`, `comparar` e `investigar`.
+No assistente, as palavras são `arquivo`, `juntar`, `comparar`, `investigar` e `cidades`.
 
 Limites: o perfil lê CSV, TSV, Parquet, JSON, XLSX e ZIP com um único arquivo de dados; "parece município, ano ou data" é palpite pelo nome e formato. A junção mantém todas as linhas do primeiro arquivo e exige uma linha por código no segundo. A comparação não sabe qual linha virou qual: uma alteração aparece como uma saída e uma entrada. O estudo pronto é só o de população e PIB por pessoa, descreve associação e não mostra causa. O significado das colunas só aparece quando foi lido em fonte, e o resto fica "sem definição".
 

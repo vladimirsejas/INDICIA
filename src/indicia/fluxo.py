@@ -12,11 +12,16 @@ from typing import Callable
 
 from .acquisition import AcquisitionError
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
+from .connectors.aps import ApsConnector
+from .connectors.cnes import CnesHabilitacaoConnector
+from .connectors.siconfi import SiconfiConnector
+from .connectors.tabnet import TabnetConnector
+from .connectors.territorio import TerritorioConnector
 from .connectors.datasus import PySUSSimConnector, PySUSSinascConnector, validate_request
 from .connectors.base import standard_provenance
 from .history import record
 from .data import DataValidationError, merge_explicit, transformations_to_dict
-from .sources import DataStore
+from .sources import DataStore, com_ritmo
 
 
 def _copy_exclusive(source: Path, destination: Path) -> None:
@@ -242,6 +247,7 @@ def acquire_dataset(
     folder: str | Path,
     *,
     http_get: Callable | None = None,
+    avisar: Callable[[str], None] | None = None,
     **parameters,
 ) -> dict:
     """Adquire uma fonte e publica CSV + proveniência sem depender de CLI ou assistente."""
@@ -249,6 +255,9 @@ def acquire_dataset(
     destination.mkdir(parents=True, exist_ok=True)
     store = DataStore(destination / ".indicia-cache")
     injection = {"http_get": http_get} if http_get is not None else {}
+    # fontes por município fazem muitos pedidos pequenos: um de cada vez, espaçados
+    if http_get is None and provider in {"tabnet", "habilitacoes", "aps", "siconfi", "territorio"}:
+        injection = {"http_get": com_ritmo(0.5)}
 
     if provider == "ibge":
         result = SidraConnector(store, **injection).fetch(
@@ -276,6 +285,16 @@ def acquire_dataset(
             raise AcquisitionError(f"Já existe arquivo de saída para {dataset_id}: {destination}")
         connector = PySUSSimConnector if dataset == "sim" else PySUSSinascConnector
         result = connector(store).fetch(uf=state, ano=year)
+    elif provider == "tabnet":
+        result = TabnetConnector(store, **injection, avisar=avisar).fetch(**parameters)
+    elif provider == "habilitacoes":
+        result = CnesHabilitacaoConnector(store, **injection, avisar=avisar).fetch(**parameters)
+    elif provider == "siconfi":
+        result = SiconfiConnector(store, **injection, avisar=avisar).fetch(**parameters)
+    elif provider == "territorio":
+        result = TerritorioConnector(store, **injection).fetch(**parameters)
+    elif provider == "aps":
+        result = ApsConnector(store, **injection, avisar=avisar).fetch(**parameters)
     else:
         raise DataValidationError(f"Fonte de aquisição desconhecida: {provider!r}.")
     return save_connector_result(result, destination)

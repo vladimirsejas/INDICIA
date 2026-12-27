@@ -1,5 +1,16 @@
 # Mudanças
 
+## Não lançado — dados por município (27/12/2026)
+
+- Baixar: bases TabNet descritas por fichas (SIA, população total e por idade, estabelecimentos, leitos, leitos de UTI, equipamentos, médicos, Região de Saúde, planos da ANS); habilitações do CNES com o município de cada unidade; Atenção Primária (e-Gestor, séries `ab` e `aps` separadas); gasto municipal por função (SICONFI); tabela de municípios do IBGE e Regiões de Saúde. Mesmo cache, `.origem.json` e histórico.
+- Baixar com cuidado: a tabela só entra no cache se vier inteira (linha Total e soma que confere); os pedidos são espaçados e o HTTP 429 é respeitado. O transporte passou a aceitar POST e o SIDRA, vários períodos.
+- Entender: dicionários das bases novas, só com o que foi lido na fonte, com as quebras de série vistas.
+- Juntar: a junção de dois arquivos não mudou e agora grava uma auditoria com PASSOU, AVISO ou FALHOU. Novo comando `grade`, município x ano pela tabela do IBGE.
+- Reproduzir: novo comando `pacote`, que não gera nada se houver FALHOU.
+- Assistente: a palavra `cidades` abre as fontes por município; os números do menu não mudaram.
+- Exemplo em `examples/upa/`, com referências.
+- Publicação: metadados e `publish.yml` (Trusted Publishing) preparados; nada foi publicado.
+
 ## 0.2.0 — 25/12/2026
 
 ### Aquisição e descoberta

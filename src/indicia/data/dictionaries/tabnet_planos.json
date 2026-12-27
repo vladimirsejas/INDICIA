@@ -1,0 +1,68 @@
+{
+  "dictionary_id": "tabnet_planos",
+  "version": 1,
+  "document": {
+    "title": "ANS TabNet — Beneficiários por Município",
+    "publisher": "ANS",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://www.ans.gov.br/anstabnet/cgi-bin/dh?dados/tabnet_02.def",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Os 6 dígitos que a fonte escreve antes do nome do município.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Vazio quando a linha da fonte não tem código (por exemplo, município ignorado).",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do município",
+      "meaning": "Nome como a fonte escreve, sem o código.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano da competência consultada.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "competencia": {
+      "name_pt": "Competência",
+      "meaning": "Mês de referência, como a fonte escreve.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "beneficiarios_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "O valor exatamente como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "Assistência Médica",
+      "meaning": "Valor da opção Assistência Médica do formulário.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "A definição oficial de beneficiário não foi conferida pelo INDICIA.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

@@ -73,6 +73,27 @@ Se o trabalho parar no meio, continue por este arquivo. Um branch e um PR em ras
 - A análise em si (`research.py`) não mudou. Nenhuma frase de causa.
 - Personas roteirizadas nas fases com tela nova (1, 5, 6, 7 e 8).
 
+## Dados por município (27/12/2026)
+
+Antes de escrever qualquer coisa, o rio foi lido e os 450 testes rodados. O que havia para o pedido:
+
+- **Pronto:** junção sem multiplicar linhas (inclusive município + ano, quando o segundo arquivo repete o município em vários anos), cache com resposta bruta e hash, `.origem.json`, histórico, comparação de versões (`mudancas.py`), porta de dicionários.
+- **Parcial:** o transporte aceitava um pedido pronto, mas não havia POST pelos conectores; o SIDRA recusava mais de um período; o diagnóstico da junção aparecia na tela e não era salvo.
+- **Inexistente:** TabNet, habilitações do CNES, atenção primária, planos de saúde, população por ano e idade, auditoria de integração.
+
+Decisões:
+
+- Um só conector TabNet para todas as tabulações, uma ficha por base; o que é de UPA fica em `examples/upa/`.
+- Várias fontes se juntam com `grade`, no mesmo módulo da junção; `pacote` fica em `package.py`.
+- Há arquivo nacional por município para SIA, população e CNES; a Região de Saúde pelo TabNet só existe por estado.
+- O assistente ganhou a palavra `cidades`, pelo mesmo motivo da Fase 1: um quarto número mudaria os já usados.
+- O SIA é o total do município por local de atendimento; não separa unidade nem residência.
+- Habilitações são a situação na data da consulta; competência não é data de inauguração.
+- A auditoria mede cobertura, não correção; nome nunca liga registros.
+- Conferido ao vivo em 27/12/2026: Rio Claro (354390), procedimento 0301060096, 2017–2024, e 729 UPAs (407 qualificadas, 322 só habilitadas) em 497 municípios.
+
+O que não deu: a grade e o pacote não têm tela no assistente; o gasto de todo o país leva muitas horas e não foi rodado inteiro; a definição oficial das colunas do e-Gestor e da ANS não foi lida.
+
 ## Medidas com 300 mil linhas (CSV de 16 MB, Windows, Python 3.14)
 
 | Operação | Tempo | Pico de memória |

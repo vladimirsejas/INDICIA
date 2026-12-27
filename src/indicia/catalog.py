@@ -1,5 +1,7 @@
 """Catálogo curado de fontes estatísticas públicas e comandos de aquisição."""
 from dataclasses import asdict, dataclass
+
+from .presets import fichas as _fichas_tabnet
 import shlex
 import json
 from pathlib import Path
@@ -39,14 +41,17 @@ class DatasetRecord:
         object.__setattr__(self, "download_command", shlex.join(tokens))
 
 
+# "Por município" não recebe número no assistente (mudaria os que as pessoas já usam): entra por palavra
+POR_MUNICIPIO = "Por município"
 THEME_ORDER = ("Saúde", "População", "Economia")
 
 
-def group_catalog_by_theme(records: list[DatasetRecord]) -> dict[str, list[DatasetRecord]]:
+def group_catalog_by_theme(records: list[DatasetRecord], *,
+                          por_municipio: bool = False) -> dict[str, list[DatasetRecord]]:
     """Group catalog records in the canonical theme order, omitting empty themes."""
     return {
         theme: [record for record in records if record.theme == theme]
-        for theme in THEME_ORDER
+        for theme in (*THEME_ORDER, *((POR_MUNICIPIO,) if por_municipio else ()))
         if any(record.theme == theme for record in records)
     }
 
@@ -321,7 +326,76 @@ def default_catalog() -> list[DatasetRecord]:
             official_url="https://www.ipeadata.gov.br/ExibeSerie.aspx?serid=38513",
             theme="Economia",
         ),
+        *_fontes_municipais(),
     ]
+
+
+# as bases TabNet vêm das fichas; aqui ficam só as que não são TabNet
+# (chave, comando, tema, nome, descrição, unidade, limitação, endereço, exemplo de parâmetros)
+_MUNICIPAIS = tuple(
+    (f["catalogo_id"], f["chave"], POR_MUNICIPIO, f["nome"], f["descricao"], f["unidade"],
+     f["limitacao"],
+     f.get("base", "http://tabnet.datasus.gov.br/cgi/") + f.get("abrir", "deftohtm.exe?")
+     + f["definicao"], tuple(f["exemplo"].items()))
+    for f in _fichas_tabnet()
+) + (
+    ("cnes_habilitacoes", "habilitacoes", POR_MUNICIPIO,
+     "Estabelecimentos habilitados no CNES, por código de habilitação",
+     "Lista de estabelecimentos com as habilitações escolhidas e o município de cada um.",
+     "habilitação e estabelecimento",
+     "Competências da habilitação não são data de inauguração; a lista é a situação de hoje.",
+     "http://cnes2.datasus.gov.br/Mod_Ind_Habilitacoes_Listar.asp",
+     (("codigos", "8201,8202"),)),
+    ("egestor_atencao_primaria", "aps", POR_MUNICIPIO,
+     "Cobertura da Atenção Primária por município (e-Gestor)",
+     "Relatório público de cobertura, em duas metodologias separadas (ab e aps).",
+     "município e competência",
+     "As séries ab (antiga) e aps (nova) não são comparáveis e não são emendadas.",
+     "https://relatorioaps.saude.gov.br/cobertura/ab",
+     (("serie", "aps"), ("anos", "2023"))),
+    ("siconfi_despesa_funcao", "gasto", POR_MUNICIPIO,
+     "Gasto de cada município por função, com destaque para Saúde (SICONFI)",
+     "Despesas por função declaradas ao Tesouro (DCA, Anexo I-E).",
+     "município, ano e conta",
+     "Valores correntes declarados pelo município; um pedido por município e ano.",
+     "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/dca",
+     (("anos", "2023"), ("uf", "SP"), ("funcao", "10"))),
+    ("ibge_municipios", "municipios", POR_MUNICIPIO,
+     "Tabela oficial de municípios do IBGE (códigos de 6 e 7 dígitos)",
+     "Lista de municípios com códigos, nome e UF.", "município",
+     "Situação na data da consulta.",
+     "https://servicodados.ibge.gov.br/api/v1/localidades/municipios", ()),
+    ("regioes_saude", "regioes", POR_MUNICIPIO,
+     "Regiões e macrorregiões de Saúde de cada município",
+     "Tabela atual do Ministério da Saúde.", "município", "Situação na data da consulta.",
+     "https://apidadosabertos.saude.gov.br/macrorregiao-e-regiao-de-saude/municipio", ()),
+)
+
+_INSTITUICAO_DA_FONTE = {
+    "planos": "Agência Nacional de Saúde Suplementar (ANS)",
+    "gasto": "Tesouro Nacional — SICONFI", "municipios": "IBGE",
+}
+
+
+def _fontes_municipais() -> list[DatasetRecord]:
+    """Fontes por município e ano; testadas ao vivo em 27/12/2026 nos exemplos do README."""
+    return [DatasetRecord(
+        chave, _INSTITUICAO_DA_FONTE.get(comando, "Ministério da Saúde — DATASUS/CNES"),
+        nome, descricao, endereco,
+        "Depende da fonte; anos escolhidos por você", "Brasil; municípios", unidade,
+        "27/12/2026", "consulta ao vivo de 27/12/2026", chave, (limite,),
+        "Dados públicos agregados; citar a fonte.", code=comando, source=comando,
+        parameters=(*parametros, ("pasta", "./dados")), live_tested=True,
+        official_url=endereco, theme=tema)
+        for chave, comando, tema, nome, descricao, unidade, limite, endereco, parametros
+        in _MUNICIPAIS]
+
+
+for _linha in _MUNICIPAIS:
+    CONFIRMADO[_linha[0]] = {
+        "responsavel": _INSTITUICAO_DA_FONTE.get(_linha[1], "Ministério da Saúde"),
+        "territorio": "Brasil, por município", "verificado_em": "27/12/2026",
+        "fonte": _linha[7]}
 
 
 def write_catalog(path: str | Path, records: list[DatasetRecord] | None = None) -> Path:

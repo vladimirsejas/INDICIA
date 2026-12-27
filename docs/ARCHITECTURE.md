@@ -18,7 +18,9 @@ O sistema é um monólito modular. Não há microsserviços, filas, banco de dad
 
 Seleção no catálogo ou parâmetros informados pela CLI/assistente → confirmação explícita → `fluxo.acquire_dataset()` → conector da instituição → `DataStore` e cache local → publicação de CSV e arquivo `.origem.json`.
 
-O serviço compartilhado em `fluxo.py` suporta IBGE/SIDRA, Banco Central SGS, Ipeadata e, opcionalmente, DATASUS SIM/SINASC por meio de PySUS. Os conectores retornam um `ConnectorResult` com DataFrame e metadados.
+O serviço compartilhado em `fluxo.py` suporta IBGE/SIDRA, Banco Central SGS, Ipeadata, TabNet, habilitações do CNES, cobertura da Atenção Primária (e-Gestor) e, opcionalmente, DATASUS SIM/SINASC por meio de PySUS. Os conectores retornam um `ConnectorResult` com DataFrame e metadados.
+
+As fontes por município seguem o mesmo caminho. `connectors/tabnet.py` é genérico e cada base é uma ficha em `data/fichas_tabnet.json`, de onde saem o comando, o registro do catálogo e o nome no assistente. O conector lê as opções do formulário, envia por POST pelo transporte comum, desfaz as entidades HTML antes de separar e só deixa a resposta entrar no `DataStore` se ela vier com a linha Total e a soma conferir. `connectors/territorio.py` traz a tabela de municípios do IBGE e as Regiões de Saúde; `connectors/siconfi.py`, o gasto por função, um município e um ano por pedido. `sources.com_ritmo` espaça os pedidos reais. Quando uma consulta vira várias (um estado e um filtro por vez), o `.origem.json` lista o SHA-256 de cada resposta. O travessão "-" não é preenchido.
 
 ### Download genérico
 
@@ -42,13 +44,17 @@ Os módulos científicos implementam cenários, comparação, avaliação de dec
 |---|---|---|
 | Catálogo | `catalog.py`: registros tipados, catálogo curado, agrupamento por tema e busca local | Não é um mecanismo genérico de descoberta remota de instituições. |
 | Descoberta | `discovery.py` e busca do catálogo | Busca local e descoberta/comparação de cenários científicos são funções diferentes. |
-| Conectores | `connectors/`: SIDRA, SGS/BCB, Ipeadata e adaptadores opcionais SIM/SINASC | Os conectores dependem diretamente de `DataStore`. |
+| Conectores | `connectors/`: SIDRA, SGS/BCB, Ipeadata, TabNet, CNES (habilitações), e-Gestor, SICONFI, território e adaptadores opcionais SIM/SINASC | Os conectores dependem diretamente de `DataStore`. |
 | Serviço de aquisição | `fluxo.py`: `acquire_dataset` e `save_connector_result` | Orquestra os conectores e publica CSV mais comprovante de proveniência. |
 | Transporte genérico | `acquisition.py`: `DownloadManager`, tipos de pedido/recibo e `fetch_url_bytes` | Não implementa retomada de downloads nem extração automática de arquivos. |
 | Cache e armazenamento | `sources.py`: `DataStore`, arquivos brutos e manifesto | O mesmo módulo ainda contém construção de consultas e parsing específicos do SIDRA. |
 | Inspeção e preparação | `data.py`: leitores, validação, auditoria, códigos municipais e junções | Leitura, validação e transformação ainda compartilham um módulo. |
 | Proveniência | `provenance.py`, conectores e `fluxo.py` | Há JSON canônico, fingerprints e manifestos de execução; os metadados de aquisição também são montados pelos conectores/fluxo. |
 | Análise científica | `models.py`, `scenarios.py`, `comparison.py`, `decisions.py`, `discovery.py`, `scan.py`, `study.py`, `research.py`, `validation.py`, `reporting.py`, `manuscript.py` e `package.py` | Não constitui um serviço separado nem uma aplicação hospedada. |
+
+### Junção, grade e pacote
+
+`juncao.py` mantém todas as linhas do primeiro arquivo e exige uma linha por chave no segundo; a chave pode ser município ou município + ano. Grava a auditoria com as checagens PASSOU, AVISO ou FALHOU; o antes e depois da harmonização usa o comparador de `mudancas.py`. `montar_grade`, no mesmo módulo, junta várias fontes sobre a grade município x ano da tabela do IBGE, com as mesmas regras, e grava à parte o que ficou de fora. `package.build_integration_package` só gera o zip se não houver FALHOU e se os SHA-256 ainda conferirem. Os arquivos originais não mudam.
 
 ## Direção real das dependências
 

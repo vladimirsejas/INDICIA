@@ -10,6 +10,20 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "INDICIA contributors" }]
+keywords = ["dados abertos", "datasus", "tabnet", "ibge", "cnes", "siconfi", "reproducibility", "brazil"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
 dependencies = ["pandas>=2.0", "pyarrow>=15.0", "openpyxl>=3.1", "statsmodels>=0.14"]
 
 [project.optional-dependencies]
@@ -20,6 +34,14 @@ datasus = ["pysus>=2.12.4; python_version >= '3.11' and python_version < '3.15'"
 indicia = "indicia.cli:main"
 indicia-assistente = "indicia.assistente:assistente"
 indicia-demo = "indicia.demo:main"
+
+[project.urls]
+Homepage = "https://github.com/vladimirsejas/INDICIA"
+Issues = "https://github.com/vladimirsejas/INDICIA/issues"
+Changelog = "https://github.com/vladimirsejas/INDICIA/blob/main/CHANGELOG.md"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/examples", "/docs", "/README.md", "/CHANGELOG.md", "/CITATION.cff", "/LICENSE"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/indicia"]

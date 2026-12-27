@@ -1,0 +1,77 @@
+{
+  "dictionary_id": "tabnet_regiao",
+  "version": 1,
+  "document": {
+    "title": "TabNet — CNES, Município por Região de Saúde (CIR)",
+    "publisher": "Ministério da Saúde — DATASUS",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/estabSP.def",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Os 6 dígitos que a fonte escreve antes do nome do município.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Vazio quando a linha da fonte não tem código (por exemplo, município ignorado).",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do município",
+      "meaning": "Nome como a fonte escreve, sem o código.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "uf": {
+      "name_pt": "Estado consultado",
+      "meaning": "UF da tabulação consultada.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano da competência consultada.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "regiao_de_saude_cir": {
+      "name_pt": "Região de Saúde (CIR)",
+      "meaning": "Código e nome da região em que o município aparece.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "estabelecimentos_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "O valor exatamente como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "Estabelecimentos",
+      "meaning": "Estabelecimentos do município na competência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Só aparecem municípios com estabelecimento cadastrado.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

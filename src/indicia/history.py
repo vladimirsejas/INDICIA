@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-KINDS = ("download", "conversao", "juncao", "perfil", "estudo")
+KINDS = ("download", "conversao", "juncao", "perfil", "estudo", "auditoria", "grade", "pacote")
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,8 @@ def record(kind: str, *, inputs: list = (), outputs: list, parameters: dict | No
 
 
 _FRASES = {"download": "Baixado", "conversao": "Convertido", "juncao": "Juntado",
-           "perfil": "Resumido (perfil)", "estudo": "Usado em um estudo"}
+           "perfil": "Resumido (perfil)", "estudo": "Usado em um estudo",
+           "auditoria": "Conferida a integração"}
 
 
 def describe(path: str | Path) -> list[str]:

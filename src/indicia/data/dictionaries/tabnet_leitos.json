@@ -1,0 +1,68 @@
+{
+  "dictionary_id": "tabnet_leitos",
+  "version": 1,
+  "document": {
+    "title": "TabNet — CNES, Leitos de internação",
+    "publisher": "Ministério da Saúde — DATASUS",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/leiintbr.def",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Os 6 dígitos que a fonte escreve antes do nome.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Vazio quando a linha da fonte não tem código.",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do município",
+      "meaning": "Nome como a fonte escreve, sem o código.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "uf": {
+      "name_pt": "Estado consultado",
+      "meaning": "UF da tabulação consultada.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano da competência consultada (uma competência por ano).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "leitos_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "O valor exatamente como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "leitos",
+      "meaning": "Quantidade de leitos (medida \"Quantidade existente\").",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Legenda da fonte: \"-\" é \"Dado numérico igual a 0 não resultante de arredondamento\". O INDICIA deixa o valor vazio e guarda o \"-\" na coluna _fonte.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

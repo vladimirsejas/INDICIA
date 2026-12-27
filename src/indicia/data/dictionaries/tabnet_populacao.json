@@ -1,0 +1,77 @@
+{
+  "dictionary_id": "tabnet_populacao",
+  "version": 1,
+  "document": {
+    "title": "População Residente — Estimativas por Município, Idade e Sexo 2000-2026",
+    "publisher": "RIPSA / Ministério da Saúde; dados básicos IBGE",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?ibge/cnv/popsvs2024br.def",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Os 6 dígitos que a fonte escreve antes do nome do município.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Vazio quando a linha da fonte não tem código (por exemplo, município ignorado).",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do município",
+      "meaning": "Nome como a fonte escreve, sem o código.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano da estimativa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "faixa_etaria_1": {
+      "name_pt": "Faixa etária",
+      "meaning": "Faixa da lista Faixa Etária 1 do formulário.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "faixa_etaria_2": {
+      "name_pt": "Faixa etária",
+      "meaning": "Faixa da lista Faixa Etária 2 do formulário.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "populacao_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "O valor exatamente como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "População residente",
+      "meaning": "Estimativa da população residente.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "É estimativa, não contagem censitária. Legenda da fonte: \"-\" é \"Dado numérico igual a 0 não resultante de arredondamento\". O INDICIA deixa o valor vazio e guarda o \"-\" na coluna _fonte.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

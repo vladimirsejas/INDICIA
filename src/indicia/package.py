@@ -7,6 +7,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from .data import DataValidationError
+from .history import record
 from .manuscript import readiness_checks, render_manuscript_support
 from .reporting import report_to_json
 
@@ -82,3 +84,72 @@ def _readme(report: dict[str, Any], files: list[str], data_doi: str | None, code
             )
         lines.append("")
     return "\n".join(lines)
+
+
+def build_integration_package(panel_csv: str | Path, output_dir: str | Path, *,
+                              name: str | None = None) -> Path:
+    """Zip da grade município x ano: dados, origens, auditoria, somas e citação.
+
+    Não é gerado se a auditoria tiver FALHOU, se algum arquivo mudou depois da auditoria
+    ou se a releitura da grade não conferir.
+    """
+    import re
+
+    panel = Path(panel_csv).expanduser()
+    audit = panel.with_name(f"{panel.stem}.auditoria.txt")
+    if not panel.is_file() or not audit.is_file():
+        raise DataValidationError("Preciso da grade e do arquivo .auditoria.txt ao lado dela.")
+    text = audit.read_text(encoding="utf-8")
+    if "- FALHOU:" in text or "Situação geral: FALHOU" in text:
+        raise DataValidationError("A auditoria tem FALHOU: o pacote não foi gerado.")
+    expected = re.search(r"SHA-256 da grade: ([0-9a-f]{64})", text)
+    data = panel.read_bytes()
+    if not expected or expected.group(1) != _sha(data):
+        raise DataValidationError("A grade mudou depois da auditoria: o pacote não foi gerado.")
+    sources = []
+    listed = re.findall(r"FONTE: (.+)\nSHA-256: ([0-9a-f]{64})", text)
+    listed += re.findall(r"Tabela oficial: (.+) \(SHA-256 ([0-9a-f]{64})\)", text)
+    for source, digest in listed:
+        path = panel.with_name(source)
+        if not path.is_file():
+            path = next((p for p in panel.parent.rglob(source) if p.is_file()), path)
+        if not path.is_file() or _sha(path.read_bytes()) != digest:
+            raise DataValidationError(f"A fonte {source} não está aqui ou mudou: sem pacote.")
+        sources.append(path)
+    members = {f"data/{panel.name}": data, f"audit/{audit.name}": audit.read_bytes()}
+    citations = []
+    for path in sources:
+        members[f"sources/{path.name}"] = path.read_bytes()
+        origin = path.with_name(f"{path.stem}.origem.json")
+        if origin.is_file():
+            members[f"sources/{origin.name}"] = origin.read_bytes()
+            meta = json.loads(origin.read_text(encoding="utf-8"))
+            citations.append(f"- {meta.get('institution', 'instituição não informada')}. "
+                             f"{meta.get('source_url', '')} (acesso em "
+                             f"{str(meta.get('acquisition_date_utc', ''))[:10]}).")
+        else:
+            citations.append(f"- {path.name}: sem registro de origem.")
+    outside = panel.with_name(f"{panel.stem}.sem-municipio.csv")
+    if outside.is_file():
+        members[f"audit/{outside.name}"] = outside.read_bytes()
+    members["CITACAO.md"] = ("# Fontes a citar\n\n" + "\n".join(citations)
+                             + "\n\nFerramenta: INDICIA.\n").encode("utf-8")
+    members["SHA256SUMS.txt"] = "".join(
+        f"{_sha(content)}  {member}\n" for member, content in sorted(members.items())).encode()
+    members["LEIAME.md"] = (
+        "# Pacote da integração (INDICIA)\n\n"
+        "data/ é a grade; sources/ são as entradas e de onde vieram; audit/ é o que casou e o "
+        "que ficou de fora. Confira com SHA256SUMS.txt. Cobertura não é correção, e nada aqui "
+        "mostra causa.\n").encode("utf-8")
+    out = Path(output_dir).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    target = out / f"{name or panel.stem}.zip"
+    if target.exists():
+        raise DataValidationError(f"O pacote já existe: {target}")
+    with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as archive:
+        for member in sorted(members):
+            info = zipfile.ZipInfo(member, date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, members[member])
+    record("pacote", inputs=[panel, audit, *sources], outputs=[target], parameters={})
+    return target

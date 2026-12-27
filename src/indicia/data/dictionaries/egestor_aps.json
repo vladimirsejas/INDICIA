@@ -1,0 +1,41 @@
+{
+  "dictionary_id": "egestor_aps",
+  "version": 1,
+  "document": {
+    "title": "e-Gestor — relatório de cobertura, Atenção Primária (aps)",
+    "publisher": "Ministério da Saúde",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://relatorioaps.saude.gov.br/cobertura/ab",
+    "consulted_on": "2026-12-27",
+    "access_note": "Significado das colunas do relatório não foi lido em documento oficial. Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Cópia de coMunicipioIbge.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano da competência pedida.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "metodologia": {
+      "name_pt": "Série",
+      "meaning": "ab ou aps: metodologias diferentes, não emendar.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    }
+  }
+}

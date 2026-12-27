@@ -1,0 +1,50 @@
+{
+  "dictionary_id": "ibge_municipios",
+  "version": 1,
+  "document": {
+    "title": "IBGE — API de localidades, municípios",
+    "publisher": "IBGE",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://servicodados.ibge.gov.br/api/v1/localidades/municipios",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código IBGE de 7 dígitos.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "municipality_code_6": {
+      "name_pt": "Código de 6 dígitos",
+      "meaning": "Os 6 primeiros do código de 7.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome",
+      "meaning": "Nome oficial.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "uf": {
+      "name_pt": "UF",
+      "meaning": "Sigla do estado.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

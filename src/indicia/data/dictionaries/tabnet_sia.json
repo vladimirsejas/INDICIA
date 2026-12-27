@@ -1,0 +1,86 @@
+{
+  "dictionary_id": "tabnet_sia",
+  "version": 1,
+  "document": {
+    "title": "TabNet — Produção Ambulatorial do SUS, por local de atendimento",
+    "publisher": "Ministério da Saúde — DATASUS",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sia/cnv/qaSP.def",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Os 6 dígitos que a fonte escreve antes do nome do município.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Vazio quando a linha da fonte não tem código (por exemplo, município ignorado).",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_name": {
+      "name_pt": "Nome do município",
+      "meaning": "Nome como a fonte escreve, sem o código.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "uf": {
+      "name_pt": "Estado consultado",
+      "meaning": "UF da tabulação consultada.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano do atendimento (não o do processamento).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "procedimento_codigo": {
+      "name_pt": "Código do procedimento",
+      "meaning": "Código como aparece na lista Procedimento do formulário.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "procedimento_nome": {
+      "name_pt": "Nome do procedimento",
+      "meaning": "Nome como aparece na lista Procedimento do formulário.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "quantidade_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "O valor exatamente como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "__value__": {
+      "name_pt": "Quantidade aprovada",
+      "meaning": "Qtd.aprovada no município de atendimento.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Total do município por local de atendimento: não separa unidade de saúde nem município de residência. Os últimos seis meses ainda podem mudar. Legenda da fonte: \"-\" é \"Dado numérico igual a 0 não resultante de arredondamento\". O INDICIA deixa o valor vazio e guarda o \"-\" na coluna _fonte.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}
