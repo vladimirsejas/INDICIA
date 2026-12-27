@@ -276,6 +276,7 @@ def _valido(codigo: str) -> bool:
 
 def _nome_simples(nome: str) -> str:
     nome = re.sub(r"\s*(-|\()\s*[A-Z]{2}\)?$", "", nome.strip())
+    nome = re.sub(r"^[A-Z]{2}\s+-\s+", "", nome)
     decomposto = unicodedata.normalize("NFKD", nome.casefold())
     return re.sub(r"[^a-z0-9]+", " ", "".join(
         c for c in decomposto if not unicodedata.combining(c))).strip()
@@ -423,6 +424,20 @@ def _auditar_municipios(resultado, a, b, chave, ha, hb, cruas_a, cruas_b, casa) 
         for uf in sorted({c[:2] for c in todos})}
 
 
+def checagens_da_juncao(r: dict) -> list[list[str]]:
+    def linha(ruim: bool, texto: str, nivel: str = "AVISO") -> list[str]:
+        return [nivel if ruim else "PASSOU", texto]
+
+    return [
+        linha(bool(r["motivos"]), "A junção pode ser feita sem multiplicar linhas.", "FALHOU"),
+        linha(r["linhas_harmonizadas"] == 0, "Há pelo menos uma correspondência.", "FALHOU"),
+        linha(r["linhas_sem_correspondencia"] > 0, "Toda linha do primeiro tem par."),
+        linha(r["linhas_ambiguas"] > 0, "Nenhuma linha com mais de um par.", "FALHOU"),
+        linha(r["deixam_de_casar"] > 0, "A harmonização não desfaz correspondências."),
+        linha(bool(r["anos_so_no_primeiro"] or r["anos_so_no_segundo"]), "Os períodos coincidem."),
+    ]
+
+
 def relatorio_da_auditoria(r: dict) -> str:
     def anos(lista):
         return ", ".join(lista) or "nenhum"
@@ -430,6 +445,7 @@ def relatorio_da_auditoria(r: dict) -> str:
     linhas = ["AUDITORIA DE INTEGRAÇÃO", "", f"Chave: {r['chave']}.",
               f"Conclusão da junção: {r['veredito']}."]
     linhas += [f"- Por quê: {m}." for m in r["motivos"]] + [f"- Atenção: {a}." for a in r["avisos"]]
+    linhas += ["", "CHECAGENS", *[f"- {nivel}: {texto}" for nivel, texto in checagens_da_juncao(r)]]
     for lado in ("primeiro", "segundo"):
         d = r[lado]
         linhas += ["", f"{lado.upper()} ARQUIVO: {d['arquivo']}", f"SHA-256: {d['sha256']}",
@@ -491,6 +507,299 @@ def salvar_auditoria(primeiro: str | Path, segundo: str | Path, chave: Chave) ->
     return {"relatorio": str(destino.resolve()), "resultado": resultado}
 
 
+# ---------------------------------------------------------------- grade município x ano
+
+_ANO_DA_GRADE = r"reference_year|ano|year"
+_CODIGO_DA_GRADE = r"municipality_code|codigo_municipio|cod_mun\w*|codigo_ibge|id_municipio"
+_NOME_DA_GRADE = r"(municipality_name|nome_?mun\w*|mun\w*_?nome|munic[ií]pio|noMunicipio\w*)"
+_DF = "530010"
+
+REGRAS_DA_GRADE = (
+    "A grade tem uma linha por município da tabela oficial do IBGE e por ano pedido.",
+    "Código de 7 dígitos: precisa estar na tabela. Código de 6: ligado ao de 7 pela tabela. "
+    "Nenhum dígito verificador é calculado nem inventado.",
+    "Distrito Federal: código de 6 ou 7 dígitos começando por 53 é o município 5300108 "
+    "(harmonização contada no relatório).",
+    "Chave município + ano repetida dentro de uma fonte é erro: nada é somado.",
+    "Ausência fica vazia; nunca vira zero.",
+    "Linha sem município ou fora dos anos não entra na grade e é gravada no arquivo "
+    ".sem-municipio.csv, com o motivo.",
+    "Nome parecido não liga registros. Cobertura não diz que o valor está certo.",
+)
+
+
+def _tabela_oficial(caminho: str | Path) -> pd.DataFrame:
+    tabela = ler_como_texto(caminho)
+    tabela.columns = tabela.columns.map(str)
+    faltam = {"municipality_code", "municipality_name", "uf"} - set(tabela.columns)
+    codigos = _texto(tabela["municipality_code"]) if not faltam else pd.Series(dtype=str)
+    if faltam or not len(codigos) or not codigos.str.fullmatch(r"\d{7}").all() \
+            or codigos.duplicated().any() or codigos.str[:6].duplicated().any():
+        raise DataValidationError(
+            "A tabela de municípios precisa das colunas municipality_code (7 dígitos, sem "
+            "repetir), municipality_name e uf. Use: indicia baixar municipios.")
+    return tabela[["municipality_code", "municipality_name", "uf"]].assign(
+        municipality_code=codigos)
+
+
+def _ligar(codigos: pd.Series, oficial: pd.DataFrame) -> tuple[pd.Series, dict, pd.Series]:
+    """Código de 7 dígitos de cada linha, contagem por regra e motivo das que ficaram de fora."""
+    de_sete = set(oficial.municipality_code)
+    de_seis = {c[:6]: c for c in de_sete}
+    df = de_seis.get(_DF)
+    ligado, motivo = [], []
+    contagem = {"codigos_exatos": 0, "de_6_para_7": 0, "distrito_federal": 0,
+                "codigos_ausentes": 0, "codigos_invalidos": 0, "sem_correspondencia": 0}
+    for codigo in codigos:
+        destino, por_que = "", ""
+        if codigo == "":
+            contagem["codigos_ausentes"] += 1
+            por_que = "sem código"
+        elif not _valido(codigo):
+            contagem["codigos_invalidos"] += 1
+            por_que = "código inválido"
+        elif codigo in de_sete:
+            destino = codigo
+            contagem["codigos_exatos"] += 1
+        elif len(codigo) == 6 and codigo in de_seis and not (codigo == _DF):
+            destino = de_seis[codigo]
+            contagem["de_6_para_7"] += 1
+        elif codigo.startswith("53") and df:
+            destino = df
+            contagem["distrito_federal"] += 1
+        else:
+            contagem["sem_correspondencia"] += 1
+            por_que = "código fora da tabela do IBGE"
+        ligado.append(destino)
+        motivo.append(por_que)
+    return (pd.Series(ligado, index=codigos.index), contagem,
+            pd.Series(motivo, index=codigos.index))
+
+
+def _abrir_colunas(tabela: pd.DataFrame, chaves: list[str], separar: str) -> pd.DataFrame:
+    """Cada categoria vira uma coluna por valor; repetição dentro da categoria é erro."""
+    nome = f"{separar}_codigo" if f"{separar}_codigo" in tabela.columns else separar
+    ignorar = {nome, f"{separar}_nome", *chaves}
+    valores = [c for c in tabela.columns if c not in ignorar
+               and not re.fullmatch(_NOME_DA_GRADE + "|uf", c, re.IGNORECASE)]
+    if tabela.duplicated([*chaves, nome]).any():
+        raise DataValidationError(f"A chave município + ano + {nome} se repete.")
+    aberta = tabela.pivot(index=chaves, columns=nome, values=valores)
+    aberta.columns = [f"{v}_{c}" for v, c in aberta.columns]
+    # linhas sem código não entram no pivot com nome: a fonte fica registrada no relatório
+    extras = [c for c in tabela.columns if re.fullmatch(_NOME_DA_GRADE + "|uf", c, re.IGNORECASE)]
+    aberta = aberta.reset_index()
+    if extras:
+        aberta = aberta.merge(tabela[[*chaves, *extras]].drop_duplicates(chaves), on=chaves,
+                              how="left")
+    return aberta.astype("string").fillna("")
+
+
+def montar_grade(municipios: str | Path, fontes: list[str | Path], anos: list[int],
+                 saida: str | Path, *, separar: str | None = None) -> dict:
+    """Junta várias fontes numa grade município x ano, com auditoria e nada escondido."""
+    destino = Path(saida).expanduser()
+    if destino.suffix.lower() != ".csv":
+        raise DataValidationError("O arquivo de saída deve terminar em .csv.")
+    relatorio = destino.with_name(f"{destino.stem}.auditoria.txt")
+    fora_csv = destino.with_name(f"{destino.stem}.sem-municipio.csv")
+    for arquivo in (destino, relatorio, fora_csv):
+        if arquivo.exists():
+            raise DataValidationError(f"O arquivo de saída já existe: {arquivo}")
+    if not fontes or not anos:
+        raise DataValidationError("Informe os arquivos e os anos.")
+    oficial = _tabela_oficial(municipios)
+    anos_texto = [str(a) for a in sorted(set(anos))]
+    grade = oficial.merge(pd.DataFrame({"reference_year": anos_texto}), how="cross")
+    chave = ["municipality_code", "reference_year"]
+    resumos, fora, usados = [], [], set(grade.columns)
+    colunas_da_fonte: list[dict[str, str]] = []
+    for caminho in fontes:
+        nome_arquivo = Path(caminho).name
+        tabela = ler_como_texto(caminho)
+        tabela.columns = tabela.columns.map(str)
+        codigo = _coluna(tabela, _CODIGO_DA_GRADE)
+        if codigo is None:
+            raise DataValidationError(f"{nome_arquivo}: não há coluna com o código do município.")
+        ano = _coluna(tabela, _ANO_DA_GRADE)
+        nome = _coluna(tabela, _NOME_DA_GRADE)
+        sigla = _coluna(tabela, "uf")
+        originais = len(tabela)
+        ligado, contagem, motivo = _ligar(_texto(tabela[codigo]), oficial)
+        if ano:
+            fora_do_periodo = (motivo == "") & ~_texto(tabela[ano]).isin(anos_texto)
+            motivo = motivo.mask(fora_do_periodo, "ano fora da grade")
+        entra = motivo == ""
+        if (~entra).any():
+            fora.append(tabela[~entra].assign(_arquivo=nome_arquivo, _motivo=motivo[~entra]))
+        dentro = tabela[entra].copy()
+        dentro["_codigo"] = ligado[entra]
+        resumo = {"arquivo": nome_arquivo, "sha256": identify(caminho).sha256,
+                  "registros": originais, "entraram": int(entra.sum()),
+                  "ficaram_de_fora": int((~entra).sum()), **contagem,
+                  "fora_do_periodo": int((motivo == "ano fora da grade").sum()),
+                  "municipios": int(dentro["_codigo"].nunique()),
+                  "anos": sorted(set(_texto(dentro[ano]))) if ano else [],
+                  "granularidade": "município e ano" if ano else "município (vale para todos os anos)"}
+        nomes_oficiais = oficial.set_index("municipality_code")
+        if nome:
+            esperado = dentro["_codigo"].map(nomes_oficiais.municipality_name)
+            informado = _texto(dentro[nome])
+            diferente = pd.Series([_nome_simples(a) != _nome_simples(b)
+                                   for a, b in zip(informado, esperado)], index=dentro.index,
+                                  dtype=bool)
+            resumo["nomes_divergentes"] = int(dentro["_codigo"][diferente].nunique())
+            resumo["exemplos_nomes"] = [
+                f"{c}: {a} x {b}" for c, a, b in zip(dentro["_codigo"][diferente],
+                                                     informado[diferente], esperado[diferente])
+            ][:_EXEMPLOS]
+        if sigla:
+            informada = _texto(dentro[sigla]).str.upper()
+            esperada = dentro["_codigo"].map(nomes_oficiais.uf)
+            resumo["uf_divergente"] = int(((informada != "") & (informada != esperada)).sum())
+        dentro = dentro.drop(columns=[c for c in (codigo, ano, nome, sigla) if c])
+        dentro = dentro.rename(columns={"_codigo": "municipality_code"})
+        chaves = ["municipality_code"]
+        if ano:
+            dentro["reference_year"] = _texto(tabela.loc[dentro.index, ano])
+            chaves = chave
+        abrir = next((n for n in (separar or "").split(",") if n.strip() and (
+            n.strip() in dentro.columns or f"{n.strip()}_codigo" in dentro.columns)), None)
+        if abrir:
+            dentro = _abrir_colunas(dentro, chaves, abrir.strip())
+        repetidas = dentro.duplicated(chaves)
+        if repetidas.any():
+            exemplo = " ".join(dentro.loc[repetidas, chaves].iloc[0])
+            raise DataValidationError(
+                f"{nome_arquivo}: a chave {' + '.join(chaves)} se repete (ex.: {exemplo}). "
+                "Deixe uma linha por chave, ou use --separar na coluna que distingue as linhas.")
+        nomes = {}
+        for coluna in dentro.columns:
+            if coluna in chaves:
+                continue
+            novo, numero = coluna, 2
+            while novo in usados:
+                novo, numero = f"{coluna}_{numero}", numero + 1
+            usados.add(novo)
+            nomes[coluna] = novo
+        grade, _ = merge_explicit(grade, dentro.rename(columns=nomes), on=chaves, how="left",
+                                  validate="many_to_one", require_all_matches=False)
+        casados = set(dentro["municipality_code"])
+        resumo["cobertura"] = {
+            sigla_uf: [int(grupo.isin(casados).sum()), int(len(grupo))]
+            for sigla_uf, grupo in oficial.groupby("uf").municipality_code}
+        resumo["municipios_sem_correspondencia"] = int(
+            (~oficial.municipality_code.isin(casados)).sum())
+        colunas_da_fonte.append(nomes)
+        resumos.append(resumo)
+
+    grade = grade.sort_values(chave).reset_index(drop=True)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with destino.open("x", encoding="utf-8", newline="") as arquivo:
+        grade.to_csv(arquivo, index=False)
+    saidas = [destino]
+    if fora:
+        with fora_csv.open("x", encoding="utf-8", newline="") as arquivo:
+            pd.concat(fora, ignore_index=True).to_csv(arquivo, index=False)
+        saidas.append(fora_csv)
+
+    checagens = _checar_grade(grade, ler_como_texto(destino), resumos, len(oficial), anos_texto)
+    resultado = {"saida": str(destino.resolve()), "linhas": int(len(grade)),
+                 "municipios_oficiais": int(len(oficial)), "anos": anos_texto,
+                 "fontes": resumos, "checagens": checagens,
+                 "situacao": _situacao(checagens),
+                 "sha256": identify(destino).sha256,
+                 "tabela_oficial": {"arquivo": Path(municipios).name,
+                                    "sha256": identify(municipios).sha256},
+                 "parametros": {"anos": anos_texto, "separar": separar,
+                                "arquivos": [Path(f).name for f in fontes]},
+                 "sem_municipio": str(fora_csv.resolve()) if fora else ""}
+    with relatorio.open("x", encoding="utf-8", newline="\n") as arquivo:
+        arquivo.write(relatorio_da_grade(resultado))
+    saidas.append(relatorio)
+    resultado["relatorio"] = str(relatorio.resolve())
+    record("grade", inputs=[municipios, *fontes], outputs=saidas,
+           parameters={**resultado["parametros"], "situacao": resultado["situacao"]})
+    return resultado
+
+
+def _checar_grade(grade, relida, resumos, municipios, anos) -> list[list[str]]:
+    """Cada linha: [PASSOU | AVISO | FALHOU, o que foi conferido]."""
+    def linha(ruim: bool, texto: str, nivel: str = "FALHOU") -> list[str]:
+        return [nivel if ruim else "PASSOU", texto]
+
+    texto = grade.astype("string").fillna("").reset_index(drop=True)
+    relida = relida.astype("string").fillna("")
+    igual = list(texto.columns) == list(map(str, relida.columns)) and texto.shape == relida.shape \
+        and bool((texto.to_numpy() == relida.to_numpy()).all())
+    checagens = [
+        linha(not igual, "O CSV gravado, relido, é igual à tabela montada."),
+        linha(len(grade) != municipios * len(anos),
+              f"A grade tem {municipios} municípios x {len(anos)} anos, sem multiplicar linhas."),
+        linha(bool(grade.duplicated(["municipality_code", "reference_year"]).any()),
+              "Nenhuma chave município + ano repetida."),
+    ]
+    for r in resumos:
+        a = r["arquivo"]
+        checagens.append(linha(r["entraram"] == 0, f"{a}: pelo menos uma linha entrou na grade."))
+        checagens.append(linha(r["entraram"] + r["ficaram_de_fora"] != r["registros"],
+                               f"{a}: toda linha entrou ou foi gravada com o motivo."))
+        checagens.append(linha(r["ficaram_de_fora"] > 0,
+                               f"{a}: {r['ficaram_de_fora']} linhas fora da grade.", "AVISO"))
+        checagens.append(linha(r["municipios_sem_correspondencia"] > 0,
+                               f"{a}: {r['municipios_sem_correspondencia']} municípios oficiais "
+                               "sem dado.", "AVISO"))
+        checagens.append(linha(bool(r.get("uf_divergente")),
+                               f"{a}: UF informada igual à do código.", "AVISO"))
+        checagens.append(linha(bool(r.get("nomes_divergentes")),
+                               f"{a}: nomes iguais aos oficiais.", "AVISO"))
+        if r["anos"]:
+            faltam = [x for x in anos if x not in r["anos"]]
+            checagens.append(linha(bool(faltam), f"{a}: todos os anos pedidos "
+                                   f"(faltam: {', '.join(faltam) or 'nenhum'}).", "AVISO"))
+    return checagens
+
+
+def _situacao(checagens: list[list[str]]) -> str:
+    niveis = {n for n, _ in checagens}
+    return "FALHOU" if "FALHOU" in niveis else "AVISO" if "AVISO" in niveis else "PASSOU"
+
+
+def relatorio_da_grade(r: dict) -> str:
+    linhas = ["AUDITORIA DE INTEGRAÇÃO — grade município x ano", "",
+              f"Situação geral: {r['situacao']}.",
+              f"Grade: {r['linhas']} linhas ({r['municipios_oficiais']} municípios, anos "
+              f"{', '.join(r['anos'])}).",
+              f"SHA-256 da grade: {r['sha256']}",
+              f"Tabela oficial: {r['tabela_oficial']['arquivo']} "
+              f"(SHA-256 {r['tabela_oficial']['sha256']})",
+              "", "CHECAGENS", *[f"- {nivel}: {texto}" for nivel, texto in r["checagens"]]]
+    for f in r["fontes"]:
+        linhas += [
+            "", f"FONTE: {f['arquivo']}", f"SHA-256: {f['sha256']}",
+            f"Registros: {f['registros']}. Entraram: {f['entraram']}. Ficaram de fora: "
+            f"{f['ficaram_de_fora']}.",
+            f"Municípios identificados: {f['municipios']}. Granularidade: {f['granularidade']}.",
+            f"Anos: {', '.join(f['anos']) or 'sem coluna de ano'}.",
+            f"Correspondências exatas: {f['codigos_exatos']}. Após harmonização: de 6 para 7 "
+            f"dígitos {f['de_6_para_7']}, Distrito Federal {f['distrito_federal']}.",
+            f"Códigos ausentes: {f['codigos_ausentes']}. Inválidos: {f['codigos_invalidos']}. "
+            f"Sem correspondência: {f['sem_correspondencia']}. Fora do período: "
+            f"{f['fora_do_periodo']}."]
+        if "uf_divergente" in f:
+            linhas.append(f"Linhas com UF diferente da do código: {f['uf_divergente']}.")
+        if "nomes_divergentes" in f:
+            linhas.append(f"Municípios com nome diferente do oficial: {f['nomes_divergentes']}.")
+            linhas += [f"- {x}" for x in f["exemplos_nomes"]]
+        linhas.append("Cobertura por estado (municípios com dado / oficiais): " + "; ".join(
+            f"{uf} {a}/{b}" for uf, (a, b) in f["cobertura"].items()) + ".")
+    if r["sem_municipio"]:
+        linhas += ["", f"Linhas fora da grade: {Path(r['sem_municipio']).name}"]
+    linhas += ["", "REGRAS", *[f"- {x}" for x in REGRAS_DA_GRADE], "",
+               f"Parâmetros: {r['parametros']}", "Os arquivos originais não foram alterados."]
+    return "\n".join(linhas) + "\n"
+
+
 def nome_de_saida(primeiro: str | Path) -> Path:
     arquivo = Path(primeiro).expanduser()
     destino = arquivo.with_name(f"{arquivo.stem}.junto.csv")
@@ -501,5 +810,5 @@ def nome_de_saida(primeiro: str | Path) -> Path:
     return destino
 
 
-__all__ = ["Chave", "auditar", "salvar_auditoria", "chaves_candidatas", "diagnosticar", "juntar", "nome_de_saida", "sugerir",
+__all__ = ["Chave", "montar_grade", "relatorio_da_grade", "auditar", "salvar_auditoria", "chaves_candidatas", "diagnosticar", "juntar", "nome_de_saida", "sugerir",
            "telas_da_juncao"]

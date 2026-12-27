@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-KINDS = ("download", "conversao", "juncao", "perfil", "estudo", "auditoria")
+KINDS = ("download", "conversao", "juncao", "perfil", "estudo", "auditoria", "grade", "pacote")
 
 
 @dataclass(frozen=True)
