@@ -111,6 +111,9 @@ def test_catalog_marks_only_sources_with_recorded_live_tests(capsys):
         "egestor_atencao_primaria", "ans_beneficiarios", "datasus_populacao_municipio",
         "cnes_leitos", "cnes_leitos_uti", "cnes_equipamentos", "cnes_medicos",
         "siconfi_despesa_funcao", "ibge_municipios", "regioes_saude",
+        "sim_obitos_municipio", "sim_obitos_externos", "sim_obitos_infantis",
+        "sinasc_nascidos_municipio", "sinan_dengue_municipio", "siconfi_receita", "ibge_cempre",
+        "ipea_bolsa_familia", "inep_ideb", "ibge_areas", "ibge_vizinhos", "ibge_localizacao",
     }
     assert tested["ibge_sidra_population_2022"]["code"] == "SIDRA tabela 4709 / variável 93 / 2022"
     assert tested["bcb_sgs_4390_2020_2024"]["code"] == "SGS 4390 (2020–2024)"

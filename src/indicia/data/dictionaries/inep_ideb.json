@@ -1,0 +1,68 @@
+{
+  "dictionary_id": "inep_ideb",
+  "version": 1,
+  "document": {
+    "title": "INEP — divulgação do IDEB por município",
+    "publisher": "INEP",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://download.inep.gov.br/ideb/resultados/",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código do IBGE como a fonte informa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano de referência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "rede": {
+      "name_pt": "Rede",
+      "meaning": "Rede de ensino como a planilha escreve.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "etapa": {
+      "name_pt": "Etapa",
+      "meaning": "Planilha de onde veio.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "ideb": {
+      "name_pt": "IDEB",
+      "meaning": "Coluna VL_OBSERVADO do ano.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Sai a cada dois anos.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "ideb_fonte": {
+      "name_pt": "Texto original",
+      "meaning": "Célula como a fonte escreveu.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    }
+  }
+}

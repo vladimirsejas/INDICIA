@@ -120,6 +120,25 @@ Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos ofi
 
 Cada base TabNet é uma ficha em `src/indicia/data/fichas_tabnet.json`: incluir outra é escrever mais uma. No assistente, escreva `cidades`.
 
+Mortes, nascimentos, dengue, emprego, programas, contas, escolas e território:
+
+    indicia baixar obitos --anos 2019-2023 --municipio 3543907 --pasta ./dados   # obitos-violentos, obitos-infantis, nascidos
+    indicia baixar dengue --anos 2023 --mensal --pasta ./dados                   # sem --mensal, por ano
+    indicia baixar emprego --anos 2019-2024 --pasta ./dados                      # CEMPRE (IBGE)
+    indicia baixar bolsa-familia --anos 2019-2024 --pasta ./dados                # dezembro de cada ano
+    indicia baixar receita --anos 2023 --uf SP --pasta ./dados                   # SICONFI
+    indicia baixar ideb --etapa anos_finais --pasta ./dados                      # planilha do INEP
+    indicia baixar area --pasta ./dados                                          # vizinhos, localizacao
+
+Com `--municipio`, as bases por cidade trazem só as cidades pedidas.
+
+### Retrato da cidade e cidades parecidas
+
+    indicia retrato "Rio Claro" SP --anos 2019-2023
+    indicia parecidas "Rio Claro" SP --criterios populacao,pib_por_pessoa --mesma regiao --comparar dengue,leitos
+
+O `retrato` entrega uma tabela (indicador por ano, com a fonte) e um resumo em português; o que não veio fica vazio e é dito. O `parecidas` mostra os critérios e os pesos, que podem ser trocados. No assistente (e no botão do Colab), escreva `retrato`, `parecidas`, `grade` ou `pacote`.
+
 Para juntar várias fontes numa tabela com uma linha por município e ano:
 
     indicia grade a.csv b.csv --municipios ibge_municipios.csv --anos 2017-2024 --saida painel.csv

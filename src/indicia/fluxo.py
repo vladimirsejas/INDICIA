@@ -13,7 +13,9 @@ from typing import Callable
 from .acquisition import AcquisitionError
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
 from .connectors.aps import ApsConnector
+from .connectors.cempre import CempreConnector
 from .connectors.cnes import CnesHabilitacaoConnector
+from .connectors.inep import IdebConnector
 from .connectors.siconfi import SiconfiConnector
 from .connectors.tabnet import TabnetConnector
 from .connectors.territorio import TerritorioConnector
@@ -256,7 +258,8 @@ def acquire_dataset(
     store = DataStore(destination / ".indicia-cache")
     injection = {"http_get": http_get} if http_get is not None else {}
     # fontes por município fazem muitos pedidos pequenos: um de cada vez, espaçados
-    if http_get is None and provider in {"tabnet", "habilitacoes", "aps", "siconfi", "territorio"}:
+    if http_get is None and provider in {"tabnet", "habilitacoes", "aps", "siconfi", "territorio",
+                                         "emprego", "ideb"}:
         injection = {"http_get": com_ritmo(0.5)}
 
     if provider == "ibge":
@@ -289,6 +292,12 @@ def acquire_dataset(
         result = TabnetConnector(store, **injection, avisar=avisar).fetch(**parameters)
     elif provider == "habilitacoes":
         result = CnesHabilitacaoConnector(store, **injection, avisar=avisar).fetch(**parameters)
+    elif provider == "emprego":
+        result = CempreConnector(store, **injection).fetch(**parameters)
+    elif provider == "ideb":
+        result = IdebConnector(store, **injection).fetch(**parameters)
+    elif provider == "bolsa-familia":
+        result = IpeadataConnector(store, **injection).fetch_municipal(**parameters)
     elif provider == "siconfi":
         result = SiconfiConnector(store, **injection, avisar=avisar).fetch(**parameters)
     elif provider == "territorio":

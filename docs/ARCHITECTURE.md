@@ -52,6 +52,10 @@ Os módulos científicos implementam cenários, comparação, avaliação de dec
 | Proveniência | `provenance.py`, conectores e `fluxo.py` | Há JSON canônico, fingerprints e manifestos de execução; os metadados de aquisição também são montados pelos conectores/fluxo. |
 | Análise científica | `models.py`, `scenarios.py`, `comparison.py`, `decisions.py`, `discovery.py`, `scan.py`, `study.py`, `research.py`, `validation.py`, `reporting.py`, `manuscript.py` e `package.py` | Não constitui um serviço separado nem uma aplicação hospedada. |
 
+### Retrato e cidades parecidas
+
+`retrato.py` não busca nada por conta própria: cada bloco é um `acquire_dataset` comum, recortado para as cidades, reduzido a uma linha por cidade e ano (com `.origem.json` apontando o arquivo de origem) e juntado por `montar_grade`. A cidade só é aceita pelo nome oficial da tabela do IBGE. Uma fonte que falha vira falta escrita no resumo. `parecidas.py` usa a mesma tabela e as mesmas fontes para um ano do país inteiro e mede a distância nos critérios escolhidos (logaritmo, desvios-padrão, pesos). As demais fontes novas são fichas TabNet ou conectores no mesmo formato (`cempre.py` sobre o SIDRA, `inep.py`, `ipea.py`, `siconfi.py`, `territorio.py`).
+
 ### Junção, grade e pacote
 
 `juncao.py` mantém todas as linhas do primeiro arquivo e exige uma linha por chave no segundo; a chave pode ser município ou município + ano. Grava a auditoria com as checagens PASSOU, AVISO ou FALHOU; o antes e depois da harmonização usa o comparador de `mudancas.py`. `montar_grade`, no mesmo módulo, junta várias fontes sobre a grade município x ano da tabela do IBGE, com as mesmas regras, e grava à parte o que ficou de fora. `package.build_integration_package` só gera o zip se não houver FALHOU e se os SHA-256 ainda conferirem. Os arquivos originais não mudam.

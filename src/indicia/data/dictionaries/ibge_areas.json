@@ -1,0 +1,41 @@
+{
+  "dictionary_id": "ibge_areas",
+  "version": 1,
+  "document": {
+    "title": "IBGE — áreas territoriais 2025",
+    "publisher": "IBGE",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/areas_territoriais/2025/",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código do IBGE como a fonte informa.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Ano",
+      "meaning": "Ano de referência.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "area_km2": {
+      "name_pt": "Área",
+      "meaning": "Área do município em km².",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

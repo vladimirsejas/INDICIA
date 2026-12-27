@@ -26,7 +26,11 @@ from .perfil import ler_como_texto, salvar_perfil
 from .sources import DataStore, _http_get
 from .study import study_from_file, study_screen
 from .sim_explain import explain_sim_csv
-from .presets import FICHAS, montar_pedido
+from .presets import FICHAS, anos_de, lista, montar_pedido
+from .juncao import montar_grade
+from .package import build_integration_package
+from .parecidas import CRITERIOS, PADRAO, achar_parecidas
+from .retrato import BLOCOS, comparar_cidades, montar_retrato, tabela_de_municipios
 
 
 PRIVACY_NOTICE = (
@@ -52,6 +56,13 @@ NOMES_SIMPLES = {
     "siconfi_despesa_funcao": "Quanto cada cidade gasta, por área (Saúde e outras)",
     "ibge_municipios": "Lista oficial de cidades e seus códigos",
     "regioes_saude": "Região de saúde de cada cidade (tabela atual)",
+    "siconfi_receita": "Quanto cada cidade arrecada e recebe",
+    "ibge_cempre": "Empregos e empresas em cada cidade",
+    "ipea_bolsa_familia": "Bolsa Família em cada cidade",
+    "inep_ideb": "Nota das escolas (IDEB) em cada cidade",
+    "ibge_areas": "Tamanho de cada cidade (área)",
+    "ibge_vizinhos": "Cidades vizinhas",
+    "ibge_localizacao": "Onde fica uma cidade (mapa: latitude e longitude)",
 }
 
 
@@ -77,6 +88,19 @@ PERGUNTAS_DA_FONTE = {
               ("funcao", "Qual função? 10 é Saúde", "10")),
     "municipios": (),
     "regioes": (),
+    "obitos": (_ANOS,),
+    "obitos-violentos": (_ANOS,),
+    "obitos-infantis": (_ANOS,),
+    "nascidos": (_ANOS,),
+    "dengue": (_ANOS,),
+    "receita": (("municipios", "Código da cidade (7 dígitos)", "3543907"),
+                ("anos", "Quais anos? Exemplo: 2023", "2023")),
+    "emprego": (_ANOS,),
+    "bolsa-familia": (_ANOS,),
+    "ideb": (("etapa", "anos_iniciais, anos_finais ou ensino_medio", "anos_iniciais"),),
+    "area": (),
+    "vizinhos": (),
+    "localizacao": (("municipio", "Código da cidade (7 dígitos)", "3543907"),),
 }
 
 
@@ -1160,7 +1184,7 @@ def assistente(
         available_themes = list(themes)
         for number, theme in enumerate(available_themes, start=1):
             output_fn(f"{number}. {theme}")
-        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar. Para ver o que mudou: comparar. Para um estudo: investigar. Para dados de saúde e população de cada cidade, ano a ano: cidades")
+        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar. Para ver o que mudou: comparar. Para um estudo: investigar. Para dados de saúde e população de cada cidade, ano a ano: cidades. Para saber tudo de uma cidade: retrato. Para achar cidades parecidas: parecidas. Para montar uma tabela com vários arquivos: grade, e depois pacote")
 
         selected_record = None
         while selected_record is None:
@@ -1190,6 +1214,14 @@ def assistente(
                 if _investigar(input_fn, output_fn, entregar, enviar) == "sair":
                     output_fn("Assistente encerrado.")
                     return
+                break
+            feito = _telas_de_cidade(
+                _pedido_em_frase(_comando(theme_choice)), input_fn, output_fn, entregar, enviar,
+                Path(pasta).expanduser() if pasta is not None else Path("./dados"), http_get)
+            if feito == "sair":
+                output_fn("Assistente encerrado.")
+                return
+            if feito:
                 break
             if _comando(theme_choice) in PEDIDOS_POR_CIDADE:
                 _listar_opcoes(por_municipio, output_fn, "dados por município")
@@ -1807,6 +1839,203 @@ def _investigar(input_fn, output_fn, entregar, enviar) -> str | None:
             except Exception:
                 output_fn("Não consegui enviar o pacote; ele está no caminho acima.")
         return None
+
+
+PEDIDOS_DE_RETRATO = {"retrato", "retrato da cidade", "minha cidade", "quero o retrato"}
+PEDIDOS_DE_PARECIDAS = {"parecidas", "cidades parecidas", "cidade parecida"}
+PEDIDOS_DE_GRADE = {"grade", "tabela unica", "montar grade"}
+PEDIDOS_DE_PACOTE = {"pacote", "montar pacote"}
+
+
+class _Desistiu(Exception):
+    def __init__(self, sair: bool):
+        self.sair = sair
+
+
+def _perguntar(input_fn, texto: str, padrao: str = "", obrigatorio: bool = True,
+               output_fn=print) -> str:
+    """Uma pergunta com resposta pronta no Enter; 'voltar' e 'sair' sempre valem."""
+    dica = f" (Enter: {padrao})" if padrao else ""
+    while True:
+        resposta = input_fn(f"{texto}{dica}. Ou 'voltar'/'sair': ").strip()
+        if _comando(resposta) in {"sair", "voltar"}:
+            raise _Desistiu(_comando(resposta) == "sair")
+        if resposta or padrao or not obrigatorio:
+            return resposta or padrao
+        output_fn("Preciso de uma resposta para continuar.")
+
+
+def _perguntar_anos_livres(input_fn, output_fn, padrao: str = "2019-2023") -> list[int]:
+    while True:
+        try:
+            return anos_de(_perguntar(input_fn, "Quais anos? Exemplo: 2015-2023", padrao,
+                                      output_fn=output_fn))
+        except (DataValidationError, ValueError) as exc:
+            output_fn(str(exc))
+
+
+def _pode_baixar(input_fn, output_fn) -> None:
+    resposta = _confirmar(input_fn, output_fn,
+                          "Posso baixar? Escreva s (sim) ou n (não) (ou 'voltar'/'sair'): ")
+    if resposta != "sim":
+        raise _Desistiu(resposta == "sair")
+
+
+def _entregar_arquivos(entregar, output_fn, arquivos: list[str]) -> None:
+    for arquivo in arquivos:
+        output_fn(f"Arquivo: {arquivo}")
+    if entregar is not None:
+        try:
+            entregar([Path(a) for a in arquivos])
+            output_fn("O navegador vai baixar um .zip com os resultados.")
+        except Exception:
+            output_fn("Não consegui enviar os arquivos; eles estão nos caminhos acima.")
+
+
+def _tela_retrato(input_fn, output_fn, entregar, destino: Path, http_get) -> None:
+    output_fn("Retrato da cidade: junto população, economia, saúde, emprego, escolas e contas, "
+              "ano a ano, com a fonte de cada número.")
+    nome = _perguntar(input_fn, "Nome da cidade", output_fn=output_fn)
+    uf = _perguntar(input_fn, "Sigla do estado, como SP", output_fn=output_fn)
+    anos = _perguntar_anos_livres(input_fn, output_fn)
+    _pode_baixar(input_fn, output_fn)
+    output_fn("Baixando várias fontes... pode demorar muitos minutos. Não feche esta janela.")
+    feito = montar_retrato(nome, uf, anos, destino, http_get=http_get, avisar=output_fn)
+    output_fn(feito["texto"])
+    _entregar_arquivos(entregar, output_fn,
+                       [feito["tabela"], feito["resumo"], feito["auditoria"]])
+
+
+def _tela_parecidas(input_fn, output_fn, entregar, destino: Path, http_get) -> None:
+    output_fn("Cidades parecidas: você escolhe o que quer dizer 'parecida'.")
+    nome = _perguntar(input_fn, "Nome da cidade", output_fn=output_fn)
+    uf = _perguntar(input_fn, "Sigla do estado, como SP", output_fn=output_fn)
+    opcoes = list(CRITERIOS)
+    for numero, criterio in enumerate(opcoes, start=1):
+        usado = " (já vem marcado)" if criterio in PADRAO else ""
+        output_fn(f"{numero}. {CRITERIOS[criterio]}{usado}")
+    while True:
+        resposta = _perguntar(input_fn, "Números dos critérios, separados por vírgula",
+                              ",".join(str(opcoes.index(c) + 1) for c in PADRAO),
+                              output_fn=output_fn)
+        escolhidos = lista(resposta)
+        if escolhidos and all(n.isdigit() and 1 <= int(n) <= len(opcoes) for n in escolhidos):
+            break
+        output_fn("Escreva só os números da lista, como 1,2.")
+    criterios = tuple(dict.fromkeys(opcoes[int(n) - 1] for n in escolhidos))
+    pesos = {}
+    if _perguntar(input_fn, "Algum critério vale mais? s ou n", "n",
+                  output_fn=output_fn).casefold() in PALAVRAS_SIM:
+        for criterio in criterios:
+            while True:
+                texto = _perguntar(input_fn, f"Peso de {CRITERIOS[criterio]}", "1",
+                                   output_fn=output_fn)
+                try:
+                    pesos[criterio] = float(texto.replace(",", "."))
+                    break
+                except ValueError:
+                    output_fn("Escreva um número, como 2.")
+    onde = _comando(_perguntar(input_fn, "Procurar onde? brasil, regiao ou uf (o estado)",
+                               "brasil", output_fn=output_fn))
+    while True:
+        ano = _perguntar(input_fn, "De que ano são os critérios?", "2021", output_fn=output_fn)
+        if ano.isdigit():
+            break
+        output_fn("Escreva um ano, como 2021.")
+    _pode_baixar(input_fn, output_fn)
+    output_fn("Baixando... pode demorar alguns minutos.")
+    feito = achar_parecidas(nome, uf, destino, ano=int(ano), criterios=criterios, pesos=pesos,
+                            mesma=onde, http_get=http_get, avisar=output_fn)
+    output_fn(feito["texto"])
+    _entregar_arquivos(entregar, output_fn, [feito["tabela"]])
+    if _perguntar(input_fn, "Comparar algum indicador entre essas cidades? s ou n", "n",
+                  output_fn=output_fn).casefold() not in PALAVRAS_SIM:
+        return
+    nomes = [b.nome for b in BLOCOS]
+    for numero, indicador in enumerate(nomes, start=1):
+        output_fn(f"{numero}. {indicador.replace('_', ' ')}")
+    while True:
+        escolhidos = lista(_perguntar(input_fn, "Números, separados por vírgula",
+                                      output_fn=output_fn))
+        if escolhidos and all(n.isdigit() and 1 <= int(n) <= len(nomes) for n in escolhidos):
+            break
+        output_fn("Escreva só os números da lista.")
+    anos = _perguntar_anos_livres(input_fn, output_fn)
+    _pode_baixar(input_fn, output_fn)
+    comparacao = comparar_cidades(feito["cidades"], [nomes[int(n) - 1] for n in escolhidos],
+                                  anos, Path(destino) / "comparacao", http_get=http_get,
+                                  avisar=output_fn)
+    _entregar_arquivos(entregar, output_fn, [comparacao["tabela"], comparacao["auditoria"]])
+
+
+def _tela_grade(input_fn, output_fn, entregar, enviar, destino: Path, http_get) -> None:
+    output_fn("Grade: uma linha para cada cidade em cada ano, juntando os arquivos que você já "
+              "baixou. Onde não houver dado, a casa fica vazia.")
+    fontes = []
+    while True:
+        escolhido = _pedir_arquivo("primeiro" if not fontes else "próximo", input_fn, output_fn,
+                                   enviar)
+        if escolhido == "sair":
+            raise _Desistiu(True)
+        if escolhido is None:
+            raise _Desistiu(False)
+        fontes.append(escolhido[0])
+        if _perguntar(input_fn, "Tem mais algum arquivo? s ou n", "n",
+                      output_fn=output_fn).casefold() not in PALAVRAS_SIM:
+            break
+    uf = _perguntar(input_fn, "Quais cidades? A sigla de um estado, ou todas", "todas",
+                    output_fn=output_fn).upper()
+    anos = _perguntar_anos_livres(input_fn, output_fn)
+    pasta = Path(fontes[0]).expanduser().parent
+    cidades = tabela_de_municipios(Path(destino), http_get)
+    if uf != "TODAS":
+        cidades = cidades[cidades.uf.isin([u.strip() for u in uf.split(",")])]
+    if cidades.empty:
+        raise DataValidationError("Não conheço esse estado. Use a sigla, como SP.")
+    numero = 1
+    while any(pasta.glob(f"grade{numero}.*")):
+        numero += 1
+    oficial = pasta / f"grade{numero}.cidades.csv"
+    cidades[["municipality_code", "municipality_name", "uf"]].to_csv(oficial, index=False,
+                                                                    encoding="utf-8")
+    feito = montar_grade(oficial, fontes, anos, pasta / f"grade{numero}.csv")
+    output_fn(f"Situação da conferência: {feito['situacao']}")
+    _entregar_arquivos(entregar, output_fn, [feito["saida"], feito["relatorio"]])
+
+
+def _tela_pacote(input_fn, output_fn, entregar, enviar) -> None:
+    output_fn("Pacote: um .zip com a grade, as fontes, a conferência e como citar. Escolha o "
+              "arquivo da grade (a conferência .auditoria.txt precisa estar ao lado dele).")
+    escolhido = _pedir_arquivo("da grade", input_fn, output_fn, enviar)
+    if escolhido == "sair":
+        raise _Desistiu(True)
+    if escolhido is None:
+        raise _Desistiu(False)
+    grade = Path(escolhido[0]).expanduser()
+    pacote = build_integration_package(grade, grade.parent)
+    _entregar_arquivos(entregar, output_fn, [str(pacote)])
+
+
+def _telas_de_cidade(pedido: str, input_fn, output_fn, entregar, enviar, destino, http_get):
+    """Devolve None se o pedido não é daqui; "sair" ou "menu" depois de atender."""
+    if pedido in PEDIDOS_DE_RETRATO:
+        tela = lambda: _tela_retrato(input_fn, output_fn, entregar, destino, http_get)  # noqa: E731
+    elif pedido in PEDIDOS_DE_PARECIDAS:
+        tela = lambda: _tela_parecidas(input_fn, output_fn, entregar, destino, http_get)  # noqa: E731
+    elif pedido in PEDIDOS_DE_GRADE:
+        tela = lambda: _tela_grade(input_fn, output_fn, entregar, enviar, destino, http_get)  # noqa: E731
+    elif pedido in PEDIDOS_DE_PACOTE:
+        tela = lambda: _tela_pacote(input_fn, output_fn, entregar, enviar)  # noqa: E731
+    else:
+        return None
+    try:
+        tela()
+    except _Desistiu as exc:
+        return "sair" if exc.sair else "menu"
+    except (DataValidationError, AcquisitionError, OSError, ValueError) as exc:
+        output_fn(str(exc))
+        output_fn("Nada foi apagado. Você pode tentar de novo.")
+    return "menu"
 
 
 def _resumir_download(caminho_csv: str, output_fn) -> None:

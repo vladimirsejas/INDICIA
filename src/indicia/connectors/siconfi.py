@@ -25,8 +25,11 @@ _UF = dict(zip((11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29, 
                .split()))
 
 
-def _url(codigo: str, ano: int) -> str:
-    anexo = "Anexo%20I-E" if ano == 2013 else "DCA-Anexo%20I-E"
+ANEXOS = {"I-E": "siconfi_despesa_funcao", "I-C": "siconfi_receita"}
+
+
+def _url(codigo: str, ano: int, quadro: str = "I-E") -> str:
+    anexo = f"Anexo%20{quadro}" if ano == 2013 else f"DCA-Anexo%20{quadro}"
     return f"{API}?an_exercicio={ano}&no_anexo={anexo}&id_ente={codigo}"
 
 
@@ -52,7 +55,10 @@ class SiconfiConnector:
         self.avisar = avisar or (lambda texto: None)
 
     def fetch(self, *, anos: list[int], ufs: list[str] | None = None,
-              codigos: list[str] | None = None, funcoes: list[str] | None = None) -> ConnectorResult:
+              codigos: list[str] | None = None, funcoes: list[str] | None = None,
+              anexo: str = "I-E") -> ConnectorResult:
+        if anexo not in ANEXOS:
+            raise DataValidationError("Anexo da DCA: I-E (despesas) ou I-C (receitas).")
         anos = sorted(set(anos))
         codigos = sorted({str(c).strip() for c in codigos or []})
         funcoes = [str(f).strip().zfill(2) for f in funcoes or []]
@@ -75,10 +81,10 @@ class SiconfiConnector:
                 if feito % 100 == 0:
                     self.avisar(f"SICONFI: {feito} de {total}...")
                 feito += 1
-                url = _url(codigo, ano)
+                url = _url(codigo, ano, anexo)
                 try:
                     cache = self.store.get(
-                        "siconfi_dca", url=url, params={"ente": codigo, "ano": ano},
+                        "siconfi_dca", url=url, params={"ente": codigo, "ano": ano, "anexo": anexo},
                         fetcher=lambda: self.http_get(url, 120), validar=ler_resposta)
                 except DataValidationError as exc:
                     if isinstance(exc.__cause__, SemRegistro):
@@ -102,8 +108,9 @@ class SiconfiConnector:
         if not linhas:
             raise DataValidationError("Nenhuma declaração com essas contas no SICONFI.")
         frame = pd.DataFrame(linhas)
-        parametros = {"anos": anos, "ufs": ufs or [], "codigos": codigos, "funcoes": funcoes}
-        dataset_id = "siconfi_despesa_funcao_" + hashlib.sha256(
+        parametros = {"anos": anos, "ufs": ufs or [], "codigos": codigos, "funcoes": funcoes,
+                      "anexo": anexo}
+        dataset_id = ANEXOS[anexo] + "_" + hashlib.sha256(
             repr(parametros).encode()).hexdigest()[:8]
         digestos = [r["sha256"] for r in respostas]
         provenance = {
