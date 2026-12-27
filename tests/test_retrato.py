@@ -203,3 +203,13 @@ def test_bolsa_familia_so_os_municipios_e_anos_pedidos(tmp_path, monkeypatch):
     assert tabela.to_dict("records") == [{"municipality_code": "3543907", "reference_year": 2020,
                                           "beneficios_dezembro": 2.0,
                                           "valor_dezembro_mil_reais": 2.0}]
+
+
+def test_colunas_por_categoria_deixam_vazio_o_que_falta():
+    linhas = pd.DataFrame({"municipality_code": ["3543907"] * 3,
+                           "reference_year": ["2019", "2019", "2023"],
+                           "rede": ["Municipal", "Estadual", "Municipal"],
+                           "ideb": ["6,0".replace(",", "."), "7.0", "6.2"]})
+    aberta = retrato._por_categoria(linhas, "rede", "ideb", "IDEB").set_index("reference_year")
+    assert aberta.loc["2019", "IDEB: Estadual"] == 7.0
+    assert pd.isna(aberta.loc["2023", "IDEB: Estadual"])

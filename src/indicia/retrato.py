@@ -68,8 +68,7 @@ def _soma(df: pd.DataFrame, valor: str, nome: str) -> pd.DataFrame:
 
 def _por_categoria(df: pd.DataFrame, categoria: str, valor: str, prefixo: str) -> pd.DataFrame:
     df = df.assign(_v=_numero(df[valor]))
-    aberta = df.pivot_table(index=_CHAVE, columns=categoria, values="_v", aggfunc="sum",
-                            min_count=1) if not df.empty else df
+    aberta = df.groupby([*_CHAVE, categoria])["_v"].sum(min_count=1).unstack(categoria)
     aberta.columns = [f"{prefixo}: {c}" for c in aberta.columns]
     return aberta.reset_index()
 
@@ -271,6 +270,10 @@ def resumo_em_portugues(cidade: dict, tabela: pd.DataFrame, faltas: dict,
         linhas.append(frase + ".")
     if vizinhos:
         linhas += ["", f"Cidades vizinhas: {', '.join(vizinhos)}."]
+    empregos = tabela.indicador.isin(["unidades locais", "pessoal ocupado"]).any()
+    if empregos and any(int(a) <= 2021 for a in anos) and any(int(a) >= 2022 for a in anos):
+        linhas += ["", "Atenção: o IBGE mudou a tabela de empregos e empresas em 2022. Não compare "
+                   "direto os números até 2021 com os de 2022 em diante."]
     if faltas:
         linhas += ["", "NÃO VEIO", *[f"- {_rotulo(n)}: {m}" for n, m in faltas.items()]]
     linhas += ["", "Fontes: veja a coluna fonte da tabela. \"Sem dado\" não é zero. Os números "
