@@ -18,7 +18,7 @@ _save_connector_result = save_connector_result
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
 from .history import describe, record as registrar
 from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_de_saida,
-                     sugerir, telas_da_juncao)
+                     salvar_auditoria, sugerir, telas_da_juncao)
 from .mudancas import salvar_comparacao
 from .study import study_from_file, study_screen
 from .perfil import ler_como_texto, perfil_do_arquivo, salvar_perfil, telas
@@ -188,6 +188,8 @@ def _juntar(args, input_fn) -> int:
             return 1
         diagnostico = (possiveis or boas)[0]
     print("\n".join(telas_da_juncao(diagnostico)))
+    auditoria = salvar_auditoria(args.primeiro, args.segundo, diagnostico["chave"])
+    print(f"Auditoria da integração: {auditoria['relatorio']}")
     if diagnostico["veredito"] == NAO:
         return 1
     if not _confirm("Juntar? [s/N] ", input_fn):

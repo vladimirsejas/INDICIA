@@ -20,7 +20,7 @@ from .acquisition import AcquisitionError
 from .data import DataValidationError
 from .fluxo import acquire_dataset, build_city_population_gdp_2022
 from .history import history_path
-from .juncao import NAO, juntar, nome_de_saida, sugerir, telas_da_juncao
+from .juncao import NAO, juntar, nome_de_saida, salvar_auditoria, sugerir, telas_da_juncao
 from .mudancas import salvar_comparacao
 from .perfil import ler_como_texto, salvar_perfil
 from .sources import DataStore, _http_get
@@ -1710,6 +1710,11 @@ def _juntar_arquivos(input_fn, output_fn, entregar, enviar) -> str | None:
             output_fn("Escreva o número que está antes da opção, ou voltar.")
     for linha in telas_da_juncao(diagnostico):
         output_fn(linha)
+    try:
+        auditoria = salvar_auditoria(caminho_a, caminho_b, diagnostico["chave"])
+        output_fn(f"Auditoria da integração salva em: {auditoria['relatorio']}")
+    except (DataValidationError, OSError) as exc:
+        output_fn(f"Não consegui salvar a auditoria: {exc}")
     if diagnostico["veredito"] == NAO:
         output_fn("Não vou juntar: o resultado ficaria errado.")
         return None
