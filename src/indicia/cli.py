@@ -11,6 +11,8 @@ from .conferencia import IGUAL, conferir
 from .acquisition import AcquisitionError, DownloadManager, DownloadRequest
 from .catalog import default_catalog, group_catalog_by_theme, search_catalog, aviso_da_busca, linhas_da_ficha
 from .connectors.datasus import validate_request
+from .connectors.tabnet import BASE as TABNET_BASE
+from .presets import lista, montar_pedido
 from .fluxo import acquire_dataset, save_connector_result
 _save_connector_result = save_connector_result
 from .data import DataValidationError, audit_frame, read_dataset_with_metadata
@@ -49,6 +51,41 @@ def _parser() -> argparse.ArgumentParser:
     sinasc.add_argument("--uf", required=True, type=str.upper)
     sinasc.add_argument("--ano", required=True, type=int)
     sinasc.add_argument("--pasta", required=True, type=Path)
+    for nome, ajuda in (
+            ("sia", "Produção ambulatorial (SIA) por município de atendimento e ano."),
+            ("populacao", "População por município e ano (total ou por idade)."),
+            ("cnes", "Estabelecimentos por município, ano e tipo."),
+            ("regiao", "Região de Saúde de cada município, por ano."),
+            ("planos", "Beneficiários de planos de saúde (ANS) por município."),
+            ("tabnet", "Qualquer tabulação TabNet.")):
+        p = providers.add_parser(nome, help=ajuda)
+        p.add_argument("--anos", required=True, help="Ex.: 2017-2024 ou 2019,2022.")
+        if nome not in {"populacao", "planos"}:
+            p.add_argument("--uf", required=nome != "tabnet", default="",
+                           help="Siglas separadas por vírgula, ou todas.")
+        if nome == "sia":
+            p.add_argument("--procedimento", required=True,
+                           help="Códigos ou começos de código, ex.: 030106 (cada um separado).")
+        if nome == "populacao":
+            p.add_argument("--por", help='Coluna de idade, ex.: "Faixa Etária 1". Sem isto, o total.')
+        if nome in {"cnes", "regiao", "planos"}:
+            p.add_argument("--mes", type=int, default=12, help="Competência usada em cada ano.")
+        if nome == "tabnet":
+            p.add_argument("--def", dest="definicao", required=True, help="Ex.: sia/cnv/qa{uf}.def")
+            p.add_argument("--linha", default="Município"); p.add_argument("--coluna")
+            p.add_argument("--conteudo"); p.add_argument("--mes", type=int)
+            p.add_argument("--filtro", action="append", default=[], metavar="NOME=VALOR[,VALOR]")
+            p.add_argument("--separar"); p.add_argument("--base", default=TABNET_BASE)
+            p.add_argument("--abrir", default="deftohtm.exe?")
+        p.add_argument("--pasta", required=True, type=Path)
+    hab = providers.add_parser("habilitacoes", help="Estabelecimentos habilitados no CNES.")
+    hab.add_argument("--codigos", required=True, help="Ex.: 8201,8202")
+    hab.add_argument("--sem-municipio", action="store_true")
+    hab.add_argument("--pasta", required=True, type=Path)
+    aps = providers.add_parser("aps", help="Cobertura da Atenção Primária (e-Gestor).")
+    aps.add_argument("--serie", required=True, choices=["ab", "aps"])
+    aps.add_argument("--anos", required=True); aps.add_argument("--mes", type=int, default=12)
+    aps.add_argument("--pasta", required=True, type=Path)
     legacy = commands.add_parser("download", help="Download HTTP(S) explícito de um arquivo.")
     legacy.add_argument("--source-id", required=True); legacy.add_argument("--url", required=True)
     legacy.add_argument("--output", required=True, type=Path); legacy.add_argument("--sha256")
@@ -86,6 +123,23 @@ def _parser() -> argparse.ArgumentParser:
     convert.add_argument("--separador", choices=[",", ";", "\t", "|"])
     convert.add_argument("--decimal", choices=[",", "."])
     return parser
+
+
+def _parametros_tabnet(args) -> tuple[str, dict]:
+    """Traduz os subcomandos de TabNet, habilitações e atenção primária para o serviço."""
+    fonte, pedido = montar_pedido(args.provider, vars(args))
+    if args.provider != "tabnet":
+        return fonte, pedido
+    filtros = {}
+    for item in args.filtro:
+        nome, igual, valores = item.partition("=")
+        if not igual:
+            raise DataValidationError("Escreva o filtro como NOME=VALOR.")
+        filtros[nome.strip()] = lista(valores)
+    pedido.update(definicao=args.definicao, linha=args.linha, coluna=args.coluna,
+                  conteudo=args.conteudo, mes=args.mes, filtros=filtros,
+                  separar=args.separar, base=args.base, abrir=args.abrir)
+    return fonte, pedido
 
 
 def _inspect(path: Path, key: str | None, separator: str | None = None,
@@ -240,7 +294,11 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
     if args.command == "baixar":
         if not _confirm(f"Confirma consulta à fonte {args.provider.upper()} e gravação em {args.pasta}? [s/N] ", input_fn):
             return 1
-        if args.provider == "ibge":
+        if args.provider not in {"ibge", "bcb", "ipea"}:
+            fonte, pedido = _parametros_tabnet(args)
+            receipt = acquire_dataset(fonte, args.pasta, http_get=http_get,
+                                      avisar=lambda texto: print(texto, file=sys.stderr), **pedido)
+        elif args.provider == "ibge":
             receipt = acquire_dataset(
                 "ibge", args.pasta, http_get=http_get, table=args.tabela,
                 variable=args.variavel, period=args.periodo, value_column=args.coluna,
@@ -296,7 +354,7 @@ def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
         if args.json:
             print(json.dumps(serialized, ensure_ascii=False, indent=2))
         else:
-            for theme, theme_records in group_catalog_by_theme(records).items():
+            for theme, theme_records in group_catalog_by_theme(records, por_municipio=True).items():
                 print()
                 print(theme)
                 for record in theme_records:

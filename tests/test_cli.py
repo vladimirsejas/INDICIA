@@ -106,6 +106,9 @@ def test_catalog_marks_only_sources_with_recorded_live_tests(capsys):
         "datasus_sinasc_uf_ano",
         "ibge_sidra_gdp_2022",
         "ibge_sidra_population_gdp_2022",
+        # fontes por município, testadas ao vivo em 27/12/2026
+        "sia_municipio", "cnes_estabelecimentos", "cnes_habilitacoes", "cnes_regiao_saude",
+        "egestor_atencao_primaria", "ans_beneficiarios", "datasus_populacao_municipio",
     }
     assert tested["ibge_sidra_population_2022"]["code"] == "SIDRA tabela 4709 / variável 93 / 2022"
     assert tested["bcb_sgs_4390_2020_2024"]["code"] == "SGS 4390 (2020–2024)"

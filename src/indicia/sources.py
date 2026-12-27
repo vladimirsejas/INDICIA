@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 import pandas as pd
 
 from .acquisition import USER_AGENT, fetch_url_bytes
@@ -269,6 +269,8 @@ def parse_sidra_payload(payload: Any, query: SidraQuery, *, value_column: str) -
     if query.level == "n6" and unit_col is None:
         raise DataValidationError("SIDRA header has no municipality code column.")
     var_col = next((k for k, v in code_cols.items() if v.lower().startswith("vari")), None)
+    year_col = next((k for k, v in code_cols.items() if v.lower().startswith("ano")), None)
+    several = not query.period.isdigit() and year_col is not None
     rows, dropped, bad_variable, bad_level = [], {}, 0, 0
     seen: set[str] = set()
     for item in items:
@@ -287,11 +289,12 @@ def parse_sidra_payload(payload: Any, query: SidraQuery, *, value_column: str) -
             value = float(raw_value.replace(",", "."))
         except ValueError as exc:
             raise DataValidationError(f"Unexpected SIDRA value {raw_value!r} for code {code}") from exc
-        if code in seen:
+        year = str(item.get(year_col, "")).strip() if several else ""
+        if (code, year) in seen:
             raise DataValidationError(f"Duplicate SIDRA unit code: {code}")
-        seen.add(code)
+        seen.add((code, year))
         rows.append({"municipality_code": code, "municipality_name": item.get("D1N", ""),
-                     value_column: value})
+                     value_column: value, **({"reference_year": int(year)} if several else {})})
     if bad_variable or bad_level:
         raise DataValidationError(
             f"SIDRA returned rows for another variable ({bad_variable}) or level ({bad_level}).")
@@ -304,14 +307,18 @@ def parse_sidra_payload(payload: Any, query: SidraQuery, *, value_column: str) -
     return frame, summary
 
 
-def _http_get(url: str, timeout: int) -> bytes:
-    """Obtém bytes usando a política compartilhada de repetição do downloader."""
+def _http_get(url: str, timeout: int, data: bytes | None = None) -> bytes:
+    """Obtém bytes usando a política compartilhada de repetição; com ``data``, envia por POST."""
+    request = None if data is None else Request(url, data=data, headers={
+        "User-Agent": USER_AGENT, "Accept": "*/*",
+        "Content-Type": "application/x-www-form-urlencoded"})
     return fetch_url_bytes(
         url,
         timeout,
         user_agent=USER_AGENT,
         opener=urlopen,
         sleeper=time.sleep,
+        request=request,
     )
 
 
@@ -325,7 +332,8 @@ def fetch_sidra(query: SidraQuery, store: DataStore, *, value_column: str, unit:
                            json.loads(data.decode("utf-8")), query, value_column=value_column))
     payload = json.loads(cached.path.read_text(encoding="utf-8"))
     frame, summary = parse_sidra_payload(payload, query, value_column=value_column)
-    frame["reference_year"] = int(query.period) if query.period.isdigit() else query.period
+    if "reference_year" not in frame.columns:
+        frame["reference_year"] = int(query.period) if query.period.isdigit() else query.period
     metadata = {
         "dataset_id": f"ibge_sidra_{query.table}_{query.variable}_{query.period}",
         "institution": "IBGE", "source_url": query.url, "table": query.table,

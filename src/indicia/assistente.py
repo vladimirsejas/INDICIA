@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
-from .catalog import default_catalog, group_catalog_by_theme, search_catalog, aviso_da_busca, linhas_da_ficha
+from .catalog import POR_MUNICIPIO, default_catalog, group_catalog_by_theme, search_catalog, aviso_da_busca, linhas_da_ficha
 from .connectors.datasus import validate_request
 from .acquisition import AcquisitionError
 from .data import DataValidationError
@@ -26,6 +26,7 @@ from .perfil import ler_como_texto, salvar_perfil
 from .sources import DataStore, _http_get
 from .study import study_from_file, study_screen
 from .sim_explain import explain_sim_csv
+from .presets import montar_pedido
 
 
 PRIVACY_NOTICE = (
@@ -45,6 +46,29 @@ NOMES_SIMPLES = {
     "bcb_sgs_4390_2020_2024": "Juros Selic, mês a mês (você escolhe os anos)",
     "ipea_precos12_ipca12": "Preços: índice da inflação oficial (IPCA)",
     "ipea_precos12_ipcag12": "Inflação de cada mês, em % (IPCA)",
+    "sia_municipio": "Atendimentos do SUS em cada cidade, por ano (SIA)",
+    "cnes_estabelecimentos": "Hospitais, pronto-socorros e postos em cada cidade",
+    "cnes_habilitacoes": "Estabelecimentos habilitados (por código)",
+    "cnes_regiao_saude": "Região de saúde de cada cidade",
+    "egestor_atencao_primaria": "Cobertura da atenção primária em cada cidade",
+    "ans_beneficiarios": "Planos de saúde em cada cidade (ANS)",
+    "datasus_populacao_municipio": "Moradores por ano e por idade em cada cidade",
+}
+
+
+_ANOS = ("anos", "Quais anos? Exemplo: 2017-2024", "2017-2024")
+_UF = ("uf", "Quais estados? Siglas separadas por vírgula, ou 'todas'", "")
+
+# comando -> perguntas (nome, texto, o que o Enter usa)
+PERGUNTAS_DA_FONTE = {
+    "sia": (_UF, _ANOS, ("procedimento", "Código do procedimento (ou começo dele)", "030106")),
+    "cnes": (_UF, _ANOS),
+    "regiao": (_UF, ("anos", "Quais anos? Exemplo: 2023", "2023")),
+    "populacao": (_ANOS, ("por", "Por idade? Escreva Faixa Etária 1, ou Enter para o total", "")),
+    "habilitacoes": (("codigos", "Códigos de habilitação, separados por vírgula", ""),),
+    "aps": (("serie", "Qual série: ab (antiga, até 2020) ou aps (nova)", "aps"),
+            ("anos", "Quais anos? Exemplo: 2023", "2023")),
+    "planos": (("anos", "Quais anos? Exemplo: 2023", "2023"),),
 }
 
 
@@ -921,6 +945,48 @@ def _exibir_resultados(records, output_fn: Callable[[str], None], titulo: str) -
         output_fn(f"{number}. {record.name} — fonte: {record.institution}")
 
 
+def _fonte_municipal(record, destino: Path, input_fn, output_fn, http_get, entregar) -> str | None:
+    """Pergunta o mínimo, confirma e baixa uma das fontes por município."""
+    respostas: dict[str, str] = {}
+    for nome, texto, padrao in PERGUNTAS_DA_FONTE[record.source]:
+        dica = f" (Enter: {padrao})" if padrao else ""
+        while True:
+            resposta = input_fn(f"{texto}{dica}. Ou 'voltar'/'sair': ").strip()
+            if _comando(resposta) == "sair":
+                output_fn("Assistente encerrado.")
+                return "sair"
+            if _comando(resposta) == "voltar":
+                return None
+            resposta = resposta or padrao
+            if resposta or nome == "por":
+                break
+            output_fn("Preciso de uma resposta para continuar.")
+        respostas[nome] = resposta
+    try:
+        fonte, pedido = montar_pedido(record.source, respostas)
+    except (DataValidationError, ValueError) as exc:
+        output_fn(str(exc))
+        return None
+    confirmacao = _confirmar(input_fn, output_fn,
+                             "Posso baixar? Escreva s (sim) ou n (não) (ou 'voltar'/'sair'): ")
+    if confirmacao != "sim":
+        return "sair" if confirmacao == "sair" else None
+    output_fn("Baixando... pode demorar vários minutos. Não feche esta janela.")
+    try:
+        receipt = acquire_dataset(fonte, destino, http_get=http_get, avisar=output_fn, **pedido)
+    except (DataValidationError, AcquisitionError, OSError, ValueError) as exc:
+        output_fn(str(exc))
+        output_fn(AJUDA_ERRO)
+        return None
+    output_fn(f"Arquivo salvo em: {receipt['csv']}")
+    output_fn(f"Linhas: {receipt['rows']}")
+    output_fn(f"Comprovante de onde os dados vieram: {receipt['provenance']}")
+    if entregar is not None:
+        _levar_para_o_computador(receipt["csv"], entregar, output_fn)
+    output_fn("\nPronto. Quer mais alguma coisa? Escolha de novo ou escreva sair.")
+    return None
+
+
 def _confirmar(input_fn, output_fn, prompt: str) -> str:
     while True:
         answer = _comando(input_fn(prompt))
@@ -1079,13 +1145,14 @@ def assistente(
     output_fn("Assistente INDICIA — descubra e baixe dados públicos.")
     catalog = default_catalog()
     themes = group_catalog_by_theme(catalog)
+    por_municipio = [r for r in catalog if r.theme == POR_MUNICIPIO]
 
     while True:
         output_fn("\nTemas disponíveis:")
         available_themes = list(themes)
         for number, theme in enumerate(available_themes, start=1):
             output_fn(f"{number}. {theme}")
-        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar. Para ver o que mudou: comparar. Para um estudo: investigar")
+        output_fn("Já tem um arquivo? Escreva: arquivo. Para juntar dois: juntar. Para ver o que mudou: comparar. Para um estudo: investigar. Para dados de saúde e população de cada cidade, ano a ano: cidades")
 
         selected_record = None
         while selected_record is None:
@@ -1116,6 +1183,14 @@ def assistente(
                     output_fn("Assistente encerrado.")
                     return
                 break
+            if _comando(theme_choice) in PEDIDOS_POR_CIDADE:
+                _listar_opcoes(por_municipio, output_fn, "dados por município")
+                selected_record = _selecionar_resultado(por_municipio, input_fn, output_fn)
+                if selected_record == "sair":
+                    return
+                if selected_record is None:
+                    break
+                continue
             if _comando(theme_choice) in {"ajuda", "voltar"}:
                 output_fn("Escreva 1 para Saúde (mortes e nascimentos), 2 para População "
                           "(moradores) ou 3 para Economia (PIB, juros, preços).")
@@ -1218,6 +1293,11 @@ def assistente(
             continue
 
         output_fn("\n" + "\n".join(linhas_da_ficha(record)))
+        if record.source in PERGUNTAS_DA_FONTE:
+            destino = Path(pasta).expanduser() if pasta is not None else Path("./dados")
+            if _fonte_municipal(record, destino, input_fn, output_fn, http_get, entregar) == "sair":
+                return
+            continue
         if record.dataset_id in TABELAS_POR_CIDADE:
             output_fn(
                 "\nVocê escolhe: o Brasil inteiro ou só uma cidade. Não precisa de código."
@@ -1658,6 +1738,9 @@ def _juntar_arquivos(input_fn, output_fn, entregar, enviar) -> str | None:
         except Exception:
             output_fn("Não consegui enviar o arquivo; ele está no caminho acima.")
     return None
+
+
+PEDIDOS_POR_CIDADE = {"cidades", "por cidade", "dados por cidade", "por municipio", "municipios"}
 
 
 PEDIDOS_DE_COMPARACAO = {"comparar", "quero comparar", "o que mudou", "comparar arquivos"}

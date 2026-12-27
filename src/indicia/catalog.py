@@ -39,14 +39,17 @@ class DatasetRecord:
         object.__setattr__(self, "download_command", shlex.join(tokens))
 
 
+# "Por município" não recebe número no assistente (mudaria os que as pessoas já usam): entra por palavra
+POR_MUNICIPIO = "Por município"
 THEME_ORDER = ("Saúde", "População", "Economia")
 
 
-def group_catalog_by_theme(records: list[DatasetRecord]) -> dict[str, list[DatasetRecord]]:
+def group_catalog_by_theme(records: list[DatasetRecord], *,
+                          por_municipio: bool = False) -> dict[str, list[DatasetRecord]]:
     """Group catalog records in the canonical theme order, omitting empty themes."""
     return {
         theme: [record for record in records if record.theme == theme]
-        for theme in THEME_ORDER
+        for theme in (*THEME_ORDER, *((POR_MUNICIPIO,) if por_municipio else ()))
         if any(record.theme == theme for record in records)
     }
 
@@ -321,7 +324,83 @@ def default_catalog() -> list[DatasetRecord]:
             official_url="https://www.ipeadata.gov.br/ExibeSerie.aspx?serid=38513",
             theme="Economia",
         ),
+        *_fontes_municipais(),
     ]
+
+
+# (chave, comando, tema, nome, descrição, unidade, limitação, endereço, exemplo de parâmetros)
+_MUNICIPAIS = (
+    ("sia_municipio", "sia", POR_MUNICIPIO,
+     "Atendimentos ambulatoriais do SUS (SIA) por município e ano",
+     "Quantidade aprovada de procedimentos, por município de atendimento, via TabNet.",
+     "município, ano e procedimento",
+     "É o total do município por local de atendimento: não separa unidade nem residência.",
+     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sia/cnv/qaSP.def",
+     (("uf", "SP"), ("anos", "2017-2024"), ("procedimento", "030106"))),
+    ("cnes_estabelecimentos", "cnes", POR_MUNICIPIO,
+     "Estabelecimentos de saúde por município, ano e tipo (CNES)",
+     "Hospitais, pronto-socorros, unidades básicas e demais tipos, via TabNet.",
+     "município, ano e tipo de estabelecimento",
+     "Retrato de uma competência de cada ano (dezembro, se não for informado outro mês).",
+     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/estabSP.def",
+     (("uf", "SP"), ("anos", "2017-2024"))),
+    ("cnes_habilitacoes", "habilitacoes", POR_MUNICIPIO,
+     "Estabelecimentos habilitados no CNES, por código de habilitação",
+     "Lista de estabelecimentos com as habilitações escolhidas e o município de cada um.",
+     "habilitação e estabelecimento",
+     "Competências da habilitação não são data de inauguração; a lista é a situação de hoje.",
+     "http://cnes2.datasus.gov.br/Mod_Ind_Habilitacoes_Listar.asp",
+     (("codigos", "8201,8202"),)),
+    ("cnes_regiao_saude", "regiao", POR_MUNICIPIO,
+     "Região de Saúde de cada município",
+     "Município e região de saúde, pela tabulação de estabelecimentos do TabNet.",
+     "município e ano",
+     "Só aparecem municípios com estabelecimento cadastrado na competência.",
+     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/estabSP.def",
+     (("uf", "SP"), ("anos", "2023"))),
+    ("egestor_atencao_primaria", "aps", POR_MUNICIPIO,
+     "Cobertura da Atenção Primária por município (e-Gestor)",
+     "Relatório público de cobertura, em duas metodologias separadas (ab e aps).",
+     "município e competência",
+     "As séries ab (antiga) e aps (nova) não são comparáveis e não são emendadas.",
+     "https://relatorioaps.saude.gov.br/cobertura/ab",
+     (("serie", "aps"), ("anos", "2023"))),
+    ("ans_beneficiarios", "planos", POR_MUNICIPIO,
+     "Beneficiários de planos de saúde por município (ANS)",
+     "Assistência médica por município, pela tabulação TabNet da ANS.",
+     "município e competência",
+     "Conta vínculos de planos, não pessoas; a competência é a de dezembro, se não for informada outra.",
+     "http://www.ans.gov.br/anstabnet/cgi-bin/dh?dados/tabnet_02.def",
+     (("anos", "2023"),)),
+    ("datasus_populacao_municipio", "populacao", POR_MUNICIPIO,
+     "Estimativas de população por município e ano, total ou por idade (DATASUS)",
+     "População residente por município e ano, com faixas etárias, via TabNet.",
+     "município e ano",
+     "São estimativas; não são a contagem do Censo.",
+     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?ibge/cnv/popsvs2024br.def",
+     (("anos", "2017-2024"),)),
+)
+
+
+def _fontes_municipais() -> list[DatasetRecord]:
+    """Fontes por município e ano; testadas ao vivo em 27/12/2026 nos exemplos do README."""
+    return [DatasetRecord(
+        chave, "Ministério da Saúde — DATASUS/CNES" if comando != "planos" else
+        "Agência Nacional de Saúde Suplementar (ANS)", nome, descricao, endereco,
+        "Depende da fonte; anos escolhidos por você", "Brasil; municípios", unidade,
+        "27/12/2026", "consulta ao vivo de 27/12/2026", chave, (limite,),
+        "Dados públicos agregados; citar a fonte.", code=comando, source=comando,
+        parameters=(*parametros, ("pasta", "./dados")), live_tested=True,
+        official_url=endereco, theme=tema)
+        for chave, comando, tema, nome, descricao, unidade, limite, endereco, parametros
+        in _MUNICIPAIS]
+
+
+for _linha in _MUNICIPAIS:
+    CONFIRMADO[_linha[0]] = {
+        "responsavel": ("ANS" if _linha[1] == "planos" else "Ministério da Saúde"),
+        "territorio": "Brasil, por município", "verificado_em": "27/12/2026",
+        "fonte": _linha[7]}
 
 
 def write_catalog(path: str | Path, records: list[DatasetRecord] | None = None) -> Path:

@@ -12,6 +12,9 @@ from typing import Callable
 
 from .acquisition import AcquisitionError
 from .connectors import BcbSgsConnector, IpeadataConnector, SidraConnector
+from .connectors.aps import ApsConnector
+from .connectors.cnes import CnesHabilitacaoConnector
+from .connectors.tabnet import TabnetConnector
 from .connectors.datasus import PySUSSimConnector, PySUSSinascConnector, validate_request
 from .connectors.base import standard_provenance
 from .history import record
@@ -242,6 +245,7 @@ def acquire_dataset(
     folder: str | Path,
     *,
     http_get: Callable | None = None,
+    avisar: Callable[[str], None] | None = None,
     **parameters,
 ) -> dict:
     """Adquire uma fonte e publica CSV + proveniência sem depender de CLI ou assistente."""
@@ -276,6 +280,12 @@ def acquire_dataset(
             raise AcquisitionError(f"Já existe arquivo de saída para {dataset_id}: {destination}")
         connector = PySUSSimConnector if dataset == "sim" else PySUSSinascConnector
         result = connector(store).fetch(uf=state, ano=year)
+    elif provider == "tabnet":
+        result = TabnetConnector(store, **injection, avisar=avisar).fetch(**parameters)
+    elif provider == "habilitacoes":
+        result = CnesHabilitacaoConnector(store, **injection, avisar=avisar).fetch(**parameters)
+    elif provider == "aps":
+        result = ApsConnector(store, **injection, avisar=avisar).fetch(**parameters)
     else:
         raise DataValidationError(f"Fonte de aquisição desconhecida: {provider!r}.")
     return save_connector_result(result, destination)
