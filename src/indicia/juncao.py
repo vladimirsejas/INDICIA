@@ -649,10 +649,10 @@ def montar_grade(municipios: str | Path, fontes: list[str | Path], anos: list[in
                                    for a, b in zip(informado, esperado)], index=dentro.index,
                                   dtype=bool)
             resumo["nomes_divergentes"] = int(dentro["_codigo"][diferente].nunique())
-            resumo["exemplos_nomes"] = [
+            resumo["exemplos_nomes"] = list(dict.fromkeys(
                 f"{c}: {a} x {b}" for c, a, b in zip(dentro["_codigo"][diferente],
                                                      informado[diferente], esperado[diferente])
-            ][:_EXEMPLOS]
+            ))[:_EXEMPLOS]
         if sigla:
             informada = _texto(dentro[sigla]).str.upper()
             esperada = dentro["_codigo"].map(nomes_oficiais.uf)
@@ -749,10 +749,11 @@ def _checar_grade(grade, relida, resumos, municipios, anos) -> list[list[str]]:
         checagens.append(linha(r["municipios_sem_correspondencia"] > 0,
                                f"{a}: {r['municipios_sem_correspondencia']} municípios oficiais "
                                "sem dado.", "AVISO"))
-        checagens.append(linha(bool(r.get("uf_divergente")),
-                               f"{a}: UF informada igual à do código.", "AVISO"))
-        checagens.append(linha(bool(r.get("nomes_divergentes")),
-                               f"{a}: nomes iguais aos oficiais.", "AVISO"))
+        uf, nomes = r.get("uf_divergente", 0), r.get("nomes_divergentes", 0)
+        checagens.append(linha(bool(uf), f"{a}: {uf} linhas com UF diferente da do código."
+                               if uf else f"{a}: UF informada igual à do código.", "AVISO"))
+        checagens.append(linha(bool(nomes), f"{a}: {nomes} municípios com nome diferente do oficial."
+                               if nomes else f"{a}: nomes iguais aos oficiais.", "AVISO"))
         if r["anos"]:
             faltam = [x for x in anos if x not in r["anos"]]
             checagens.append(linha(bool(faltam), f"{a}: todos os anos pedidos "
