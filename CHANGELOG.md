@@ -1,5 +1,10 @@
 # Mudanças
 
+## Não lançado — pedir a cidade sem confundir
+
+- `retrato` explica que todos os assuntos vêm juntos e confere cidade e estado antes de anos e downloads.
+- Em todas as perguntas de cidade: assunto ("escolas") é explicado e perguntado de novo; nome errado vira lista numerada de parecidas.
+
 ## Não lançado — retrato e cidades parecidas (27/12/2026)
 
 - Bases novas por município: óbitos, óbitos infantis e por causas externas, nascidos vivos, dengue, emprego e empresas (CEMPRE), Bolsa Família (Ipeadata), receita (SICONFI), IDEB, área, vizinhos e localização (IBGE).

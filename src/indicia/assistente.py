@@ -30,7 +30,8 @@ from .presets import FICHAS, anos_de, lista, montar_pedido
 from .juncao import montar_grade
 from .package import build_integration_package
 from .parecidas import CRITERIOS, PADRAO, achar_parecidas
-from .retrato import BLOCOS, comparar_cidades, montar_retrato, tabela_de_municipios
+from .retrato import (BLOCOS, comparar_cidades, e_assunto, explicar_assunto, montar_retrato,
+                      nomes_parecidos, tabela_de_municipios)
 
 
 PRIVACY_NOTICE = (
@@ -407,12 +408,13 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
     codigos = None
     total_estado = 0
     populacao_estado = None
+    outra = None
 
     while True:
-        resposta = input_fn(
+        resposta, outra = (outra, None) if outra is not None else (input_fn(
             f"Quer saber {quantos} {o_que} houve em uma cidade? Escreva o nome dela, por exemplo Rio Claro, "
             "e aperte Enter. Para pular, só aperte Enter: "
-        )
+        ), None)
         procurado = _comando(resposta)
         if procurado == "sair":
             return "sair"
@@ -468,10 +470,21 @@ def _contar_na_cidade(caminho_csv, sistema, estado, ano, pasta, input_fn, output
             r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True
         )
         # só o nome, sem "- SP": escrever a sigla sozinha não lista o estado inteiro
+        if e_assunto(resposta) and not (limpos == procurado).any():
+            output_fn(explicar_assunto(resposta))
+            continue
         achadas = cidades[_achar_cidades(limpos, limpos, procurado)]
         if achadas.empty:
-            output_fn(f"Não achei essa cidade {_no_estado(estado)}. Confira o nome.")
-            continue
+            parecidas = _parecidas_na_lista(cidades, limpos, procurado)
+            if parecidas.empty:
+                output_fn(f"Não achei essa cidade {_no_estado(estado)}. Confira o nome.")
+                continue
+            achadas = _escolher_sugestao(parecidas, input_fn, output_fn)
+            if isinstance(achadas, tuple):
+                outra = achadas[0]
+                continue
+            if isinstance(achadas, str):
+                return "sair" if achadas == "sair" else None
         if len(achadas) > 10:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
             continue
@@ -625,11 +638,12 @@ def _cidade_do_estado(estado, pasta, input_fn, output_fn, http_get):
     import pandas as pd
 
     nomes = None
+    outra = None
     while True:
-        resposta = input_fn(
+        resposta, outra = (outra, None) if outra is not None else (input_fn(
             "Quer só uma cidade? Escreva o nome dela, por exemplo Rio Claro, e aperte Enter. "
             "Para o estado inteiro, só aperte Enter: "
-        )
+        ), None)
         procurado = _comando(resposta)
         if procurado in {"sair", "voltar"}:
             return procurado
@@ -655,10 +669,21 @@ def _cidade_do_estado(estado, pasta, input_fn, output_fn, http_get):
         limpos = nomes["municipality_name"].map(_sem_acento).str.replace(
             r"(\s+-\s+[a-z]{2}|\s*\([a-z]{2}\))$", "", regex=True
         )
+        if e_assunto(resposta) and not (limpos == procurado).any():
+            output_fn(explicar_assunto(resposta))
+            continue
         achadas = nomes[_achar_cidades(limpos, limpos, procurado)]
         if achadas.empty:
-            output_fn(f"Não achei essa cidade {_no_estado(estado)}. Confira o nome.")
-            continue
+            parecidas = _parecidas_na_lista(nomes, limpos, procurado)
+            if parecidas.empty:
+                output_fn(f"Não achei essa cidade {_no_estado(estado)}. Confira o nome.")
+                continue
+            achadas = _escolher_sugestao(parecidas, input_fn, output_fn)
+            if isinstance(achadas, tuple):
+                outra = achadas[0]
+                continue
+            if isinstance(achadas, str):
+                return achadas
         if len(achadas) > 10:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
             continue
@@ -792,6 +817,35 @@ def _escolher_cidade(achadas, input_fn, output_fn):
         output_fn(f"Escreva um número de 1 a {len(nomes)}.")
 
 
+def _escolher_sugestao(achadas, input_fn, output_fn):
+    """Cidades parecidas, numeradas. Devolve a linha escolhida, "voltar", "sair" ou o outro
+    nome que a pessoa escreveu (em uma tupla)."""
+    nomes = [str(nome) for nome in achadas["municipality_name"]]
+    output_fn("Não achei esse nome. Você quis dizer:")
+    for numero, nome in enumerate(nomes, start=1):
+        output_fn(f"{numero}. {nome}")
+    while True:
+        resposta = input_fn(
+            "Escreva o número, ou outro nome de cidade (ou 'voltar'/'sair'): ").strip()
+        comando = _comando(resposta)
+        if comando in {"sair", "voltar"}:
+            return comando
+        if comando.isdigit():
+            if 1 <= int(comando) <= len(nomes):
+                return achadas.iloc[[int(comando) - 1]]
+        elif comando:
+            return (resposta,)
+        output_fn(f"Escreva um número de 1 a {len(nomes)} ou o nome de uma cidade.")
+
+
+def _parecidas_na_lista(tabela, limpos, procurado: str):
+    """Linhas de ``tabela`` com nome parecido; ``limpos`` são os nomes sem estado."""
+    escolhidos = nomes_parecidos(list(limpos), procurado)
+    ordem = {nome: i for i, nome in enumerate(escolhidos)}
+    linhas = tabela[limpos.isin(escolhidos)]
+    return linhas.iloc[limpos[linhas.index].map(ordem).argsort(kind="stable")].head(8)
+
+
 LISTA_DE_CIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado"
 
 
@@ -876,10 +930,21 @@ def _perguntar_cidade(pasta, input_fn, output_fn, http_get, primeira=None):
                 continue
         completos = lista["municipality_name"].map(_sem_acento)
         cidades = completos.str.replace(r"\s+-\s+[a-z]{2}$", "", regex=True)
+        if e_assunto(resposta) and not (cidades == procurado).any():
+            output_fn(explicar_assunto(resposta))
+            continue
         achadas = lista[_achar_cidades(cidades, completos, procurado)]
         if achadas.empty:
-            output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
-            continue
+            parecidas = _parecidas_na_lista(lista, cidades, procurado)
+            if parecidas.empty:
+                output_fn("Não achei essa cidade. Confira se o nome está escrito certo.")
+                continue
+            achadas = _escolher_sugestao(parecidas, input_fn, output_fn)
+            if isinstance(achadas, tuple):
+                primeira = achadas[0]
+                continue
+            if isinstance(achadas, str):
+                return achadas
         if len(achadas) > 15:
             output_fn("Há muitas cidades com esse pedaço de nome. Escreva o nome inteiro.")
             continue
@@ -1892,11 +1957,67 @@ def _entregar_arquivos(entregar, output_fn, arquivos: list[str]) -> None:
             output_fn("Não consegui enviar os arquivos; eles estão nos caminhos acima.")
 
 
+def _cidade_e_estado(input_fn, output_fn, destino: Path, http_get) -> tuple[str, str]:
+    """Nome e estado, conferidos na lista do IBGE antes de qualquer download de dados."""
+    import pandas as pd
+
+    tabela = None
+    nome = uf = ""
+    while True:
+        if not nome:
+            nome = _perguntar(input_fn, "Nome da cidade (exemplo: Rio Claro)",
+                              output_fn=output_fn)
+        if tabela is None:
+            output_fn("Um instante: vou conferir o nome na lista de cidades do IBGE.")
+            tabela = tabela_de_municipios(destino, http_get)
+            limpos = tabela.municipality_name.map(_sem_acento)
+        procurado = _consulta_cidade(nome)
+        # "Saúde" é assunto e também cidade da Bahia: só recusa o que não é nome de cidade
+        if e_assunto(nome) and not (limpos == procurado).any():
+            output_fn(explicar_assunto(nome))
+            nome = ""
+            continue
+        while not uf:
+            resposta = _perguntar(input_fn, "Sigla do estado (exemplo: SP)", output_fn=output_fn)
+            sigla = _sigla_do_estado(resposta).upper()
+            if sigla in ESTADOS:
+                uf = sigla
+            else:
+                output_fn("Não conheço esse estado. Escreva as 2 letras, como SP, ou o nome.")
+        exata = tabela[(tabela.uf == uf) & (limpos == procurado)]
+        if not exata.empty:
+            oficial = exata.municipality_name.iloc[0]
+            output_fn(f"Cidade escolhida: {oficial} ({uf}).")
+            return oficial, uf
+        if e_assunto(nome):
+            output_fn(explicar_assunto(nome))
+            nome = ""
+            continue
+        do_estado = tabela[tabela.uf == uf]
+        opcoes = _parecidas_na_lista(do_estado, limpos[do_estado.index], procurado)
+        opcoes = pd.concat([tabela[limpos == procurado], opcoes])  # mesmo nome em outro estado
+        if opcoes.empty:
+            output_fn(f"Não achei essa cidade {_no_estado(uf)}. Escreva outro nome.")
+            nome = ""
+            continue
+        opcoes = opcoes.assign(
+            municipality_name=opcoes.municipality_name + " (" + opcoes.uf + ")")
+        escolha = _escolher_sugestao(opcoes, input_fn, output_fn)
+        if isinstance(escolha, str):
+            raise _Desistiu(escolha == "sair")
+        if isinstance(escolha, tuple):
+            nome = escolha[0]
+            continue
+        linha = tabela.loc[escolha.index[0]]
+        output_fn(f"Cidade escolhida: {linha.municipality_name} ({linha.uf}).")
+        return linha.municipality_name, linha.uf
+
+
 def _tela_retrato(input_fn, output_fn, entregar, destino: Path, http_get) -> None:
-    output_fn("Retrato da cidade: junto população, economia, saúde, emprego, escolas e contas, "
-              "ano a ano, com a fonte de cada número.")
-    nome = _perguntar(input_fn, "Nome da cidade", output_fn=output_fn)
-    uf = _perguntar(input_fn, "Sigla do estado, como SP", output_fn=output_fn)
+    output_fn("Retrato da cidade: todos os assuntos vêm juntos (população, economia, saúde, "
+              "emprego, escolas e contas), ano a ano, com a fonte. Você não precisa escolher "
+              "assunto. A próxima resposta é o NOME DE UMA CIDADE, por exemplo: Rio Claro.")
+    nome, uf = _cidade_e_estado(input_fn, output_fn, destino, http_get)
     anos = _perguntar_anos_livres(input_fn, output_fn)
     _pode_baixar(input_fn, output_fn)
     output_fn("Baixando várias fontes... pode demorar muitos minutos. Não feche esta janela.")
@@ -1907,9 +2028,9 @@ def _tela_retrato(input_fn, output_fn, entregar, destino: Path, http_get) -> Non
 
 
 def _tela_parecidas(input_fn, output_fn, entregar, destino: Path, http_get) -> None:
-    output_fn("Cidades parecidas: você escolhe o que quer dizer 'parecida'.")
-    nome = _perguntar(input_fn, "Nome da cidade", output_fn=output_fn)
-    uf = _perguntar(input_fn, "Sigla do estado, como SP", output_fn=output_fn)
+    output_fn("Cidades parecidas: primeiro diga a sua cidade (o NOME DE UMA CIDADE, por "
+              "exemplo: Rio Claro); depois você escolhe o que quer dizer 'parecida'.")
+    nome, uf = _cidade_e_estado(input_fn, output_fn, destino, http_get)
     opcoes = list(CRITERIOS)
     for numero, criterio in enumerate(opcoes, start=1):
         usado = " (já vem marcado)" if criterio in PADRAO else ""
