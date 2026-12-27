@@ -1,5 +1,7 @@
 """Catálogo curado de fontes estatísticas públicas e comandos de aquisição."""
 from dataclasses import asdict, dataclass
+
+from .presets import fichas as _fichas_tabnet
 import shlex
 import json
 from pathlib import Path
@@ -328,22 +330,15 @@ def default_catalog() -> list[DatasetRecord]:
     ]
 
 
+# as bases TabNet vêm das fichas; aqui ficam só as que não são TabNet
 # (chave, comando, tema, nome, descrição, unidade, limitação, endereço, exemplo de parâmetros)
-_MUNICIPAIS = (
-    ("sia_municipio", "sia", POR_MUNICIPIO,
-     "Atendimentos ambulatoriais do SUS (SIA) por município e ano",
-     "Quantidade aprovada de procedimentos, por município de atendimento, via TabNet.",
-     "município, ano e procedimento",
-     "É o total do município por local de atendimento: não separa unidade nem residência.",
-     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sia/cnv/qaSP.def",
-     (("uf", "SP"), ("anos", "2017-2024"), ("procedimento", "030106"))),
-    ("cnes_estabelecimentos", "cnes", POR_MUNICIPIO,
-     "Estabelecimentos de saúde por município, ano e tipo (CNES)",
-     "Hospitais, pronto-socorros, unidades básicas e demais tipos, via TabNet.",
-     "município, ano e tipo de estabelecimento",
-     "Retrato de uma competência de cada ano (dezembro, se não for informado outro mês).",
-     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/estabSP.def",
-     (("uf", "SP"), ("anos", "2017-2024"))),
+_MUNICIPAIS = tuple(
+    (f["catalogo_id"], f["chave"], POR_MUNICIPIO, f["nome"], f["descricao"], f["unidade"],
+     f["limitacao"],
+     f.get("base", "http://tabnet.datasus.gov.br/cgi/") + f.get("abrir", "deftohtm.exe?")
+     + f["definicao"], tuple(f["exemplo"].items()))
+    for f in _fichas_tabnet()
+) + (
     ("cnes_habilitacoes", "habilitacoes", POR_MUNICIPIO,
      "Estabelecimentos habilitados no CNES, por código de habilitação",
      "Lista de estabelecimentos com as habilitações escolhidas e o município de cada um.",
@@ -351,13 +346,6 @@ _MUNICIPAIS = (
      "Competências da habilitação não são data de inauguração; a lista é a situação de hoje.",
      "http://cnes2.datasus.gov.br/Mod_Ind_Habilitacoes_Listar.asp",
      (("codigos", "8201,8202"),)),
-    ("cnes_regiao_saude", "regiao", POR_MUNICIPIO,
-     "Região de Saúde de cada município",
-     "Município e região de saúde, pela tabulação de estabelecimentos do TabNet.",
-     "município e ano",
-     "Só aparecem municípios com estabelecimento cadastrado na competência.",
-     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/estabSP.def",
-     (("uf", "SP"), ("anos", "2023"))),
     ("egestor_atencao_primaria", "aps", POR_MUNICIPIO,
      "Cobertura da Atenção Primária por município (e-Gestor)",
      "Relatório público de cobertura, em duas metodologias separadas (ab e aps).",
@@ -365,28 +353,35 @@ _MUNICIPAIS = (
      "As séries ab (antiga) e aps (nova) não são comparáveis e não são emendadas.",
      "https://relatorioaps.saude.gov.br/cobertura/ab",
      (("serie", "aps"), ("anos", "2023"))),
-    ("ans_beneficiarios", "planos", POR_MUNICIPIO,
-     "Beneficiários de planos de saúde por município (ANS)",
-     "Assistência médica por município, pela tabulação TabNet da ANS.",
-     "município e competência",
-     "Conta vínculos de planos, não pessoas; a competência é a de dezembro, se não for informada outra.",
-     "http://www.ans.gov.br/anstabnet/cgi-bin/dh?dados/tabnet_02.def",
-     (("anos", "2023"),)),
-    ("datasus_populacao_municipio", "populacao", POR_MUNICIPIO,
-     "Estimativas de população por município e ano, total ou por idade (DATASUS)",
-     "População residente por município e ano, com faixas etárias, via TabNet.",
-     "município e ano",
-     "São estimativas; não são a contagem do Censo.",
-     "http://tabnet.datasus.gov.br/cgi/deftohtm.exe?ibge/cnv/popsvs2024br.def",
-     (("anos", "2017-2024"),)),
+    ("siconfi_despesa_funcao", "gasto", POR_MUNICIPIO,
+     "Gasto de cada município por função, com destaque para Saúde (SICONFI)",
+     "Despesas por função declaradas ao Tesouro (DCA, Anexo I-E).",
+     "município, ano e conta",
+     "Valores correntes declarados pelo município; um pedido por município e ano.",
+     "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/dca",
+     (("anos", "2023"), ("uf", "SP"), ("funcao", "10"))),
+    ("ibge_municipios", "municipios", POR_MUNICIPIO,
+     "Tabela oficial de municípios do IBGE (códigos de 6 e 7 dígitos)",
+     "Lista de municípios com códigos, nome e UF.", "município",
+     "Situação na data da consulta.",
+     "https://servicodados.ibge.gov.br/api/v1/localidades/municipios", ()),
+    ("regioes_saude", "regioes", POR_MUNICIPIO,
+     "Regiões e macrorregiões de Saúde de cada município",
+     "Tabela atual do Ministério da Saúde.", "município", "Situação na data da consulta.",
+     "https://apidadosabertos.saude.gov.br/macrorregiao-e-regiao-de-saude/municipio", ()),
 )
+
+_INSTITUICAO_DA_FONTE = {
+    "planos": "Agência Nacional de Saúde Suplementar (ANS)",
+    "gasto": "Tesouro Nacional — SICONFI", "municipios": "IBGE",
+}
 
 
 def _fontes_municipais() -> list[DatasetRecord]:
     """Fontes por município e ano; testadas ao vivo em 27/12/2026 nos exemplos do README."""
     return [DatasetRecord(
-        chave, "Ministério da Saúde — DATASUS/CNES" if comando != "planos" else
-        "Agência Nacional de Saúde Suplementar (ANS)", nome, descricao, endereco,
+        chave, _INSTITUICAO_DA_FONTE.get(comando, "Ministério da Saúde — DATASUS/CNES"),
+        nome, descricao, endereco,
         "Depende da fonte; anos escolhidos por você", "Brasil; municípios", unidade,
         "27/12/2026", "consulta ao vivo de 27/12/2026", chave, (limite,),
         "Dados públicos agregados; citar a fonte.", code=comando, source=comando,
@@ -398,7 +393,7 @@ def _fontes_municipais() -> list[DatasetRecord]:
 
 for _linha in _MUNICIPAIS:
     CONFIRMADO[_linha[0]] = {
-        "responsavel": ("ANS" if _linha[1] == "planos" else "Ministério da Saúde"),
+        "responsavel": _INSTITUICAO_DA_FONTE.get(_linha[1], "Ministério da Saúde"),
         "territorio": "Brasil, por município", "verificado_em": "27/12/2026",
         "fonte": _linha[7]}
 

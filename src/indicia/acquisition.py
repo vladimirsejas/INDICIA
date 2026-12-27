@@ -125,6 +125,12 @@ def _validate_request(request: DownloadRequest) -> Path:
     return destination
 
 
+def _retry_after(exc: HTTPError) -> float:
+    """Segundos que a fonte pediu para esperar (Retry-After), no máximo dois minutos."""
+    valor = exc.headers.get("Retry-After") if exc.headers else None
+    return min(float(valor), 120.0) if valor and valor.strip().isdigit() else 0.0
+
+
 def fetch_url_bytes(
     url: str,
     timeout: int,
@@ -138,6 +144,7 @@ def fetch_url_bytes(
     """Obtém uma resposta HTTP em memória com política comum de repetição."""
     http_request = request or Request(url, headers={"User-Agent": user_agent, "Accept": "*/*"})
     last_failure: tuple[str, int | None] | None = None
+    espera_pedida = 0.0
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
             with opener(http_request, timeout=timeout) as response:
@@ -154,6 +161,7 @@ def fetch_url_bytes(
         except HTTPError as exc:
             if _retryable_status(exc.code):
                 last_failure = ("http", exc.code)
+                espera_pedida = _retry_after(exc)
             else:
                 raise _http_status_error(exc.code) from exc
         except (TimeoutError, socket.timeout):
@@ -174,7 +182,7 @@ def fetch_url_bytes(
                 ) from exc
         if last_failure is not None:
             if attempt < _MAX_ATTEMPTS:
-                sleeper(backoff_seconds * (2 ** (attempt - 1)))
+                sleeper(max(backoff_seconds * (2 ** (attempt - 1)), espera_pedida))
             else:
                 raise AcquisitionError(_retry_failure_message(*last_failure))
 

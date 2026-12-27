@@ -322,6 +322,23 @@ def _http_get(url: str, timeout: int, data: bytes | None = None) -> bytes:
     )
 
 
+def com_ritmo(intervalo: float = 0.5, http_get: Callable = _http_get,
+              relogio: Callable[[], float] = time.monotonic,
+              esperar: Callable[[float], None] = time.sleep) -> Callable:
+    """Espaça os pedidos a uma fonte; o que vem do cache não passa por aqui e não espera."""
+    ultimo: list[float] = []
+
+    def pedir(url, timeout, data=None):
+        if ultimo:
+            falta = intervalo - (relogio() - ultimo[0])
+            if falta > 0:
+                esperar(falta)
+        ultimo[:] = [relogio()]
+        return http_get(url, timeout) if data is None else http_get(url, timeout, data)
+
+    return pedir
+
+
 def fetch_sidra(query: SidraQuery, store: DataStore, *, value_column: str, unit: str = "",
                 timeout: int = 90, http_get: Callable[[str, int], bytes] = _http_get
                 ) -> tuple[pd.DataFrame, dict]:

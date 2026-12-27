@@ -26,7 +26,7 @@ from .perfil import ler_como_texto, salvar_perfil
 from .sources import DataStore, _http_get
 from .study import study_from_file, study_screen
 from .sim_explain import explain_sim_csv
-from .presets import montar_pedido
+from .presets import FICHAS, montar_pedido
 
 
 PRIVACY_NOTICE = (
@@ -46,13 +46,12 @@ NOMES_SIMPLES = {
     "bcb_sgs_4390_2020_2024": "Juros Selic, mês a mês (você escolhe os anos)",
     "ipea_precos12_ipca12": "Preços: índice da inflação oficial (IPCA)",
     "ipea_precos12_ipcag12": "Inflação de cada mês, em % (IPCA)",
-    "sia_municipio": "Atendimentos do SUS em cada cidade, por ano (SIA)",
-    "cnes_estabelecimentos": "Hospitais, pronto-socorros e postos em cada cidade",
+    **{f["catalogo_id"]: f["nome_simples"] for f in FICHAS.values()},
     "cnes_habilitacoes": "Estabelecimentos habilitados (por código)",
-    "cnes_regiao_saude": "Região de saúde de cada cidade",
     "egestor_atencao_primaria": "Cobertura da atenção primária em cada cidade",
-    "ans_beneficiarios": "Planos de saúde em cada cidade (ANS)",
-    "datasus_populacao_municipio": "Moradores por ano e por idade em cada cidade",
+    "siconfi_despesa_funcao": "Quanto cada cidade gasta, por área (Saúde e outras)",
+    "ibge_municipios": "Lista oficial de cidades e seus códigos",
+    "regioes_saude": "Região de saúde de cada cidade (tabela atual)",
 }
 
 
@@ -65,10 +64,19 @@ PERGUNTAS_DA_FONTE = {
     "cnes": (_UF, _ANOS),
     "regiao": (_UF, ("anos", "Quais anos? Exemplo: 2023", "2023")),
     "populacao": (_ANOS, ("por", "Por idade? Escreva Faixa Etária 1, ou Enter para o total", "")),
+    "leitos": (_ANOS,),
+    "leitos-uti": (_ANOS,),
+    "equipamentos": (_ANOS,),
+    "medicos": (_ANOS,),
     "habilitacoes": (("codigos", "Códigos de habilitação, separados por vírgula", ""),),
     "aps": (("serie", "Qual série: ab (antiga, até 2020) ou aps (nova)", "aps"),
             ("anos", "Quais anos? Exemplo: 2023", "2023")),
     "planos": (("anos", "Quais anos? Exemplo: 2023", "2023"),),
+    "gasto": (("uf", "Quais estados? Siglas, ou 'todas' (demora muitas horas)", "SP"),
+              ("anos", "Quais anos? Exemplo: 2023", "2023"),
+              ("funcao", "Qual função? 10 é Saúde", "10")),
+    "municipios": (),
+    "regioes": (),
 }
 
 

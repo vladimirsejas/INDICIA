@@ -105,6 +105,29 @@ def ler_prn(dados: bytes) -> tuple[list[str], list[list[str]]] | None:
     return cabecalho, tabela[1:]
 
 
+class SemRegistro(DataValidationError):
+    """A fonte respondeu que não há registro: não é erro, mas também não vai para o cache."""
+
+
+def validar_resposta(dados: bytes, citar: str = "") -> None:
+    """Só entra no cache a tabela inteira: colunas iguais, linha Total e soma que confere."""
+    lido = ler_prn(dados)
+    if lido is None:
+        raise SemRegistro("Nenhum registro selecionado.")
+    if citar and citar not in html.unescape(dados.decode("latin-1")):
+        raise DataValidationError(f"A resposta não cita o filtro pedido ({citar}).")
+    cabecalho, linhas = lido
+    total = next((x for x in linhas if x[0].strip().casefold() == "total"), None)
+    if total is None:
+        raise DataValidationError("A tabela do TabNet veio sem a linha Total (pode estar cortada).")
+    partes = [x for x in linhas if x is not total]
+    for i in range(1, len(cabecalho)):
+        soma = sum(_numero(x[i]) or 0 for x in partes)
+        if abs(soma - (_numero(total[i]) or 0)) > 0.5:
+            raise DataValidationError(
+                f"A soma da coluna {cabecalho[i]} não confere com o total da fonte.")
+
+
 def _numero(texto: str) -> float | None:
     if texto in {"-", "...", ""}:
         return None
@@ -138,7 +161,8 @@ class TabnetConnector:
               mes: int | None = None, base: str = BASE, valor: str = "quantidade",
               conjunto: str = "tabnet", instituicao: str | None = None,
               abrir: str = "deftohtm.exe?",
-              so_com_valor: bool = False) -> ConnectorResult:
+              so_com_valor: bool = False,
+              quebras: list[dict] | None = None) -> ConnectorResult:
         if not re.fullmatch(r"[a-z0-9_]+(/[a-z0-9_{}]+)+\.def", definicao):
             raise DataValidationError("A definição deve ser como sia/cnv/qa{uf}.def.")
         if not base.startswith(("http://", "https://")) or not base.endswith("/"):
@@ -215,22 +239,25 @@ class TabnetConnector:
                                                           parte and parte[2].split()[0])))
                     self.avisar(f"Consultando {rotulo_parte}...")
                     params = {"definicao": caminho, "consulta": corpo.decode("ascii")}
-                    cache = self.store.get(
-                        f"tabnet_{chave}", url=envio, params=params,
-                        fetcher=lambda: self.http_get(envio, 600, corpo),
-                        validar=ler_prn, suffix=".html")
+                    citar = parte[2].split()[0] if parte else ""
+                    try:
+                        cache = self.store.get(
+                            f"tabnet_{chave}", url=envio, params=params,
+                            fetcher=lambda: self.http_get(envio, 600, corpo),
+                            validar=lambda dados: validar_resposta(dados, citar), suffix=".html")
+                    except DataValidationError as exc:
+                        if isinstance(exc.__cause__, SemRegistro):
+                            sem_registro.append(rotulo_parte)
+                            continue
+                        if isinstance(exc.__cause__, DataValidationError):
+                            raise DataValidationError(
+                                f"{exc} Motivo: {exc.__cause__}") from exc
+                        raise
                     respostas.append({"consulta": rotulo_parte, "url": envio,
                                       "sha256": cache.sha256, "size_bytes": cache.size_bytes,
                                       "arquivos": usados, "acquired_at_utc": cache.acquired_at_utc,
                                       "served_from_cache": cache.from_cache})
-                    bruto = cache.path.read_bytes()
-                    if parte and parte[2].split()[0] not in html.unescape(bruto.decode("latin-1")):
-                        raise DataValidationError(
-                            f"A resposta não cita o filtro pedido ({parte[2]}).")
-                    lido = ler_prn(bruto)
-                    if lido is None:
-                        sem_registro.append(rotulo_parte)
-                        continue
+                    lido = ler_prn(cache.path.read_bytes())
                     quadros.append(self._longo(
                         lido, rotulo_linha, rotulo_coluna, coluna_e_ano, anos, ano,
                         uf, parte and (separar, parte[2]), valor, fora))
@@ -252,6 +279,8 @@ class TabnetConnector:
         dataset_id = f"{conjunto}_{resumo}"
         fonte = urljoin(base, abrir + definicao)
         digestos = [r["sha256"] for r in respostas]
+        quebras = [q["nota"] for q in quebras or []
+                   if any(anos[0] < ano <= anos[-1] for ano in q["anos"])]
         zeros = int((frame[f"{valor}_fonte"] == "-").sum())
         provenance = {
             "dataset_id": dataset_id, "institution": instituicao or self.institution,
@@ -265,6 +294,7 @@ class TabnetConnector:
             "consultas_sem_registro": sem_registro, "anos_sem_arquivo": sem_arquivo,
             "colunas_fora_do_periodo": fora, "celulas_com_travessao": zeros,
             "linhas_sem_valor_descartadas": descartadas,
+            "quebras_de_serie": quebras,
             "travessao": ('A legenda do TabNet define "-" como "Dado numérico igual a 0 não '
                           f'resultante de arredondamento". A coluna {valor} fica vazia e o "-" '
                           f"fica em {valor}_fonte."),
@@ -283,13 +313,6 @@ class TabnetConnector:
         posicoes = list(range(1, len(cabecalho)))
         if ativa:
             posicoes = [i for i in posicoes if cabecalho[i] != "Total"]
-        # a fonte traz a linha Total: conferir evita tabela cortada no caminho
-        if total:
-            for i in posicoes:
-                soma = sum(_numero(x[i]) or 0 for x in dados)
-                if abs(soma - (_numero(total[i]) or 0)) > 0.5:
-                    raise DataValidationError(
-                        f"A soma da coluna {cabecalho[i]} não confere com o total da fonte.")
         if coluna_e_ano:
             manter = []
             for i in posicoes:

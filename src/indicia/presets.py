@@ -1,37 +1,24 @@
 """Consultas prontas sobre o conector TabNet: só valores iniciais, todos substituíveis."""
 from __future__ import annotations
 
+import json
+from importlib.resources import files
+
 from .connectors.tabnet import UFS
 from .data import DataValidationError
 
-PRESETS = {
-    "sia": {
-        "definicao": "sia/cnv/qa{uf}.def", "coluna": "Ano atendimento",
-        "conteudo": "Qtd.aprovada", "separar": "Procedimento", "conjunto": "tabnet_sia",
-        "instituicao": "Ministério da Saúde — DATASUS (SIA/SUS)",
-    },
-    "populacao": {
-        "definicao": "ibge/cnv/popsvs2024br.def", "valor": "populacao",
-        "conjunto": "tabnet_populacao", "instituicao": "Ministério da Saúde — DATASUS (população)",
-    },
-    # município x região: cada município só tem valor na coluna da própria região
-    "regiao": {
-        "definicao": "cnes/cnv/estab{uf}.def", "coluna": "Região de Saúde (CIR)", "mes": 12,
-        "so_com_valor": True, "valor": "estabelecimentos", "conjunto": "tabnet_regiao",
-        "instituicao": "Ministério da Saúde — DATASUS (CNES)",
-    },
-    "planos": {
-        "definicao": "dados/tabnet_02.def", "coluna": "Competência", "mes": 12,
-        "base": "http://www.ans.gov.br/anstabnet/cgi-bin/", "abrir": "dh?",
-        "valor": "beneficiarios", "conjunto": "tabnet_planos",
-        "instituicao": "Agência Nacional de Saúde Suplementar (ANS)",
-    },
-    "cnes": {
-        "definicao": "cnes/cnv/estab{uf}.def", "coluna": "Tipo de Estabelecimento", "mes": 12,
-        "valor": "estabelecimentos", "conjunto": "tabnet_cnes",
-        "instituicao": "Ministério da Saúde — DATASUS (CNES)",
-    },
-}
+_CAMPOS = ("definicao", "coluna", "conteudo", "separar", "mes", "base", "abrir", "valor",
+           "so_com_valor", "conjunto", "instituicao", "quebras")
+
+
+def fichas() -> list[dict]:
+    """Uma base TabNet é uma ficha: incluir outra é escrever mais uma no arquivo."""
+    texto = files("indicia").joinpath("data/fichas_tabnet.json").read_text(encoding="utf-8")
+    return json.loads(texto)["fichas"]
+
+
+FICHAS = {f["chave"]: f for f in fichas()}
+PRESETS = {chave: {c: f[c] for c in _CAMPOS if c in f} for chave, f in FICHAS.items()}
 
 
 def anos_de(texto: str) -> list[int]:
@@ -68,14 +55,36 @@ def montar_pedido(fonte: str, valores: dict) -> tuple[str, dict]:
     if fonte == "aps":
         return "aps", {"serie": valores["serie"], "anos": anos_de(valores["anos"]),
                        "mes": int(valores.get("mes") or 12)}
+    if fonte == "gasto":
+        return "siconfi", {"anos": anos_de(valores["anos"]), "ufs": _ufs(valores.get("uf")),
+                           "codigos": lista(valores.get("municipios") or ""),
+                           "funcoes": lista(valores.get("funcao") or "")}
+    if fonte in {"municipios", "regioes"}:
+        return "territorio", {"tabela": fonte}
     pedido = dict(PRESETS.get(fonte, {}))
     pedido["anos"] = anos_de(valores["anos"])
-    if valores.get("uf"):
-        pedido["ufs"] = ufs_de(valores["uf"])
+    ficha = FICHAS.get(fonte, {})
+    ufs = _ufs(valores.get("uf"))
+    # sem estado pedido, o arquivo nacional responde numa consulta só
+    if ufs:
+        if "definicao_uf" in ficha:
+            pedido["definicao"] = ficha["definicao_uf"]
+        elif fonte != "tabnet":
+            raise DataValidationError("Esta base é nacional: não informe o estado.")
+        pedido["ufs"] = ufs
+    elif "{uf}" in pedido.get("definicao", "") and fonte != "tabnet":
+        pedido["ufs"] = list(UFS)  # esta tabulação não tem arquivo nacional
     if valores.get("mes"):
         pedido["mes"] = int(valores["mes"])
-    if fonte == "sia":
-        pedido["filtros"] = {"Procedimento": lista(valores["procedimento"])}
-    elif fonte == "populacao":
+    if ficha.get("filtro_pedido"):
+        pedido["filtros"] = {ficha["separar"]: lista(valores[ficha["filtro_pedido"]])}
+    if fonte == "populacao":
         pedido["coluna"] = valores.get("por") or None
     return "tabnet", pedido
+
+
+def _ufs(texto: str | None) -> list[str]:
+    """Lista de estados; "todas" ou vazio quer dizer o país inteiro."""
+    if not texto or texto.strip().casefold() in {"todas", "todos", "all", "brasil"}:
+        return []
+    return ufs_de(texto)

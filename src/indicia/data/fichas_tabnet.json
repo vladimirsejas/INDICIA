@@ -1,0 +1,191 @@
+{
+ "verificado_em": "27/12/2026",
+ "fichas": [
+  {
+   "chave": "sia",
+   "catalogo_id": "sia_municipio",
+   "nome": "Atendimentos ambulatoriais do SUS (SIA) por município e ano",
+   "nome_simples": "Atendimentos do SUS em cada cidade, por ano (SIA)",
+   "descricao": "Quantidade aprovada de procedimentos, por município de atendimento, via TabNet.",
+   "unidade": "município, ano e procedimento",
+   "limitacao": "É o total do município por local de atendimento: não separa unidade nem residência.",
+   "exemplo": {
+    "anos": "2017-2024",
+    "procedimento": "030106"
+   },
+   "definicao": "sia/cnv/qabr.def",
+   "definicao_uf": "sia/cnv/qa{uf}.def",
+   "coluna": "Ano atendimento",
+   "conteudo": "Qtd.aprovada",
+   "separar": "Procedimento",
+   "filtro_pedido": "procedimento",
+   "conjunto": "tabnet_sia",
+   "instituicao": "Ministério da Saúde — DATASUS (SIA/SUS)"
+  },
+  {
+   "chave": "cnes",
+   "catalogo_id": "cnes_estabelecimentos",
+   "nome": "Estabelecimentos de saúde por município, ano e tipo (CNES)",
+   "nome_simples": "Hospitais, pronto-socorros e postos em cada cidade",
+   "descricao": "Hospitais, pronto-socorros, unidades básicas e demais tipos, via TabNet.",
+   "unidade": "município, ano e tipo de estabelecimento",
+   "limitacao": "Retrato de uma competência de cada ano (dezembro, se não for informado outro mês).",
+   "exemplo": {
+    "anos": "2017-2024"
+   },
+   "definicao": "cnes/cnv/estabbr.def",
+   "definicao_uf": "cnes/cnv/estab{uf}.def",
+   "coluna": "Tipo de Estabelecimento",
+   "mes": 12,
+   "valor": "estabelecimentos",
+   "conjunto": "tabnet_cnes",
+   "instituicao": "Ministério da Saúde — DATASUS (CNES)"
+  },
+  {
+   "chave": "leitos",
+   "catalogo_id": "cnes_leitos",
+   "nome": "Leitos de internação por município e ano (CNES)",
+   "nome_simples": "Leitos de internação em cada cidade",
+   "descricao": "Leitos existentes por município, via TabNet.",
+   "unidade": "município e ano",
+   "limitacao": "Não inclui os leitos complementares (UTI e unidades intermediárias).",
+   "exemplo": {
+    "anos": "2017-2024"
+   },
+   "definicao": "cnes/cnv/leiintbr.def",
+   "conteudo": "Quantidade existente",
+   "mes": 12,
+   "valor": "leitos",
+   "conjunto": "tabnet_leitos",
+   "instituicao": "Ministério da Saúde — DATASUS (CNES)"
+  },
+  {
+   "chave": "leitos-uti",
+   "catalogo_id": "cnes_leitos_uti",
+   "nome": "Leitos complementares (UTI) por município, ano e tipo (CNES)",
+   "nome_simples": "Leitos de UTI em cada cidade",
+   "descricao": "Leitos de UTI e unidades intermediárias, um tipo por coluna, via TabNet.",
+   "unidade": "município, ano e tipo de leito",
+   "limitacao": "Inclui tipos COVID-19; somar colunas sem olhar o tipo mistura coisas diferentes.",
+   "exemplo": {
+    "anos": "2017-2024"
+   },
+   "definicao": "cnes/cnv/leiutibr.def",
+   "coluna": "Leitos complementares",
+   "conteudo": "Quantidade existente",
+   "mes": 12,
+   "valor": "leitos",
+   "conjunto": "tabnet_leitos_uti",
+   "instituicao": "Ministério da Saúde — DATASUS (CNES)",
+   "quebras": [
+    {
+     "anos": [
+      2020
+     ],
+     "nota": "A lista de leitos tem tipos COVID-19, que não existiam antes da pandemia."
+    }
+   ]
+  },
+  {
+   "chave": "equipamentos",
+   "catalogo_id": "cnes_equipamentos",
+   "nome": "Equipamentos por município, ano e tipo (CNES)",
+   "nome_simples": "Equipamentos de saúde em cada cidade",
+   "descricao": "Equipamentos existentes, um tipo por coluna, via TabNet.",
+   "unidade": "município, ano e equipamento",
+   "limitacao": "Conta equipamentos cadastrados, não equipamentos em uso.",
+   "exemplo": {
+    "anos": "2017-2024"
+   },
+   "definicao": "cnes/cnv/equipobr.def",
+   "coluna": "Grupo de Equipamentos",
+   "conteudo": "Equipamentos Existentes",
+   "mes": 12,
+   "valor": "equipamentos",
+   "conjunto": "tabnet_equipamentos",
+   "instituicao": "Ministério da Saúde — DATASUS (CNES)"
+  },
+  {
+   "chave": "medicos",
+   "catalogo_id": "cnes_medicos",
+   "nome": "Médicos por município, ano e especialidade (CNES)",
+   "nome_simples": "Médicos em cada cidade",
+   "descricao": "Quantidade de médicos por ocupação, via TabNet.",
+   "unidade": "município, ano e ocupação",
+   "limitacao": "Um mesmo profissional pode ter vínculo em mais de um município; não somar como pessoas.",
+   "exemplo": {
+    "anos": "2017-2024"
+   },
+   "definicao": "cnes/cnv/prid02br.def",
+   "coluna": "Médicos",
+   "mes": 12,
+   "valor": "medicos",
+   "conjunto": "tabnet_medicos",
+   "instituicao": "Ministério da Saúde — DATASUS (CNES)",
+   "quebras": [
+    {
+     "anos": [
+      2007
+     ],
+     "nota": "Este arquivo começa em agosto de 2007 (classificação CBO 2002); antes há outra tabulação."
+    }
+   ]
+  },
+  {
+   "chave": "regiao",
+   "catalogo_id": "cnes_regiao_saude",
+   "nome": "Região de Saúde de cada município, por ano",
+   "nome_simples": "Região de saúde de cada cidade, ano a ano",
+   "descricao": "Município e região de saúde, pela tabulação de estabelecimentos do TabNet.",
+   "unidade": "município e ano",
+   "limitacao": "Só aparecem municípios com estabelecimento cadastrado na competência.",
+   "exemplo": {
+    "anos": "2023"
+   },
+   "definicao": "cnes/cnv/estab{uf}.def",
+   "definicao_uf": "cnes/cnv/estab{uf}.def",
+   "coluna": "Região de Saúde (CIR)",
+   "mes": 12,
+   "so_com_valor": true,
+   "valor": "estabelecimentos",
+   "conjunto": "tabnet_regiao",
+   "instituicao": "Ministério da Saúde — DATASUS (CNES)"
+  },
+  {
+   "chave": "populacao",
+   "catalogo_id": "datasus_populacao_municipio",
+   "nome": "Estimativas de população por município e ano, total ou por idade (DATASUS)",
+   "nome_simples": "Moradores por ano e por idade em cada cidade",
+   "descricao": "População residente por município e ano, com faixas etárias, via TabNet.",
+   "unidade": "município e ano",
+   "limitacao": "São estimativas; não são a contagem do Censo.",
+   "exemplo": {
+    "anos": "2017-2024"
+   },
+   "definicao": "ibge/cnv/popsvs2024br.def",
+   "valor": "populacao",
+   "conjunto": "tabnet_populacao",
+   "instituicao": "Ministério da Saúde — DATASUS (população)"
+  },
+  {
+   "chave": "planos",
+   "catalogo_id": "ans_beneficiarios",
+   "nome": "Beneficiários de planos de saúde por município (ANS)",
+   "nome_simples": "Planos de saúde em cada cidade (ANS)",
+   "descricao": "Assistência médica por município, pela tabulação TabNet da ANS.",
+   "unidade": "município e competência",
+   "limitacao": "Conta vínculos de planos, não pessoas; a competência é a de dezembro, se não for informada outra.",
+   "exemplo": {
+    "anos": "2023"
+   },
+   "definicao": "dados/tabnet_02.def",
+   "coluna": "Competência",
+   "mes": 12,
+   "base": "http://www.ans.gov.br/anstabnet/cgi-bin/",
+   "abrir": "dh?",
+   "valor": "beneficiarios",
+   "conjunto": "tabnet_planos",
+   "instituicao": "Agência Nacional de Saúde Suplementar (ANS)"
+  }
+ ]
+}
