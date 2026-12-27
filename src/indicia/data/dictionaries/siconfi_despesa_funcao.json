@@ -1,0 +1,86 @@
+{
+  "dictionary_id": "siconfi_despesa_funcao",
+  "version": 1,
+  "document": {
+    "title": "SICONFI — DCA, Anexo I-E (Despesas por Função)",
+    "publisher": "Tesouro Nacional",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/dca",
+    "consulted_on": "2026-12-27",
+    "access_note": "Significado das contas: não verificado além do texto da própria conta."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Código IBGE de 7 dígitos usado no pedido.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "uf": {
+      "name_pt": "Estado",
+      "meaning": "UF pelos 2 primeiros dígitos do código.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "reference_year": {
+      "name_pt": "Exercício",
+      "meaning": "Exercício da declaração pedido à fonte.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "coluna": {
+      "name_pt": "Estágio",
+      "meaning": "Coluna da declaração, como a fonte escreve (empenhadas, liquidadas, pagas e outras).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "conta": {
+      "name_pt": "Conta",
+      "meaning": "Conta como a fonte escreve.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Linhas de total e subfunções aparecem junto das funções: não somar tudo.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "funcao_codigo": {
+      "name_pt": "Função",
+      "meaning": "Os 2 dígitos no começo da conta; vazio nas demais.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "cod_conta": {
+      "name_pt": "Código da conta",
+      "meaning": "Identificador informado pela API.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "__value__": {
+      "name_pt": "Valor",
+      "meaning": "Valor declarado, em reais correntes.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Sem correção pela inflação. Ausência de declaração não é zero.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

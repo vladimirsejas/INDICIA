@@ -39,10 +39,13 @@ def dictionaries_for(dataset_id: str) -> list[str]:
     if dataset_id.startswith("datasus_sinasc_"):
         return ["sinasc"]
     municipal = re.fullmatch(
-        r"(tabnet_(?:sia|populacao|cnes|regiao|planos)|cnes_habilitacoes|egestor_(?:ab|aps))"
+        r"(tabnet_(?:sia|populacao|cnes|regiao|planos|leitos_uti|leitos|equipamentos|medicos)"
+        r"|cnes_habilitacoes|egestor_(?:ab|aps)|siconfi_despesa_funcao)"
         r"_[0-9a-f]{8}", dataset_id)
     if municipal:
         return [municipal.group(1)]
+    if dataset_id in {"ibge_municipios", "regioes_saude"}:
+        return [dataset_id]
     if dataset_id == "ibge_sidra_population_gdp_2022":
         return ["ibge_sidra_4709_93", "ibge_sidra_5938_37"]
     sidra = re.fullmatch(r"(ibge_sidra_\d+_\d+)_.+", dataset_id)

@@ -1,0 +1,50 @@
+{
+  "dictionary_id": "regioes_saude",
+  "version": 1,
+  "document": {
+    "title": "API de dados abertos — Macrorregião e Região de Saúde",
+    "publisher": "Ministério da Saúde",
+    "version": "consulta de 27/12/2026",
+    "official_url": "https://apidadosabertos.saude.gov.br/macrorregiao-e-regiao-de-saude/municipio",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "municipality_code": {
+      "name_pt": "Código do município",
+      "meaning": "Campo codigo_municipio (6 dígitos).",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "codigo_regiao_saude": {
+      "name_pt": "Região de Saúde",
+      "meaning": "Código informado pela API.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "regiao_saude": {
+      "name_pt": "Nome da região",
+      "meaning": "Nome informado pela API.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "populacao_estimada_ibge_2022": {
+      "name_pt": "População 2022",
+      "meaning": "Campo da API.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Ano fixo de 2022; não serve para outros anos.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}
