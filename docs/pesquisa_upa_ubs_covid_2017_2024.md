@@ -49,3 +49,38 @@ Abra o notebook no Colab:
 https://colab.research.google.com/github/vladimirsejas/INDICIA/blob/pesquisa-upa-ubs-covid-2017-2024/notebooks/pesquisa_UPA_UBS_COVID_2017_2024.ipynb
 
 O notebook gera logs e inventários. A etapa SISAB e as harmonizações CNES/IBGE ainda exigem exportações oficiais e validação dos esquemas antes de produzir as tabelas finais. Não interpretar arquivo ausente como zero nem apresentar resultados parciais como cobertura nacional.
+
+
+## Verificações adicionais de fonte realizadas em 26/12/2026
+
+### SIA — arquivos nacionais
+
+O catálogo oficial confirma cobertura geográfica nacional, frequência mensal e recursos anuais de 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 e 2026. O conjunto descreve campos de município, CNES executante, tipo de estabelecimento, procedimento, quantidade produzida e valores aprovados. Os recursos CSV de 2017 e 2024 foram localizados:
+
+- 2017: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2017_csv.zip
+- 2018: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2018_csv.zip
+- 2019: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2019_csv.zip
+- 2020: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2020_csv.zip
+- 2021: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2021_csv.zip
+- 2022: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2022_csv.zip
+- 2023: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2023_csv.zip
+- 2024: https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/saes/drac/SIA_Procedimento_Amb/csv/sia_procedimentos_ambulatoriais_sus_2024_csv.zip
+
+A página do conjunto informa atualização do catálogo em dezembro de 2026 e atualização dos recursos anuais em novembro de 2026. Isso confirma a existência dos recursos, não que os arquivos tenham sido baixados e inspecionados nesta sessão.
+
+### SISAB — atendimento individual e quebra de registro
+
+O relatório público “Saúde: Atendimento/Visita” permite selecionar período, nível município/UBS/equipe, tipo de atendimento e visualizar/download. Ele distingue atendimentos individuais, odontológicos, procedimentos e visitas domiciliares. URL:
+https://sisab.saude.gov.br/paginas/acessoRestrito/relatorio/municipio/saude/RelMunSauProducao.xhtml
+
+O FAQ oficial informa que os dados passam por processamento e validação no SISAB e podem divergir dos registros enviados localmente. Também informa que o relatório “Produção Enviada” foi descontinuado e substituído pelo Relatório de Validação a partir da competência janeiro de 2021. Essa mudança precisa constar da auditoria temporal; não se deve concatenar “produção enviada” e “produção validada” como se fossem a mesma série.
+
+O relatório público foi confirmado como interface de consulta, mas a extração nacional mensal completa ainda não foi baixada nesta execução. A etapa deve registrar filtros, data de extração e indicador selecionado, preferindo a medida validada de atendimento individual.
+
+### CNES
+
+O Portal de Dados Abertos confirma conjuntos nacionais anuais para estabelecimentos cadastrados e para profissionais/equipes cadastrados, incluindo 2017–2024. A série de estabelecimentos e a de equipes são recursos separados. A simples presença anual não substitui a conferência por competência necessária para datar abertura/fechamento; usar o cadastro mensal quando disponível e documentar a granularidade real obtida.
+
+### Limite de execução do ambiente atual
+
+A tentativa de acessar diretamente o bucket S3 a partir do ambiente de execução desta sessão falhou por indisponibilidade de resolução DNS/rede. Por isso não há tamanho, hash, cabeçalho ou número de registros observado dos ZIPs. O notebook agora contém uma etapa de download oficial por streaming e inspeção dos arquivos, para execução no Google Colab, que possui acesso à internet. Não declarar os arquivos como baixados até o manifesto ser produzido no Colab.
