@@ -83,14 +83,16 @@ Antes de escrever qualquer coisa, o rio foi lido e os 450 testes rodados. O que 
 
 Decisões:
 
-- Um só conector TabNet para todas as tabulações; o que é de UPA fica em `examples/upa/`.
+- Um só conector TabNet para todas as tabulações, uma ficha por base; o que é de UPA fica em `examples/upa/`.
+- Várias fontes se juntam com `grade`, no mesmo módulo da junção; `pacote` fica em `package.py`.
+- Há arquivo nacional por município para SIA, população e CNES; a Região de Saúde pelo TabNet só existe por estado.
 - O assistente ganhou a palavra `cidades`, pelo mesmo motivo da Fase 1: um quarto número mudaria os já usados.
 - O SIA é o total do município por local de atendimento; não separa unidade nem residência.
 - Habilitações são a situação na data da consulta; competência não é data de inauguração.
 - A auditoria mede cobertura, não correção; nome nunca liga registros.
 - Conferido ao vivo em 27/12/2026: Rio Claro (354390), procedimento 0301060096, 2017–2024, e 729 UPAs (407 qualificadas, 322 só habilitadas) em 497 municípios.
 
-O que não deu: Região de Saúde só pela coluna do TabNet (municípios sem estabelecimento não aparecem); a definição oficial das colunas do e-Gestor e da ANS não foi lida.
+O que não deu: a grade e o pacote não têm tela no assistente; o gasto de todo o país leva muitas horas e não foi rodado inteiro; a definição oficial das colunas do e-Gestor e da ANS não foi lida.
 
 ## Medidas com 300 mil linhas (CSV de 16 MB, Windows, Python 3.14)
 

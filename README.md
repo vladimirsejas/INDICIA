@@ -105,17 +105,27 @@ Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos ofi
 
 ## Dados por município, ano a ano
 
-    indicia baixar sia --uf SP --anos 2017-2024 --procedimento 030106 --pasta ./dados
+    indicia baixar municipios --pasta ./dados                            # tabela oficial do IBGE
+    indicia baixar sia --anos 2017-2024 --procedimento 030106 --pasta ./dados   # --uf SP para um estado
     indicia baixar populacao --anos 2017-2024 --pasta ./dados            # --por "Faixa Etária 1" para idade
-    indicia baixar cnes --uf SP --anos 2017-2024 --pasta ./dados         # estabelecimentos por tipo
-    indicia baixar regiao --uf SP --anos 2023 --pasta ./dados            # Região de Saúde
+    indicia baixar cnes --anos 2017-2024 --pasta ./dados                 # estabelecimentos por tipo
+    indicia baixar leitos --anos 2019 --pasta ./dados                    # leitos-uti, equipamentos, medicos
+    indicia baixar gasto --anos 2023 --uf SP --funcao 10 --pasta ./dados # gasto com Saúde (SICONFI)
+    indicia baixar regioes --pasta ./dados                               # Regiões de Saúde
     indicia baixar habilitacoes --codigos 8201,8202 --pasta ./dados
     indicia baixar aps --serie aps --anos 2023 --pasta ./dados           # ab = metodologia antiga
     indicia baixar planos --anos 2023 --pasta ./dados                    # ANS
     indicia baixar tabnet --def sia/cnv/qa{uf}.def --uf SP --anos 2023 --pasta ./dados   # qualquer tabulação
     indicia baixar ibge --tabela 5938 --variavel 37 --periodo 2017-2023 --coluna pib --pasta ./dados
 
-No assistente, escreva `cidades`. Depois, `indicia juntar a.csv b.csv --chave municipality_code,reference_year` junta por município e ano sem multiplicar linhas e grava `a.auditoria.txt`, que diz o que casou, o que ficou sem par e por quê.
+Cada base TabNet é uma ficha em `src/indicia/data/fichas_tabnet.json`: incluir outra é escrever mais uma. No assistente, escreva `cidades`.
+
+Para juntar várias fontes numa tabela com uma linha por município e ano:
+
+    indicia grade a.csv b.csv --municipios ibge_municipios.csv --anos 2017-2024 --saida painel.csv
+    indicia pacote painel.csv --saida .
+
+A `grade` liga códigos de 6 dígitos aos de 7 pela tabela do IBGE, trata o Distrito Federal, deixa vazio o que falta, recusa chave repetida (ou abre em colunas com `--separar`), grava à parte as linhas sem município e escreve a auditoria. O `pacote` junta grade, fontes, origens, auditoria, somas e citação.
 
 Exemplo completo, com o caso das UPAs antes, durante e depois da COVID: [examples/upa/](examples/upa/README.md).
 
@@ -125,9 +135,13 @@ Testado ao vivo em 27/12/2026:
 |---|---|
 | SIA, 0301060096, Rio Claro (SP), 2017 a 2024 | 194.033; 195.624; 208.281; 146.939; 159.862; 364.691; 331.416; 342.569 |
 | Habilitações de UPA (21 códigos) | 729 estabelecimentos (407 qualificados, 322 só habilitados) em 497 municípios |
-| População, CNES, Região de Saúde (SP), PIB 2021–2023, e-Gestor `ab` 2019 e `aps` 2023, ANS 2023 | baixados e conferidos por amostra |
+| Municípios, Regiões de Saúde, leitos, UTI, equipamentos, médicos, estabelecimentos, população, planos, gasto, Atenção Primária | baixados e conferidos por amostra |
 
-Limites: o SIA é o total do município por local de atendimento; competência de habilitação não é data de inauguração; `ab` e `aps` não são a mesma série; nada disso mostra causa.
+Atenção ao último ano do SIA: o atendimento de um ano pode ser processado no seguinte, e o INDICIA soma esses arquivos. Por isso o valor de um ano recente pode ser maior que o de uma tabela feita antes.
+
+Limites: o SIA é o total do município por local de atendimento; competência de habilitação não é data de inauguração; `ab` e `aps` não são a mesma série; gasto é em reais correntes; tabelas TabNet com subtotais nas linhas são recusadas; nada disso mostra causa.
+
+A ideia das fichas, da conferência da linha Total e da auditoria por checagem se inspirou no [brmunipanel](https://github.com/lucasguesse/brmunipanel) (licença MIT); nenhum código foi copiado.
 
 ## Catálogo organizado por tema
 
