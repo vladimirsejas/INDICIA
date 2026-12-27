@@ -1,0 +1,122 @@
+{
+  "dictionary_id": "cnes_habilitacoes",
+  "version": 1,
+  "document": {
+    "title": "CnesWeb — Indicadores de habilitações",
+    "publisher": "Ministério da Saúde — CNES",
+    "version": "consulta de 27/12/2026",
+    "official_url": "http://cnes2.datasus.gov.br/Mod_Ind_Habilitacoes_Listar.asp",
+    "consulted_on": "2026-12-27",
+    "access_note": "Colunas não listadas: não verificado."
+  },
+  "fields": {
+    "habilitacao_codigo": {
+      "name_pt": "Código da habilitação",
+      "meaning": "Código consultado, conferido no título da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "habilitacao_titulo": {
+      "name_pt": "Título da habilitação",
+      "meaning": "Título escrito na página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "uf": {
+      "name_pt": "UF",
+      "meaning": "Coluna UF da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "cnes": {
+      "name_pt": "CNES",
+      "meaning": "Coluna CNES da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "estabelecimento": {
+      "name_pt": "Estabelecimento",
+      "meaning": "Coluna Estabelecimento da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "municipality_code": {
+      "name_pt": "Município",
+      "meaning": "codigo_municipio devolvido pela API de dados abertos do Ministério da Saúde para o CNES.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "municipality_code_ficha": {
+      "name_pt": "Município da ficha",
+      "meaning": "6 primeiros dígitos do código da ficha no link da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Serve só para conferir o município da API.",
+      "status": "verified",
+      "verification": "codigo_do_indicia"
+    },
+    "competencia_inicial": {
+      "name_pt": "Competência inicial",
+      "meaning": "Coluna Competência Inicial da habilitação.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Não é data de inauguração.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "competencia_final": {
+      "name_pt": "Competência final",
+      "meaning": "Coluna Competência Final da habilitação.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "Não é data de encerramento do estabelecimento.",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "leitos_sus": {
+      "name_pt": "Leitos SUS",
+      "meaning": "Coluna Leitos SUS da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "cnpj_proprio": {
+      "name_pt": "CNPJ próprio",
+      "meaning": "Coluna CNPJ Próprio da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    },
+    "cnpj_mantenedora": {
+      "name_pt": "CNPJ mantenedora",
+      "meaning": "Coluna CNPJ Mantenedora da página.",
+      "accepted_codes": [],
+      "format": "",
+      "care": "",
+      "status": "verified",
+      "verification": "pagina_oficial"
+    }
+  }
+}

@@ -13,8 +13,10 @@ from indicia.cli import main
 from indicia.connectors.cnes import ler_pagina
 from indicia.connectors.tabnet import ler_prn
 from indicia.data import DataValidationError
+from indicia.dictionaries import column_definition, dictionaries_for
 from indicia.fluxo import acquire_dataset
 from indicia.history import load_history
+from indicia.perfil import salvar_perfil
 from indicia.presets import anos_de, montar_pedido
 
 
@@ -146,6 +148,18 @@ def test_anos():
     for ruim in ("19", "2022-2021", "dois mil"):
         with pytest.raises(DataValidationError):
             anos_de(ruim)
+
+
+def test_cada_base_nova_tem_dicionario_e_o_resto_fica_sem_definicao(tmp_path):
+    recibo = _sia(tmp_path, Fonte())
+    texto = open(salvar_perfil(recibo["csv"])["relatorio"], encoding="utf-8").read()
+    assert "quantidade: Qtd.aprovada no município de atendimento." in texto
+    assert "local de atendimento" in texto
+    for conjunto in ("tabnet_sia", "tabnet_populacao", "tabnet_cnes", "tabnet_regiao",
+                     "tabnet_planos", "cnes_habilitacoes", "egestor_ab", "egestor_aps"):
+        assert dictionaries_for(f"{conjunto}_0123abcd") == [conjunto]
+    assert column_definition("egestor_aps_0123abcd", "qtCobertura") is None
+    assert dictionaries_for("tabnet_0123abcd") == []
 
 
 # ---------------------------------------------------------------- habilitações

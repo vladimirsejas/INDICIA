@@ -12,6 +12,7 @@ _DATA = Path(__file__).with_name("data")
 
 VERIFICACAO = {
     "documento_oficial": "lido no documento oficial",
+    "pagina_oficial": "lido na própria página da fonte",
     "documento_oficial_parcial": "conferido em parte no documento oficial",
     "esquema_pysus": "transcrito do esquema do PySUS; não conferido no documento oficial",
     "codigo_do_indicia": "coluna criada pelo próprio INDICIA",
@@ -37,6 +38,11 @@ def dictionaries_for(dataset_id: str) -> list[str]:
         return ["sim"]
     if dataset_id.startswith("datasus_sinasc_"):
         return ["sinasc"]
+    municipal = re.fullmatch(
+        r"(tabnet_(?:sia|populacao|cnes|regiao|planos)|cnes_habilitacoes|egestor_(?:ab|aps))"
+        r"_[0-9a-f]{8}", dataset_id)
+    if municipal:
+        return [municipal.group(1)]
     if dataset_id == "ibge_sidra_population_gdp_2022":
         return ["ibge_sidra_4709_93", "ibge_sidra_5938_37"]
     sidra = re.fullmatch(r"(ibge_sidra_\d+_\d+)_.+", dataset_id)
