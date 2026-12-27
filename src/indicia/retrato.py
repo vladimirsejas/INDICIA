@@ -36,6 +36,37 @@ def tabela_de_municipios(pasta: Path, http_get: Callable | None = None) -> pd.Da
     return pd.read_csv(arquivo, dtype=str, keep_default_na=False)
 
 
+# o que leigos escrevem quando entendem que a pergunta é sobre o assunto
+_ASSUNTOS = frozenset(
+    "assunto assuntos escola escolas educacao ensino ideb saude hospital hospitais leitos upa "
+    "dengue mortes obitos nascimentos economia pib emprego empregos empresas trabalho populacao "
+    "habitantes moradores contas receita gastos impostos dinheiro bolsa familia".split())
+_LIGACOES = frozenset("a as o os de da do das dos e sobre publicas publica".split())
+
+
+def e_assunto(texto: str) -> bool:
+    """A resposta é só um assunto ("ESCOLAS", "as contas"), não um nome?"""
+    palavras = [p for p in _nome_simples(texto).split() if p not in _LIGACOES]
+    return bool(palavras) and all(p in _ASSUNTOS for p in palavras)
+
+
+def explicar_assunto(texto: str) -> str:
+    return (f"\"{texto.strip()}\" é um assunto, e aqui vai o NOME DE UMA CIDADE (exemplo: Rio "
+            "Claro). Não precisa escolher assunto: todos vêm juntos.")
+
+
+def nomes_parecidos(nomes: list[str], pedido: str, quantos: int = 5) -> list[str]:
+    """Nomes oficiais próximos do que foi escrito (erro de digitação ou pedaço do nome)."""
+    simples: dict[str, str] = {}
+    for nome in nomes:
+        simples.setdefault(_nome_simples(nome), nome)
+    alvo = _nome_simples(pedido)
+    achados = difflib.get_close_matches(alvo, list(simples), n=quantos, cutoff=0.7)
+    if len(alvo) >= 4:
+        achados += sorted(n for n in simples if alvo in n and n not in achados)
+    return [simples[n] for n in achados[:quantos]]
+
+
 def achar_cidade(tabela: pd.DataFrame, nome: str, uf: str) -> dict:
     """Só o nome oficial (sem exigir acento ou maiúscula); na dúvida, pergunta em vez de chutar."""
     uf = uf.strip().upper()
@@ -45,7 +76,9 @@ def achar_cidade(tabela: pd.DataFrame, nome: str, uf: str) -> dict:
     pedido = _nome_simples(nome)
     nomes = {_nome_simples(n): n for n in do_estado.municipality_name}
     if pedido not in nomes:
-        parecidos = [nomes[n] for n in difflib.get_close_matches(pedido, list(nomes), n=5)]
+        if e_assunto(nome):
+            raise DataValidationError(explicar_assunto(nome))
+        parecidos = nomes_parecidos(list(do_estado.municipality_name), nome)
         dica = f" Você quis dizer: {', '.join(parecidos)}?" if parecidos else ""
         raise DataValidationError(f"Não achei a cidade {nome!r} em {uf}.{dica}")
     linha = do_estado[do_estado.municipality_name == nomes[pedido]].iloc[0]
