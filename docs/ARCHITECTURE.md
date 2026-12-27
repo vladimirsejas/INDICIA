@@ -18,7 +18,9 @@ O sistema é um monólito modular. Não há microsserviços, filas, banco de dad
 
 Seleção no catálogo ou parâmetros informados pela CLI/assistente → confirmação explícita → `fluxo.acquire_dataset()` → conector da instituição → `DataStore` e cache local → publicação de CSV e arquivo `.origem.json`.
 
-O serviço compartilhado em `fluxo.py` suporta IBGE/SIDRA, Banco Central SGS, Ipeadata e, opcionalmente, DATASUS SIM/SINASC por meio de PySUS. Os conectores retornam um `ConnectorResult` com DataFrame e metadados.
+O serviço compartilhado em `fluxo.py` suporta IBGE/SIDRA, Banco Central SGS, Ipeadata, TabNet, habilitações do CNES, cobertura da Atenção Primária (e-Gestor) e, opcionalmente, DATASUS SIM/SINASC por meio de PySUS. Os conectores retornam um `ConnectorResult` com DataFrame e metadados.
+
+As fontes por município seguem o mesmo caminho. `connectors/tabnet.py` é genérico (definição, linha, coluna, conteúdo, filtros e anos são parâmetros): lê as opções do formulário, envia por POST pelo transporte comum, guarda cada resposta bruta no `DataStore`, desfaz as entidades HTML antes de separar e confere a soma com o total da fonte. `presets.py` só traz os valores iniciais de SIA, população, CNES, Região de Saúde e ANS. Quando uma consulta vira várias (um estado e um filtro por vez), o `.origem.json` lista o SHA-256 de cada resposta. O travessão "-" não é preenchido.
 
 ### Download genérico
 
@@ -42,13 +44,17 @@ Os módulos científicos implementam cenários, comparação, avaliação de dec
 |---|---|---|
 | Catálogo | `catalog.py`: registros tipados, catálogo curado, agrupamento por tema e busca local | Não é um mecanismo genérico de descoberta remota de instituições. |
 | Descoberta | `discovery.py` e busca do catálogo | Busca local e descoberta/comparação de cenários científicos são funções diferentes. |
-| Conectores | `connectors/`: SIDRA, SGS/BCB, Ipeadata e adaptadores opcionais SIM/SINASC | Os conectores dependem diretamente de `DataStore`. |
+| Conectores | `connectors/`: SIDRA, SGS/BCB, Ipeadata, TabNet, CNES (habilitações), e-Gestor e adaptadores opcionais SIM/SINASC | Os conectores dependem diretamente de `DataStore`. |
 | Serviço de aquisição | `fluxo.py`: `acquire_dataset` e `save_connector_result` | Orquestra os conectores e publica CSV mais comprovante de proveniência. |
 | Transporte genérico | `acquisition.py`: `DownloadManager`, tipos de pedido/recibo e `fetch_url_bytes` | Não implementa retomada de downloads nem extração automática de arquivos. |
 | Cache e armazenamento | `sources.py`: `DataStore`, arquivos brutos e manifesto | O mesmo módulo ainda contém construção de consultas e parsing específicos do SIDRA. |
 | Inspeção e preparação | `data.py`: leitores, validação, auditoria, códigos municipais e junções | Leitura, validação e transformação ainda compartilham um módulo. |
 | Proveniência | `provenance.py`, conectores e `fluxo.py` | Há JSON canônico, fingerprints e manifestos de execução; os metadados de aquisição também são montados pelos conectores/fluxo. |
 | Análise científica | `models.py`, `scenarios.py`, `comparison.py`, `decisions.py`, `discovery.py`, `scan.py`, `study.py`, `research.py`, `validation.py`, `reporting.py`, `manuscript.py` e `package.py` | Não constitui um serviço separado nem uma aplicação hospedada. |
+
+### Junção e auditoria
+
+`juncao.py` mantém todas as linhas do primeiro arquivo e exige uma linha por chave no segundo; a chave pode ser município ou município + ano. Junto do diagnóstico, grava a auditoria de integração: registros, códigos inválidos, ausentes e repetidos, correspondências exatas e harmonizadas, divergências de código, nome e UF, períodos, granularidade, cobertura por estado, SHA-256 e regras. O antes e depois da harmonização usa o comparador de `mudancas.py`. Os arquivos originais não mudam.
 
 ## Direção real das dependências
 

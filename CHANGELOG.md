@@ -1,5 +1,13 @@
 # Mudanças
 
+## Não lançado — dados por município (27/12/2026)
+
+- Baixar: conector TabNet genérico (SIA, população total e por idade, CNES, Região de Saúde, planos da ANS), habilitações do CNES com o município da API de dados abertos, e cobertura da Atenção Primária (e-Gestor, séries `ab` e `aps` separadas). Mesmo cache, `.origem.json` e histórico. O transporte passou a aceitar POST e o SIDRA, vários períodos.
+- Entender: dicionários das bases novas, só com o que foi lido nas páginas oficiais.
+- Juntar: a junção não mudou; o diagnóstico agora grava uma auditoria de integração (`.auditoria.txt`).
+- Assistente: a palavra `cidades` abre as fontes por município; os números do menu não mudaram.
+- Exemplo em `examples/upa/`, com referências.
+
 ## 0.2.0 — 25/12/2026
 
 ### Aquisição e descoberta

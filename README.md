@@ -103,6 +103,32 @@ Antes de ler o conteúdo, o INDICIA confere o arquivo entregue: SIM aceita somen
 
 Os códigos, nomes, unidades e períodos devem ser conferidos nos catálogos oficiais antes de interpretar os resultados. As séries Ipeadata podem ser macroeconômicas, regionais ou sociais; o conector preserva as colunas territoriais quando presentes.
 
+## Dados por município, ano a ano
+
+    indicia baixar sia --uf SP --anos 2017-2024 --procedimento 030106 --pasta ./dados
+    indicia baixar populacao --anos 2017-2024 --pasta ./dados            # --por "Faixa Etária 1" para idade
+    indicia baixar cnes --uf SP --anos 2017-2024 --pasta ./dados         # estabelecimentos por tipo
+    indicia baixar regiao --uf SP --anos 2023 --pasta ./dados            # Região de Saúde
+    indicia baixar habilitacoes --codigos 8201,8202 --pasta ./dados
+    indicia baixar aps --serie aps --anos 2023 --pasta ./dados           # ab = metodologia antiga
+    indicia baixar planos --anos 2023 --pasta ./dados                    # ANS
+    indicia baixar tabnet --def sia/cnv/qa{uf}.def --uf SP --anos 2023 --pasta ./dados   # qualquer tabulação
+    indicia baixar ibge --tabela 5938 --variavel 37 --periodo 2017-2023 --coluna pib --pasta ./dados
+
+No assistente, escreva `cidades`. Depois, `indicia juntar a.csv b.csv --chave municipality_code,reference_year` junta por município e ano sem multiplicar linhas e grava `a.auditoria.txt`, que diz o que casou, o que ficou sem par e por quê.
+
+Exemplo completo, com o caso das UPAs antes, durante e depois da COVID: [examples/upa/](examples/upa/README.md).
+
+Testado ao vivo em 27/12/2026:
+
+| Consulta | Resultado |
+|---|---|
+| SIA, 0301060096, Rio Claro (SP), 2017 a 2024 | 194.033; 195.624; 208.281; 146.939; 159.862; 364.691; 331.416; 342.569 |
+| Habilitações de UPA (21 códigos) | 729 estabelecimentos (407 qualificados, 322 só habilitados) em 497 municípios |
+| População, CNES, Região de Saúde (SP), PIB 2021–2023, e-Gestor `ab` 2019 e `aps` 2023, ANS 2023 | baixados e conferidos por amostra |
+
+Limites: o SIA é o total do município por local de atendimento; competência de habilitação não é data de inauguração; `ab` e `aps` não são a mesma série; nada disso mostra causa.
+
 ## Catálogo organizado por tema
 
 Os registros do catálogo são classificados em três temas estruturais: **Saúde**, **População** e **Economia**. Saúde contém dois itens DATASUS: microdados de óbitos (SIM) e de nascidos vivos (SINASC) por UF e ano. Os dois foram testados ao vivo em alguns estados e anos, registrados acima; isso não valida todas as combinações de UF e ano. População e Economia mantêm seus itens existentes.
@@ -143,7 +169,7 @@ As definições já cadastradas apontam para o Dicionário de Dados do SIM, vers
     indicia estudar ibge_sidra_population_gdp_2022.csv   # estudo exploratório com pacote de reprodução
     indicia catalogo --buscar dengue --ficha
 
-No assistente, as palavras são `arquivo`, `juntar`, `comparar` e `investigar`.
+No assistente, as palavras são `arquivo`, `juntar`, `comparar`, `investigar` e `cidades`.
 
 Limites: o perfil lê CSV, TSV, Parquet, JSON, XLSX e ZIP com um único arquivo de dados; "parece município, ano ou data" é palpite pelo nome e formato. A junção mantém todas as linhas do primeiro arquivo e exige uma linha por código no segundo. A comparação não sabe qual linha virou qual: uma alteração aparece como uma saída e uma entrada. O estudo pronto é só o de população e PIB por pessoa, descreve associação e não mostra causa. O significado das colunas só aparece quando foi lido em fonte, e o resto fica "sem definição".
 

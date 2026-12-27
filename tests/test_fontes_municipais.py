@@ -252,3 +252,13 @@ def test_persona_nas_telas_por_municipio(tmp_path, persona):
                pasta=tmp_path, http_get=Fonte())
     assert mensagens[-1] == "Assistente encerrado." and next(respostas, None) is None
     assert bool(list(tmp_path.glob("tabnet_sia_*.csv"))) is baixou
+
+
+def test_o_exemplo_das_upas_usa_os_codigos_pedidos():
+    import runpy
+    from pathlib import Path
+
+    exemplo = runpy.run_path(str(Path(__file__).parents[1] / "examples" / "upa" / "roteiro.py"))
+    assert len(exemplo["QUALIFICADAS"].split(",")) == 13
+    assert len(exemplo["HABILITADAS"].split(",")) == 8
+    assert not set(exemplo["QUALIFICADAS"].split(",")) & set(exemplo["HABILITADAS"].split(","))

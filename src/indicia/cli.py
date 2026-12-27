@@ -77,6 +77,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--filtro", action="append", default=[], metavar="NOME=VALOR[,VALOR]")
             p.add_argument("--separar"); p.add_argument("--base", default=TABNET_BASE)
             p.add_argument("--abrir", default="deftohtm.exe?")
+            p.add_argument("--valor", default="quantidade", help="Nome da coluna de valor.")
         p.add_argument("--pasta", required=True, type=Path)
     hab = providers.add_parser("habilitacoes", help="Estabelecimentos habilitados no CNES.")
     hab.add_argument("--codigos", required=True, help="Ex.: 8201,8202")
@@ -138,7 +139,7 @@ def _parametros_tabnet(args) -> tuple[str, dict]:
         filtros[nome.strip()] = lista(valores)
     pedido.update(definicao=args.definicao, linha=args.linha, coluna=args.coluna,
                   conteudo=args.conteudo, mes=args.mes, filtros=filtros,
-                  separar=args.separar, base=args.base, abrir=args.abrir)
+                  separar=args.separar, base=args.base, abrir=args.abrir, valor=args.valor)
     return fonte, pedido
 
 

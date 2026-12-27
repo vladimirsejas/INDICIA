@@ -81,6 +81,17 @@ Antes de escrever qualquer coisa, o rio foi lido e os 450 testes rodados. O que 
 - **Parcial:** o transporte aceitava um pedido pronto, mas não havia POST pelos conectores; o SIDRA recusava mais de um período; o diagnóstico da junção aparecia na tela e não era salvo.
 - **Inexistente:** TabNet, habilitações do CNES, atenção primária, planos de saúde, população por ano e idade, auditoria de integração.
 
+Decisões:
+
+- Um só conector TabNet para todas as tabulações; o que é de UPA fica em `examples/upa/`.
+- O assistente ganhou a palavra `cidades`, pelo mesmo motivo da Fase 1: um quarto número mudaria os já usados.
+- O SIA é o total do município por local de atendimento; não separa unidade nem residência.
+- Habilitações são a situação na data da consulta; competência não é data de inauguração.
+- A auditoria mede cobertura, não correção; nome nunca liga registros.
+- Conferido ao vivo em 27/12/2026: Rio Claro (354390), procedimento 0301060096, 2017–2024, e 729 UPAs (407 qualificadas, 322 só habilitadas) em 497 municípios.
+
+O que não deu: Região de Saúde só pela coluna do TabNet (municípios sem estabelecimento não aparecem); a definição oficial das colunas do e-Gestor e da ANS não foi lida.
+
 ## Medidas com 300 mil linhas (CSV de 16 MB, Windows, Python 3.14)
 
 | Operação | Tempo | Pico de memória |
