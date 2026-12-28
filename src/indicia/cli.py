@@ -25,7 +25,7 @@ from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_d
 from .mudancas import salvar_comparacao
 from .study import study_from_file, study_screen
 from .perfil import ler_como_texto, perfil_do_arquivo, salvar_perfil, telas
-from . import censo
+from . import censo, censo_perfil
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -40,6 +40,8 @@ def _parser() -> argparse.ArgumentParser:
     census.add_argument("--minimo", type=int, default=censo.MINIMO_PADRAO,
                         help="Mínimo de entrevistas para divulgar um grupo.")
     census.add_argument("--idade-minima", type=int, default=14)
+    census.add_argument("--perfil", action="store_true",
+                        help="Idade, desemprego e ocupação; um arquivo por estado (--saida = pasta).")
     download = commands.add_parser("baixar", help="Consultar uma fonte pública e salvar CSV com proveniência.")
     providers = download.add_subparsers(dest="provider", required=True)
     ibge = providers.add_parser("ibge", help="Baixar uma consulta do IBGE SIDRA.")
@@ -344,6 +346,12 @@ def _confirm(prompt: str, input_fn: Callable[[str], str] | None = None) -> bool:
 def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
          input_fn: Callable[[str], str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "censo" and args.perfil:
+        destino = censo_perfil.comando(args.pasta, args.uf, args.municipios, args.saida,
+                                       args.repeticoes, args.minimo, input_fn or input)
+        print(f"Pronto. Arquivos perfil_UF.csv em: {destino}")
+        print("\n".join(censo_perfil.METODO))
+        return 0
     if args.command == "censo":
         destino = censo.comando(args.pasta, args.uf, args.municipios, args.saida, args.repeticoes,
                                 args.minimo, args.idade_minima, input_fn or input)
