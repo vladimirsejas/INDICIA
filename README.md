@@ -206,6 +206,22 @@ No assistente, as palavras são `arquivo`, `juntar`, `comparar`, `investigar` e 
 
 Limites: o perfil lê CSV, TSV, Parquet, JSON, XLSX e ZIP com um único arquivo de dados; "parece município, ano ou data" é palpite pelo nome e formato. A junção mantém todas as linhas do primeiro arquivo e exige uma linha por código no segundo. A comparação não sabe qual linha virou qual: uma alteração aparece como uma saída e uma entrada. O estudo pronto é só o de população e PIB por pessoa, descreve associação e não mostra causa. O significado das colunas só aparece quando foi lido em fonte, e o resto fica "sem definição".
 
+## Censo 2022: rendimento e aluguel por cidade
+
+Para quem já tem os microdados da amostra (acesso controlado) baixados e com o ZIP extraído:
+
+```
+indicia censo
+```
+
+O programa pergunta a pasta, os estados e as cidades (ou todas) e grava um CSV que abre no Excel,
+com média e mediana do rendimento do trabalho (geral, formal, informal e por setor), intervalo de
+95% aproximado, número de entrevistas e proporção de domicílios alugados. Grupos com menos de 50
+entrevistas não são divulgados. O Censo 2022 não informa o **valor** do aluguel.
+
+Tudo é calculado no seu computador. A internet é usada só para buscar os nomes das cidades na API do
+IBGE (vai apenas o número do estado). Os microdados não podem ser publicados nem enviados a terceiros.
+
 ## Inspecionar arquivos locais
 
 O comando `indicia inspecionar` (alias `indicia inspect`) lê CSV, Parquet, JSON, XLSX e ZIP sem extrair o conteúdo do arquivo compactado para o disco. Um ZIP deve conter exatamente um arquivo de dados suportado. A inspeção informa quantidade de linhas, colunas, tipos, valores ausentes, linhas duplicadas e codificação (quando aplicável). A opção `--chave` permite auditar duplicidade por uma ou mais colunas:

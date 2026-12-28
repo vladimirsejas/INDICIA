@@ -25,11 +25,21 @@ from .juncao import (NAO, Chave, chaves_candidatas, diagnosticar, juntar, nome_d
 from .mudancas import salvar_comparacao
 from .study import study_from_file, study_screen
 from .perfil import ler_como_texto, perfil_do_arquivo, salvar_perfil, telas
+from . import censo
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="indicia", description="Descubra, baixe e inspecione dados públicos.")
     commands = parser.add_subparsers(dest="command", required=True)
+    census = commands.add_parser("censo", help="Rendimento e aluguel por cidade, dos microdados do Censo 2022.")
+    census.add_argument("--pasta", help="Pasta do Censo extraída. Se faltar, o programa pergunta.")
+    census.add_argument("--uf", help="Códigos dos estados, ex.: 35 ou 35,41.")
+    census.add_argument("--municipios", help='Nomes ou códigos separados por vírgula; "" = todos.')
+    census.add_argument("--saida", help="Arquivo CSV de resultado (padrão: pasta Downloads).")
+    census.add_argument("--repeticoes", type=int, default=censo.REPETICOES_PADRAO)
+    census.add_argument("--minimo", type=int, default=censo.MINIMO_PADRAO,
+                        help="Mínimo de entrevistas para divulgar um grupo.")
+    census.add_argument("--idade-minima", type=int, default=14)
     download = commands.add_parser("baixar", help="Consultar uma fonte pública e salvar CSV com proveniência.")
     providers = download.add_subparsers(dest="provider", required=True)
     ibge = providers.add_parser("ibge", help="Baixar uma consulta do IBGE SIDRA.")
@@ -334,6 +344,12 @@ def _confirm(prompt: str, input_fn: Callable[[str], str] | None = None) -> bool:
 def _main(argv: list[str] | None = None, *, http_get: Callable | None = None,
          input_fn: Callable[[str], str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "censo":
+        destino = censo.comando(args.pasta, args.uf, args.municipios, args.saida, args.repeticoes,
+                                args.minimo, args.idade_minima, input_fn or input)
+        print(f"Pronto. Tabela: {destino}")
+        print("\n".join(censo.METODO))
+        return 0
     if args.command == "assistente":
         from .assistente import assistente
         assistente()

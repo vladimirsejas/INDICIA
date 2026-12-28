@@ -10,3 +10,6 @@ build/
 venv/
 .env
 .DS_Store
+
+# microdados do IBGE nunca entram no repositorio
+*_controlado*
